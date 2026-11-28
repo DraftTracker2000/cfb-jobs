@@ -165,7 +165,9 @@ export async function runStudy({ site, token, job, log = console.log, out = "stu
         writeFileSync(`${out}/${b.name}_${y}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ v: 1, batch: b.name, cols: PLAY_COLS, data: part })))) }
       const missY = {}; for (const s of miss) { const [y, w] = s.split(" "); (missY[y] = missY[y] || []).push(w) }
       const line = `${n} paths · read ${nA} weeks from the play-by-play archive (no call) · ${rows} plays · ${miss.length} weeks not in it${miss.length ? ": " + Object.entries(missY).map(([y, w]) => `${y} ${w.length}`).join(", ") : ""} · ${((Date.now() - t0) / 60e3).toFixed(1)} min`;
-      log(`study ${b.name}: ${line}`); LINES.push(`${b.name}: ${line}`); man.batches.push({ name: b.name, fromArchive: "pbp", got: nA, rows, missing: miss.length, calls: 0 }); continue }
+      log(`study ${b.name}: ${line}`); LINES.push(`${b.name}: ${line}`); if (nA) { man.batches.push({ name: b.name, fromArchive: "pbp", got: nA, rows, missing: miss.length, calls: 0 }); continue }
+      /* none there (the Nov 8 release let the study packs go; the proxy's kept copy stays): read through the proxy, where finished seasons cost no call — the floor applies */
+      log(`study ${b.name}: no play-by-play archive packs — reading through the proxy (finished seasons are its kept copy)`) }
     /* (Nov 19) a batch read back from the archive costs no call, so the floor and the cap don't apply to it */
     if (!(fromArchive && b.archive !== false) && before != null && before - n < FLOOR) { log(`::warning title=study ${b.name} skipped::${before} left − ${n} would pass the floor ${FLOOR}`); man.batches.push({ name: b.name, skipped: "floor" }); continue }
     if (!(fromArchive && b.archive !== false) && used + n > CAP) { log(`::warning title=study ${b.name} skipped::this run's cap ${CAP} (used ${used})`); man.batches.push({ name: b.name, skipped: "cap" }); continue }

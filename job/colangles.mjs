@@ -24,11 +24,24 @@ const TESTED = [
      its team total under 61–44 (7 seasons), the game under 78–57 (9 seasons). */
   { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true, add: [2026, 13] },
   { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true, add: [2026, 13] }];
+/* hunt 82 (Nov 28 — the owner, 12:29 pm: "we should definitely exhaust all areas of angles"; 12:4x pm picks; docs/research/pattern-hunt-82.md):
+   spots from the schedule — every game in the spot gets the bet, not just the week's biggest. Forward records (walk forward, by tier):
+     alt   home team at 4,000+ ft vs a visitor from under 2,000 ft → home covers 92–60 (power vs power 39–20, the rest 45–37)
+     l10   power vs power: a team that just lost as a 10+ favorite → game under 108–75 (9 seasons, inside power vs power)
+     nrk   a team newly in the AP poll → game under 104–82 (power vs power 69–49, the rest 26–20)
+     riv   power vs power rivalry game with a home underdog → the favorite covers 165–128
+     tease power vs power road underdog of +1.5 to +2.5 teased 6 → +7.5 to +8.5: legs 107–27 (79.9%; break-even 72.4% a leg) */
+const SPOTS = [
+  { k: "alt-ats-me", hit: 60.5, h: [92, 60], lab: "Altitude", add: [2026, 13] },
+  { k: "l10-tot-under", hit: 59.0, h: [108, 75], lab: "After a big upset loss", add: [2026, 13] },
+  { k: "nrk-tot-under", hit: 55.9, h: [104, 82], lab: "Newly ranked", add: [2026, 13] },
+  { k: "riv-ats-fav", hit: 56.3, h: [165, 128], lab: "Rivalry", add: [2026, 13] },
+  { k: "tease-leg", hit: 79.9, h: [107, 27], lab: "Teaser leg", need: 72.4, add: [2026, 13] }];
 /* add: [season, week] an angle went on the board. (Nov 28 — the owner, 11:15 am: "go live with the college stuff now … include what the record
    would be this season on what the computer pulls thanks to the algo like you did nfl") Its earlier weeks that season are worked out once, blind
    (each week from the games before it, by this same picker), and marked bf (CLAUDE.md rule 17); the angles already saved in a week are never
    touched — only the new angle's pick is added. */
-const ADDK = Object.fromEntries(TESTED.filter(A => A.add).map(A => [A.k + "-" + A.bet, A.add]));
+const ADDK = Object.fromEntries([...TESTED.filter(A => A.add).map(A => [A.k + "-" + A.bet, A.add]), ...SPOTS.map(A => [A.k, A.add])]);
 /* power programs (CLAUDE.md rule 15; the 2026 Pac-12 stays with the rest — the owner, Nov 27) */
 const POWER = new Set(["SEC", "Big Ten", "ACC", "Big 12"]);
 const isPow = (conf, team, y) => team === "Notre Dame" || POWER.has(conf) || ((conf === "Pac-12" || conf === "Pac-10") && y <= 2023) || (conf === "Big East" && y <= 2012);
@@ -36,13 +49,14 @@ const M = { pf: 1, ypc: 1, ypa: 1, give: -1, succ: 1, q4: 1 };
 const r2 = v => v == null ? null : Math.round(v * 100) / 100;
 const fbs = x => String(x || "").toLowerCase() === "fbs";
 
-export async function buildColAngles({ cf, season, log = console.log, prev = null }) {
+export async function buildColAngles({ cf, season, log = console.log, prev = null, rivals = null }) {
   const G = [], BOX = {};
   for (const y of [season - 1, season]) {
     const g = await cf(`/games?year=${y}&seasonType=regular`); if (!Array.isArray(g)) throw new Error(`no games ${y}`);
     for (const x of g) if (fbs(x.homeClassification || x.home_division) && fbs(x.awayClassification || x.away_division))
       G.push({ id: x.id, season: y, week: x.week, date: x.startDate || x.start_date, home: x.homeTeam || x.home_team, away: x.awayTeam || x.away_team,
-        hs: x.homePoints ?? x.home_points ?? null, as: x.awayPoints ?? x.away_points ?? null, hc: x.homeConference ?? x.home_conference ?? "", ac: x.awayConference ?? x.away_conference ?? "" });
+        hs: x.homePoints ?? x.home_points ?? null, as: x.awayPoints ?? x.away_points ?? null, hc: x.homeConference ?? x.home_conference ?? "", ac: x.awayConference ?? x.away_conference ?? "",
+        neutral: !!(x.neutralSite ?? x.neutral_site), venue: x.venueId ?? x.venue_id ?? null });
   }
   const lines = {}; for (const y of [season - 1, season]) { const L = await cf(`/lines?year=${y}&seasonType=regular`);
     for (const x of L || []) { const ls = x.lines || []; const c = ls.find(l => /consensus/i.test(l.provider || "") && l.spread != null) || ls.find(l => l.spread != null);
@@ -77,6 +91,28 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
     : k === "pf" ? `${s.t} scores ${f1(s.L.o_pf)} · ${s.o} allows ${f1(s.O.d_pf)}`
     : k === "q4" ? `${s.t} scores ${f1(s.L.o_q4)} in the 4th quarter · ${s.o} allows ${f1(s.O.d_q4)}`
     : k === "succ" ? `${s.t} stays on schedule ${Math.round(100 * s.L.o_succ)}% of plays · ${s.o} allows ${Math.round(100 * s.O.d_succ)}%` : `${s.t} ${f1(s.L.o_ypa)} yds a pass · ${s.o} allows ${f1(s.O.d_ypa)}`;
+  /* the spots' data (finished seasons are the proxy's kept copy): venue elevations, each school's home elevation, the AP poll, the rivalry list */
+  const VEN = {}; for (const v of (await cf(`/venues`)) || []) VEN[v.id] = +v.elevation;
+  const HOMEL = {}; for (const y of [season - 1, season]) for (const t of (await cf(`/teams/fbs?year=${y}`)) || []) { const e = +(t.location && t.location.elevation); if (isFinite(e)) HOMEL[t.school] = e }
+  const AP = {}; for (const w of (await cf(`/rankings?year=${season}&seasonType=regular`)) || []) for (const p of w.polls || []) if (/AP/.test(p.poll || "")) for (const r of p.ranks || []) AP[w.week + "|" + r.school] = r.rank;
+  const RIV = new Set((rivals || []).map(([a, b]) => [a, b].sort().join("|")));
+  const ranked = (w, t) => AP[w + "|" + t] != null;
+  const prevG = (t, g) => { let p = null; for (const x of done) { if (x.season !== g.season || String(x.date) >= String(g.date)) continue; if (x.home === t || x.away === t) p = x } return p };
+  const pickSpots = WK => { const out = [];
+    for (const g of WK) { const ln = lines[g.id]; if (!ln) continue; const hp = isPow(g.hc, g.home, g.season), ap = isPow(g.ac, g.away, g.season), pvp = hp && ap;
+      const spH = -ln.sp;   // expected home margin
+      const S = A => SPOTS.find(x => x.k === A), push = (A, o) => out.push({ k: A.k, lab: A.lab, gid: g.id, hit: A.hit, h: A.h, ...(A.need ? { need: A.need } : {}), ...o });
+      if (!g.neutral && VEN[g.venue] >= 1219 && HOMEL[g.away] != null && HOMEL[g.away] < 600)
+        push(S("alt-ats-me"), { team: g.home, opp: g.away, bet: { t: "ats", side: g.home, line: r2(-spH) }, why: `${g.home} at ${Math.round(VEN[g.venue] * 3.281).toLocaleString()} ft · ${g.away} plays at ${Math.round(HOMEL[g.away] * 3.281).toLocaleString()} ft` });
+      if (pvp && ln.ou != null) for (const [t, o] of [[g.home, g.away], [g.away, g.home]]) { const p = prevG(t, g); if (!p || !lines[p.id]) continue; const pe = p.home === t ? -lines[p.id].sp : lines[p.id].sp, pm = p.home === t ? p.hs - p.as : p.as - p.hs;
+        if (pe >= 10 && pm < 0) { push(S("l10-tot-under"), { team: t, opp: o, bet: { t: "tot", dir: "under", line: r2(ln.ou) }, why: `${t} lost as a ${Math.round(pe * 2) / 2}-point favorite last time out` }); break } }
+      if (ln.ou != null && g.week > 1) for (const [t, o] of [[g.home, g.away], [g.away, g.home]]) if (ranked(g.week, t) && !ranked(g.week - 1, t)) {
+        push(S("nrk-tot-under"), { team: t, opp: o, bet: { t: "tot", dir: "under", line: r2(ln.ou) }, why: `${t} just entered the AP poll at No. ${AP[g.week + "|" + t]}` }); break }
+      if (pvp && !g.neutral && RIV.has([g.home, g.away].sort().join("|")) && spH <= -0.5)
+        push(S("riv-ats-fav"), { team: g.away, opp: g.home, bet: { t: "ats", side: g.away, line: r2(-(-spH)) }, why: `Rivalry game · ${g.home} a home underdog` });
+      if (pvp && !g.neutral && spH >= 1.5 && spH <= 2.5)
+        push(S("tease-leg"), { team: g.away, opp: g.home, bet: { t: "tease", side: g.away, line: r2(spH), to: r2(spH + 6) }, why: "Teased 6 through the 3 and the 7" }) }
+    return out };
   const pickWeek = WK => { if (!WK.length) return { team: [], S: [] }; const before = WK.map(g => String(g.date)).sort()[0];
     const S = []; for (const g of WK) for (const [t, o, h] of [[g.home, g.away, 1], [g.away, g.home, 0]]) { const L = form(t, before), O = form(o, before); if (!L || !O) continue;
       const ln = lines[g.id], sp = h ? -ln.sp : ln.sp; S.push({ g, t, o, sp, ou: ln.ou, imp: ln.ou != null ? (ln.ou + sp) / 2 : null, L, O }) }
@@ -91,6 +127,7 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
       if ((A.bet === "tot-under" || A.bet === "tt-over" || A.bet === "tt-under") && s.ou == null) continue;
       const bet = A.bet === "ats-me" ? { t: "ats", side: s.t, line: r2(-s.sp) } : A.bet === "ats-other" ? { t: "ats", side: s.o, line: r2(s.sp) } : A.bet === "tot-under" ? { t: "tot", dir: "under", line: r2(s.ou) } : { t: "tt", side: s.t, dir: A.bet === "tt-under" ? "under" : "over", line: Math.round(s.imp * 2) / 2 };
       team.push({ k: A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: s.t, opp: s.o, bet, why: why(A.k, s), hit: A.hit, h: A.h }) }
+    team.push(...pickSpots(WK));
     return { team, S } };
   const WK = week == null ? [] : G.filter(g => g.season === season && g.week === week && g.hs == null && lines[g.id]);
   const { team, S } = pickWeek(WK);
@@ -106,7 +143,7 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   const byId = Object.fromEntries(G.map(g => [g.id, g])), cmp = (a, b) => a > b ? 1 : a < b ? 0 : null;
   for (const w in past) for (const a of past[w].team || []) { if (a.r === 0 || a.r === 1) continue; const g = byId[a.gid]; if (!g || g.hs == null) continue; const b = a.bet,
     pts = t => t === g.home ? g.hs : g.as, mg = t => pts(t) - pts(t === g.home ? g.away : g.home);
-    a.r = b.t === "ats" ? cmp(mg(b.side) + b.line, 0) : b.t === "tot" ? (b.dir === "over" ? cmp(g.hs + g.as, b.line) : cmp(b.line, g.hs + g.as)) : b.dir === "under" ? cmp(b.line, pts(b.side)) : cmp(pts(b.side), b.line) }
+    a.r = b.t === "tease" ? cmp(mg(b.side) + b.to, 0) : b.t === "ats" ? cmp(mg(b.side) + b.line, 0) : b.t === "tot" ? (b.dir === "over" ? cmp(g.hs + g.as, b.line) : cmp(b.line, g.hs + g.as)) : b.dir === "under" ? cmp(b.line, pts(b.side)) : cmp(pts(b.side), b.line) }
   const keep = !team.length && prev && prev.season === season && prev.week === week && (prev.team || []).length; if (keep) log(`college angles: kept ${prev.team.length} from the earlier run for week ${week}`);
   { let w = 0, l = 0; for (const x of Object.values(past)) for (const a of x.team || []) { if (a.r === 1) w++; else if (a.r === 0) l++ } log(`college angles: this season so far ${w}–${l}`) }
   log(`college angles: ${season} week ${week} · ${WK.length} FBS games with a line · ${S.length} sides with 5+ games · ${team.length} angles · ${Object.keys(past).length} past weeks`);

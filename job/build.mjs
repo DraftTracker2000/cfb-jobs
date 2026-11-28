@@ -207,8 +207,9 @@ async function main() {
       const cf = async p => { for (let k = 0; k < 3; k++) { try { const r = await fetch(SITE + "/api/cfbd?path=" + encodeURIComponent(p), { headers: { Authorization: "Bearer " + sess.token } });
           if (r.ok) return r.json(); if (r.status >= 400 && r.status < 500 && r.status !== 429) return null; if (r.status === 429) await new Promise(z => setTimeout(z, 20000)) } catch (e) { } await new Promise(z => setTimeout(z, 2000 * (k + 1))) } throw new Error("CFBD " + p + " failed 3 times") };
       const prev = await fetch(SITE + `/api/pack/p${season}_colang`, { headers: { Authorization: "Bearer " + sess.token } }).then(r => r.ok ? r.json() : null).catch(() => null);
-      const data = await buildColAngles({ cf, season, prev, log: x => console.log(x) }), u = await uploadColAngles({ api, season, data });
-      console.log(`::notice title=college angles::week ${data.week} · ${data.team.map(a => `${a.lab} ${a.bet.t === "tot" ? (a.bet.dir || "under") + " " + a.bet.line : a.bet.side + " " + (a.bet.t === "tt" ? (a.bet.dir || "over") + " " : "") + a.bet.line}`).join(" | ")} · ${u.name} ${(u.bytes / 1024).toFixed(0)} KB`);
+      const rivals = await fetch(SITE + "/data/cfb-rivalries.json").then(r => r.ok ? r.json() : null).then(j => j && j.r ? j.r.map(x => [x[2], x[3]]) : null).catch(() => null);
+      const data = await buildColAngles({ cf, season, prev, rivals, log: x => console.log(x) }), u = await uploadColAngles({ api, season, data });
+      console.log(`::notice title=college angles::week ${data.week} · ${data.team.map(a => `${a.lab} ${a.bet.t === "tease" ? a.bet.side + " +" + a.bet.line + " → +" + a.bet.to : a.bet.t === "tot" ? (a.bet.dir || "under") + " " + a.bet.line : a.bet.side + " " + (a.bet.t === "tt" ? (a.bet.dir || "over") + " " : "") + a.bet.line}`).join(" | ")} · ${u.name} ${(u.bytes / 1024).toFixed(0)} KB`);
       if (MODE === "colang") { await report(true, `college angles · week ${data.week} · ${data.team.length} angles`); return } }
     catch (e) { if (MODE === "colang") throw e; console.log("college angles: " + e.message) } }
   /* MODE=pbpfill (job/pbpfill.mjs, Nov 1): the plan from the pack index and each season's pack — the dry run stops here (no browser, no CFBD call) */

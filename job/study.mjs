@@ -66,7 +66,7 @@ export function batches(cur) {
     C("cf_box", R(2004, cur).flatMap(y => [...W16.map(w => `/games/players?year=${y}&week=${w}&seasonType=regular`), `/games/players?year=${y}&week=1&seasonType=postseason`]),
       { compact: boxRows, perYear: true, stopEmpty: true }),
     C("cf_plays", R(2014, cur).flatMap(y => [...W16.map(w => `/plays?year=${y}&week=${w}&seasonType=regular`), `/plays?year=${y}&week=1&seasonType=postseason`]),
-      { compact: L => (L || []).map(playRow), perYear: true, stopEmpty: true, archive: false }),
+      { compact: L => (L || []).map(playRow), perYear: true, stopEmpty: true, archive: false, pbpArchive: true }),
     B("bb_stats", R(2008, cur + 1).map(y => ["/stats/player/season", { season: y }])),
     B("bb_roster", R(2008, cur + 1).map(y => ["/teams/roster", { season: y }])),
     B("bb_recruits", R(2007, cur + 1).map(y => ["/recruiting/players", { year: y }])),
@@ -153,6 +153,19 @@ export async function runStudy({ site, token, job, log = console.log, out = "stu
   for (const b of batches(cur).filter(b => want.length ? want.includes(b.name) : !b.optIn)) {
     if (b.pathsFrom) { b.paths = await b.pathsFrom(cfGet); log(`study ${b.name}: ${b.paths.length} paths`) }
     const n = (b.paths || b.items).length, before = await left();
+    /* (Nov 28 — the owner, ~10:28 am, on lowering the floor for the plays: "as long as you don't have this information already on the site or in
+       our kept data") — with "fromarchive", cf_plays reads the play-by-play archive (job/cfbarchive.mjs, p<Y>_study-cfb-pbp-plays-<r|p><week>)
+       instead of the API: no call, so the floor and the cap don't apply. Weeks the archive doesn't have are named in the log, never pulled. */
+    if (fromArchive && b.pbpArchive) {
+      const t0 = Date.now(), res = {}; let nA = 0, rows = 0; const miss = [], yearOf = k => +((k.match(/[?&]year=(\d{4})/) || [])[1] || 0);
+      for (const k of b.paths) { const m = k.match(/year=(\d{4})&week=(\d+)&seasonType=(\w+)/); if (!m) continue;
+        const pk = await getPackJ(`p${m[1]}_study-cfb-pbp-plays-${m[3] === "postseason" ? "p" : "r"}${m[2]}`);
+        if (pk && Array.isArray(pk.plays)) { const c = b.compact(pk.plays); res[k] = c; rows += c.length; nA++ } else miss.push(`${m[1]} ${m[3] === "postseason" ? "p" : "r"}${m[2]}`) }
+      for (const y of [...new Set(Object.keys(res).map(yearOf))]) { const part = Object.fromEntries(Object.entries(res).filter(([k]) => yearOf(k) === y));
+        writeFileSync(`${out}/${b.name}_${y}.json.gz`, gzipSync(Buffer.from(JSON.stringify({ v: 1, batch: b.name, cols: PLAY_COLS, data: part })))) }
+      const missY = {}; for (const s of miss) { const [y, w] = s.split(" "); (missY[y] = missY[y] || []).push(w) }
+      const line = `${n} paths · read ${nA} weeks from the play-by-play archive (no call) · ${rows} plays · ${miss.length} weeks not in it${miss.length ? ": " + Object.entries(missY).map(([y, w]) => `${y} ${w.length}`).join(", ") : ""} · ${((Date.now() - t0) / 60e3).toFixed(1)} min`;
+      log(`study ${b.name}: ${line}`); LINES.push(`${b.name}: ${line}`); man.batches.push({ name: b.name, fromArchive: "pbp", got: nA, rows, missing: miss.length, calls: 0 }); continue }
     /* (Nov 19) a batch read back from the archive costs no call, so the floor and the cap don't apply to it */
     if (!(fromArchive && b.archive !== false) && before != null && before - n < FLOOR) { log(`::warning title=study ${b.name} skipped::${before} left − ${n} would pass the floor ${FLOOR}`); man.batches.push({ name: b.name, skipped: "floor" }); continue }
     if (!(fromArchive && b.archive !== false) && used + n > CAP) { log(`::warning title=study ${b.name} skipped::this run's cap ${CAP} (used ${used})`); man.batches.push({ name: b.name, skipped: "cap" }); continue }

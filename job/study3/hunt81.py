@@ -16,7 +16,11 @@ def is_power(conf, team, season):
     return team == 'Notre Dame' or c in POWER or (c in ('Pac-12', 'Pac-10') and season <= 2023) or (c == 'Big East' and season <= 2012)
 
 def play_stats(log):
-    P = cfb_plays.plays(); P = P[~P.post]
+    try: P = cfb_plays.plays()
+    except ValueError:   # no cf_plays in this run (Nov 28: the pull pool was under its floor) — the box-score stats only
+        log('hunt81: no play-by-play in this run — EPA, success, explosive, third down, red zone, sacks, halves left out')
+        return pd.DataFrame(columns=['gid', 'team', 'epa', 'succ', 'expl', 'third', 'sackr', 'rztd', 'q4', 'h1'])
+    P = P[~P.post]
     pt = P.pt.str.lower()
     run = pt.str.contains('rush')
     pas = pt.str.contains('pass') | pt.str.contains('sack') | pt.str.contains('interception')
@@ -126,7 +130,9 @@ def run(reg, log, D):
             rows.append((gid, team, pd.to_numeric(a_, errors='coerce'), gget('passing.YDS'), gget('passing.INT'), gget('rushing.CAR'), gget('rushing.YDS'), gget('fumbles.LOST')))
     B = pd.DataFrame(rows, columns=['gid', 'team', 'att', 'pyds', 'int', 'car', 'ryds', 'fl']).fillna(0).groupby(['gid', 'team']).sum().reset_index()
     T = T[T.both_fbs & T.exp.notna() & (T.stype == 'regular')].merge(B, on=['gid', 'team'], how='left')
-    A = play_stats(log); T = T.merge(A, on=['gid', 'team'], how='left')
+    A = play_stats(log)
+    if len(A): T = T.merge(A, on=['gid', 'team'], how='left')
+    else: T = T.assign(**{c: np.nan for c in A.columns if c not in ('gid', 'team')})
     T['dt'] = pd.to_datetime(T.date, utc=True, errors='coerce'); T = T.dropna(subset=['dt'])
     T['ypc'] = T.ryds / T.car.where(T.car > 0); T['ypa'] = T.pyds / T.att.where(T.att > 0); T['give'] = T.int + T.fl
     M = {'pf': 1, 'epa': 1, 'succ': 1, 'expl': 1, 'third': 1, 'rztd': 1, 'sackr': -1, 'give': -1, 'ypc': 1, 'ypa': 1, 'h1': 1, 'q4': 1}

@@ -77,6 +77,8 @@ if FOCUS == 'tiers3':   # tier lines, part 3 (Nov 23, rule 15): the college play
     import tiers3; step('tiers3', tiers3.run, reg, log, D); print('tiers3 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'tiers2':   # tier lines for Data Busters (Nov 23, rule 15): the play-by-play momentum tests by tier
     import tiers2; step('tiers2', tiers2.run, reg, log, D); print('tiers2 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'hunt81':   # college football angles to the NFL's standard, walk-forward and by tier (Nov 28 — the owner: "the college side is not as robust")
+    import hunt81; step('hunt81', hunt81.run, reg, log, D); print('hunt81 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt80':   # the walk-forward prediction test of hunt 79's college angles (Nov 19 — the owner: "not leading anyone astray")
     import hunt80; step('hunt80', hunt80.run, reg, log, D); print('hunt80 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt79':   # the NFL betting-angle tests on college football and college basketball (Nov 19 — the owner: "i don't know why you can't access the lines")

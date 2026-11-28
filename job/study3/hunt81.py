@@ -86,7 +86,7 @@ def spots(X, keep):
         v = 1 - d['cov'] if nm.endswith('fade') else d['cov']
         keep.append(pd.DataFrame({'rule': 'spot|' + nm, 'season': d.season.values, 'tier': d.tier.values, 'r': v.values}))
 
-def walk(R, out):
+def walk(R, out, lab='CFB'):
     R = R.dropna(subset=['r']); R = R[(R.r == 0) | (R.r == 1)]
     seasons = sorted(int(s) for s in R.season.unique()); F = []
     for Y in seasons:
@@ -96,10 +96,10 @@ def walk(R, out):
         P = R[R.season.isin(prior)].groupby('rule').apply(lambda x: pd.Series({'ra': x[x.season.isin(A)].r.mean(), 'rb': x[x.season.isin(B)].r.mean(), 'n': len(x)}))
         sel = set(P[(P.ra > .524) & (P.rb > .524) & (P.n >= 40)].index)
         f = R[(R.season == Y) & R.rule.isin(sel)]; F.append(f.assign(Y=Y))
-        out.append(f'CFB {Y}: {len(sel)} rules picked from {A[0]}–{B[-1]} · forward {int(f.r.sum())}-{int((1 - f.r).sum())} ({100 * f.r.mean():.1f}%)')
+        out.append(f'{lab} {Y}: {len(sel)} rules picked from {A[0]}–{B[-1]} · forward {int(f.r.sum())}-{int((1 - f.r).sum())} ({100 * f.r.mean():.1f}%)')
         if Y >= seasons[-2]: out.append(f'  {Y} by rule: ' + ' · '.join(f'{k} {int(x.r.sum())}-{int((1 - x.r).sum())}' for k, x in f.groupby('rule')))
     F = pd.concat(F)
-    out.append(f'CFB ALL forward {int(F.r.sum())}-{int((1 - F.r).sum())} = {100 * F.r.mean():.1f}% (break-even 52.4%)')
+    out.append(f'{lab} ALL forward {int(F.r.sum())}-{int((1 - F.r).sum())} = {100 * F.r.mean():.1f}% (break-even 52.4%)')
     for t in ('PvP', 'GvG', 'PvG'):
         f = F[F.tier == t]; out.append(f'  forward {t}: {int(f.r.sum())}-{int((1 - f.r).sum())} ({100 * f.r.mean() if len(f) else float("nan"):.1f}%, {100 * len(f) / max(1, len(F)):.0f}% of picks)')
     # each rule that was picked forward in 3+ seasons: its forward record, overall, and by tier
@@ -156,5 +156,12 @@ def run(reg, log, D):
     picks_for(X, M, ['season', 'week'], keep)
     spots(X, keep)
     walk(pd.concat(keep, ignore_index=True), out)
+    # (Nov 28, 10:41 am — the owner: "what is the bad thing about doing g-5 only?") the same walk forward INSIDE one tier: the week's biggest
+    # mismatch among that tier's games only, rules picked from that tier's earlier seasons only, scored on that tier's next season
+    Kall = pd.concat(keep, ignore_index=True)
+    for t in ('GvG', 'PvP'):
+        kt = []; picks_for(X[X.tier == t].copy(), M, ['season', 'week'], kt)
+        kt.append(Kall[Kall.rule.str.startswith('spot|') & (Kall.tier == t)])
+        walk(pd.concat(kt, ignore_index=True), out, lab=f'{t}-only')
     for o in out: log(o)
     s_ = ' ‖ '.join(out); [print(f'::notice title=hunt81 {i + 1}::{s_[i * 3900:(i + 1) * 3900]}') for i in range((len(s_) + 3899) // 3900)]

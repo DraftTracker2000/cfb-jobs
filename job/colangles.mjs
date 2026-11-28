@@ -18,12 +18,17 @@ const TESTED = [
   /* hunt 81 (Nov 28 — the owner, 10:41 am: "sure add it"; docs/research/pattern-hunt-81.md): the week's biggest success-rate mismatch (that
      offense vs the other defense) → bet against that team. Forward 58–45 in 7 seasons; power vs power 28–22, the rest 22–17. Counts from the
      week it was added (rule 17): weeks already saved keep what they had. */
-  { k: "succ", bet: "ats-other", hit: 56.3, h: [58, 45], lab: "Success rate" },
+  { k: "succ", bet: "ats-other", hit: 56.3, h: [58, 45], lab: "Success rate", add: [2026, 13] },
   /* hunt 81, walked forward inside the Group of 5 (Nov 28 — the owner, 10:52 am: "Add both, G5 games only"): among Group of 5 vs Group of 5
      games only, the week's biggest 4th-quarter-points mismatch (that offense vs the other defense) → under. Forward inside the Group of 5:
      its team total under 61–44 (7 seasons), the game under 78–57 (9 seasons). */
-  { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true },
-  { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true }];
+  { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true, add: [2026, 13] },
+  { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true, add: [2026, 13] }];
+/* add: [season, week] an angle went on the board. (Nov 28 — the owner, 11:15 am: "go live with the college stuff now … include what the record
+   would be this season on what the computer pulls thanks to the algo like you did nfl") Its earlier weeks that season are worked out once, blind
+   (each week from the games before it, by this same picker), and marked bf (CLAUDE.md rule 17); the angles already saved in a week are never
+   touched — only the new angle's pick is added. */
+const ADDK = Object.fromEntries(TESTED.filter(A => A.add).map(A => [A.k + "-" + A.bet, A.add]));
 /* power programs (CLAUDE.md rule 15; the 2026 Pac-12 stays with the rest — the owner, Nov 27) */
 const POWER = new Set(["SEC", "Big Ten", "ACC", "Big 12"]);
 const isPow = (conf, team, y) => team === "Notre Dame" || POWER.has(conf) || ((conf === "Pac-12" || conf === "Pac-10") && y <= 2023) || (conf === "Big East" && y <= 2012);
@@ -95,6 +100,9 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   /* this season's earlier weeks, worked out the same way from the games before each (bf: worked out afterwards, never shown before kickoff) */
   for (const w of [...new Set(G.filter(g => g.season === season && g.hs != null && lines[g.id]).map(g => g.week))]) if (week == null || w < week) if (!past[w]) {
     const P = pickWeek(G.filter(g => g.season === season && g.week === w && g.hs != null && lines[g.id])); if (P.team.length) past[w] = { team: P.team, bf: 1 } }
+  for (const w in past) { const need = Object.keys(ADDK).filter(k => ADDK[k][0] === season && +w < ADDK[k][1]), T = past[w].team = past[w].team || [];
+    const have = new Set(T.map(a => a.k)), miss = need.filter(k => !have.has(k)); if (!miss.length) continue;
+    const P = pickWeek(G.filter(g => g.season === season && g.week === +w && g.hs != null && lines[g.id])); for (const a of P.team) if (miss.includes(a.k)) T.push({ ...a, bf: 1 }) }
   const byId = Object.fromEntries(G.map(g => [g.id, g])), cmp = (a, b) => a > b ? 1 : a < b ? 0 : null;
   for (const w in past) for (const a of past[w].team || []) { if (a.r === 0 || a.r === 1) continue; const g = byId[a.gid]; if (!g || g.hs == null) continue; const b = a.bet,
     pts = t => t === g.home ? g.hs : g.as, mg = t => pts(t) - pts(t === g.home ? g.away : g.home);
@@ -102,7 +110,14 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   const keep = !team.length && prev && prev.season === season && prev.week === week && (prev.team || []).length; if (keep) log(`college angles: kept ${prev.team.length} from the earlier run for week ${week}`);
   { let w = 0, l = 0; for (const x of Object.values(past)) for (const a of x.team || []) { if (a.r === 1) w++; else if (a.r === 0) l++ } log(`college angles: this season so far ${w}–${l}`) }
   log(`college angles: ${season} week ${week} · ${WK.length} FBS games with a line · ${S.length} sides with 5+ games · ${team.length} angles · ${Object.keys(past).length} past weeks`);
-  return { t: Date.now(), v: 1, season, week, games: keep ? prev.games : WK.map(g => ({ id: g.id, home: g.home, away: g.away, sp: lines[g.id].sp, ou: lines[g.id].ou })), team: keep ? prev.team : team, past };
+  const gOut = g => ({ id: g.id, home: g.home, away: g.away, sp: lines[g.id].sp, ou: lines[g.id].ou });
+  /* a week already picked keeps its picks exactly as made (rule 17); an angle added that week gets its pick from the games still to play */
+  if (!keep && prev && prev.season === season && prev.week === week && (prev.team || []).length) {
+    const have = new Set(prev.team.map(a => a.k)), add = team.filter(a => !have.has(a.k) && ADDK[a.k]);
+    const gs = [...(prev.games || [])]; for (const a of add) if (!gs.some(g => g.id === a.gid)) { const g = byId[a.gid]; if (g) gs.push(gOut(g)) }
+    log(`college angles: week ${week} kept its ${prev.team.length} picks as made, added ${add.length} for the new angles`);
+    return { t: Date.now(), v: 1, season, week, games: gs, team: [...prev.team, ...add], past } }
+  return { t: Date.now(), v: 1, season, week, games: keep ? prev.games : WK.map(gOut), team: keep ? prev.team : team, past };
 }
 
 export async function uploadColAngles({ api, season, data }) {

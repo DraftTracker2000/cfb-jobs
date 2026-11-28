@@ -14,8 +14,12 @@ const TESTED = [
   { k: "give", bet: "tt-over", hit: 58.7, h: [61, 43], lab: "Ball security" },
   { k: "ypc", bet: "tot-under", hit: 54.8, h: [57, 47], lab: "Yards a carry" },
   { k: "pf", bet: "tot-under", hit: 54.3, h: [57, 48], lab: "Points" },
-  { k: "ypa", bet: "tot-under", hit: 54.1, h: [73, 62], lab: "Yards a pass" }];
-const M = { pf: 1, ypc: 1, ypa: 1, give: -1 };
+  { k: "ypa", bet: "tot-under", hit: 54.1, h: [73, 62], lab: "Yards a pass" },
+  /* hunt 81 (Nov 28 — the owner, 10:41 am: "sure add it"; docs/research/pattern-hunt-81.md): the week's biggest success-rate mismatch (that
+     offense vs the other defense) → bet against that team. Forward 58–45 in 7 seasons; power vs power 28–22, the rest 22–17. Counts from the
+     week it was added (rule 17): weeks already saved keep what they had. */
+  { k: "succ", bet: "ats-other", hit: 56.3, h: [58, 45], lab: "Success rate" }];
+const M = { pf: 1, ypc: 1, ypa: 1, give: -1, succ: 1 };
 const r2 = v => v == null ? null : Math.round(v * 100) / 100;
 const fbs = x => String(x || "").toLowerCase() === "fbs";
 
@@ -37,9 +41,17 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
     for (const x of B || []) for (const t of x.teams || []) { const st = {}; for (const s of t.stats || []) st[s.category] = s.stat;
       const ca = String(st.completionAttempts || "").split(/[-\/]/), att = +ca[1] || null;
       BOX[x.id + "|" + (t.team || t.school)] = { car: +st.rushingAttempts || null, ryd: +st.rushingYards || 0, att, pyd: +st.netPassingYards || 0, give: +st.turnovers || 0 } } }
+  /* success rate from the play-by-play, as hunt 81 measured it: scrimmage plays (a rush, pass, sack or interception on downs 1–4) that gained
+     half the distance on 1st down, 70% on 2nd, all of it on 3rd and 4th. Finished seasons are the proxy's kept copy (no call). */
+  const SUCC = {};
+  for (const y of Object.keys(weeks)) for (const w of weeks[y]) { const P = await cf(`/plays?year=${y}&week=${w}&seasonType=regular`); const n = {}, k = {};
+    for (const p of P || []) { const pt = String(p.playType ?? "").toLowerCase(), dn = +p.down, dist = +p.distance, yg = +p.yardsGained;
+      if (!(/rush|pass|sack|interception/.test(pt)) || !(dn >= 1 && dn <= 4) || !isFinite(dist) || !isFinite(yg)) continue;
+      const key = p.gameId + "|" + p.offense; n[key] = (n[key] || 0) + 1; if (yg >= (dn === 1 ? .5 : dn === 2 ? .7 : 1) * dist) k[key] = (k[key] || 0) + 1 }
+    for (const key in n) SUCC[key] = (k[key] || 0) / n[key] }
   /* each team's games in order (FBS vs FBS with a line, as in the test), its numbers and what it allowed */
   const done = G.filter(g => g.hs != null && lines[g.id]).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const val = (g, t) => { const B = BOX[g.id + "|" + t] || {}, H = t === g.home; return { pf: H ? g.hs : g.as, ypc: B.car ? B.ryd / B.car : null, ypa: B.att ? B.pyd / B.att : null, give: B.give ?? null } };
+  const val = (g, t) => { const B = BOX[g.id + "|" + t] || {}, H = t === g.home; return { pf: H ? g.hs : g.as, ypc: B.car ? B.ryd / B.car : null, ypa: B.att ? B.pyd / B.att : null, give: B.give ?? null, succ: SUCC[g.id + "|" + t] ?? null } };
   const H = {}; for (const g of done) for (const [t, o] of [[g.home, g.away], [g.away, g.home]]) (H[t] = H[t] || []).push({ date: String(g.date), o: val(g, t), d: val(g, o) });
   const mean = (A, f) => { const v = A.map(f).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null };
   /* a team's last 10 games before a date (the week's first kickoff), so an earlier week is worked out only from what was known then */
@@ -48,7 +60,8 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   const z = arr => { const v = arr.filter(x => x != null), m = v.reduce((a, b) => a + b, 0) / (v.length || 1), s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, v.length - 1)) || 1; return arr.map(x => x == null ? null : (x - m) / s) };
   const f1 = v => v == null ? "—" : (Math.round(v * 10) / 10).toFixed(1);
   const why = (k, s) => k === "give" ? `${s.t} gives it away ${f1(s.L.o_give)} a game · ${s.o} forces ${f1(s.O.d_give)}` : k === "ypc" ? `${s.t} ${f1(s.L.o_ypc)} yds a carry · ${s.o} allows ${f1(s.O.d_ypc)}`
-    : k === "pf" ? `${s.t} scores ${f1(s.L.o_pf)} · ${s.o} allows ${f1(s.O.d_pf)}` : `${s.t} ${f1(s.L.o_ypa)} yds a pass · ${s.o} allows ${f1(s.O.d_ypa)}`;
+    : k === "pf" ? `${s.t} scores ${f1(s.L.o_pf)} · ${s.o} allows ${f1(s.O.d_pf)}`
+    : k === "succ" ? `${s.t} stays on schedule ${Math.round(100 * s.L.o_succ)}% of plays · ${s.o} allows ${Math.round(100 * s.O.d_succ)}%` : `${s.t} ${f1(s.L.o_ypa)} yds a pass · ${s.o} allows ${f1(s.O.d_ypa)}`;
   const pickWeek = WK => { if (!WK.length) return { team: [], S: [] }; const before = WK.map(g => String(g.date)).sort()[0];
     const S = []; for (const g of WK) for (const [t, o, h] of [[g.home, g.away, 1], [g.away, g.home, 0]]) { const L = form(t, before), O = form(o, before); if (!L || !O) continue;
       const ln = lines[g.id], sp = h ? -ln.sp : ln.sp; S.push({ g, t, o, sp, ou: ln.ou, imp: ln.ou != null ? (ln.ou + sp) / 2 : null, L, O }) }

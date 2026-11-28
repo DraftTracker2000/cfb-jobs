@@ -97,6 +97,7 @@ def walk(R, out):
         sel = set(P[(P.ra > .524) & (P.rb > .524) & (P.n >= 40)].index)
         f = R[(R.season == Y) & R.rule.isin(sel)]; F.append(f.assign(Y=Y))
         out.append(f'CFB {Y}: {len(sel)} rules picked from {A[0]}–{B[-1]} · forward {int(f.r.sum())}-{int((1 - f.r).sum())} ({100 * f.r.mean():.1f}%)')
+        if Y >= seasons[-2]: out.append(f'  {Y} by rule: ' + ' · '.join(f'{k} {int(x.r.sum())}-{int((1 - x.r).sum())}' for k, x in f.groupby('rule')))
     F = pd.concat(F)
     out.append(f'CFB ALL forward {int(F.r.sum())}-{int((1 - F.r).sum())} = {100 * F.r.mean():.1f}% (break-even 52.4%)')
     for t in ('PvP', 'GvG', 'PvG'):

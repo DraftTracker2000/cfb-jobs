@@ -227,6 +227,8 @@ export async function runStudy({ site, token, job, log = console.log, out = "stu
     if (r.ok) { writeFileSync(`${out}/site_nbarefs_${y}.json.gz`, gzipSync(Buffer.from(await r.text()))); n++ } } catch (e) { } }
     /* (Nov 28, hunt 84) the daily refs pack: last season and this one (the backfill packs stop at 2024–25) */
     try { const r = await fetch(`${site}/api/pack/p2000_cbb-refs`, H); if (r.ok) { writeFileSync(`${out}/site_nbarefs_recent.json.gz`, gzipSync(Buffer.from(await r.text()))); n++ } } catch (e) { }
+    /* the NBA game lines we bought (Nov 27): 2022-23 through 2024-25, a snapshot before each day's first tip — ESPN's kept line is missing for 2023-24 and 2024-25 */
+    for (let y = 2023; y <= 2025; y++) try { const r = await fetch(`${site}/api/admin/odds?kind=hget&lines=1&sport=nba&season=${y}`, H); if (r.ok) { writeFileSync(`${out}/site_nbalines_${y}.json.gz`, gzipSync(Buffer.from(await r.text()))); n++ } else log(`study nbalines ${y}: ${r.status}`) } catch (e) { }
     log(`study nbarefs: ${n} packs copied`) }
   const L1 = await left(); man.left1 = L1; man.used = used; man.cbbdLeft = lastLeft;
   if (Object.keys(IX).length) { for (let k = 0; k < 3; k++) { const r = await fetch(`${site}/api/pack-index`, { method: "PUT", body: JSON.stringify(IX), headers: { Authorization: "Bearer " + job, "Content-Type": "application/json" } }); if (r.ok) break; await sleep(4000) } }

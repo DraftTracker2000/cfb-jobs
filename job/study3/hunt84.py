@@ -58,6 +58,26 @@ def build(D, log):
                       'fbp': num(B.fast_break_points), 'pip': num(B.points_in_paint), 'fls': num(B.fouls)})
     T = T[T.stype.isin([2, 3, 5]) & T.dt.notna() & T.pf.notna() & T.pa.notna()].drop_duplicates(['gid', 'team'])
     T['poss'] = T.fga - T.oreb + T.tov + .44 * T.fta
+    # where ESPN's kept line is missing (2023-24, 2024-25): the lines we bought (a snapshot before each day's first tip, the books' median),
+    # matched on the day (Eastern) and the home team's nickname; checked against ESPN on 2022-23: median gap 0.5 point, 84% within 1
+    nick = lambda x: str(x).replace('Trail Blazers', 'Blazers').split(' ')[-1]
+    et0 = T.dt.dt.tz_convert('America/New_York').dt.date.astype(str)
+    hn = dict(zip(B.game_id.astype(str) + '|' + B.team_home_away.astype(str), B.team_display_name.astype(str)))
+    OL = {}
+    for f in sorted(glob.glob(os.path.join(D, 'site_nbalines_*.json.gz'))):
+        for snap in (json.load(gzip.open(f)).get('games') or {}).values():
+            for x in snap.get('g') or []:
+                Bk = [v for v in (x.get('b') or {}).values() if isinstance(v, list)]
+                if len(Bk) < 2: continue
+                s_ = [v[0] for v in Bk if v[0] is not None]; t_ = [v[3] for v in Bk if len(v) > 3 and v[3] is not None]
+                d_ = str(pd.Timestamp(x['ko']).tz_convert('America/New_York').date())
+                OL[d_ + '|' + nick(x.get('h'))] = (float(np.median(s_)) if s_ else np.nan, float(np.median(t_)) if t_ else np.nan)
+    fill = 0
+    for gid, d_, h in zip(T.gid, et0, T.is_home):
+        if not h or (gid in L and L[gid][0] == L[gid][0]): continue
+        o = OL.get(d_ + '|' + nick(hn.get(gid + '|home', '')))
+        if o: L[gid] = (o[0], o[1], L.get(gid, (0, 0, 0))[2]); fill += 1
+    log(f'hunt84 bought lines: {len(OL)} games read, {fill} filled where ESPN had none')
     sp = np.array([L.get(g, (np.nan, np.nan, 0))[0] for g in T.gid], dtype=float); ou = np.array([L.get(g, (np.nan, np.nan, 0))[1] for g in T.gid], dtype=float)
     T['neutral'] = [bool(L.get(g, (0, 0, 0))[2]) for g in T.gid]
     T['line'] = np.where(T.is_home, sp, -sp); T['exp'] = -T.line; T['ou'] = ou

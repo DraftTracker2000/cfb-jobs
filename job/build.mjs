@@ -420,7 +420,7 @@ async function main() {
       const meta = await api("GET", "/api/snap-meta", { token: sess.token });
       for (const name of Object.keys((meta && meta.files) || {})) {
         const r = await fetch(SITE + "/api/snap/" + name, { headers: { Authorization: "Bearer " + sess.token } });
-        if (r.ok) seed[name] = await r.json();
+        if (r.ok) seed[name] = await r.text();   /* kept as text: parsed in the page, one file at a time (Nov 29) */
       }
       console.log(`seeded from ${meta && meta.current || "nothing"} (${Object.keys(seed).length} files)`);
     } catch (e) { console.log("no live version to seed from:", e.message) }
@@ -453,8 +453,15 @@ async function main() {
     if (!(await page.evaluate(m => typeof go === "function" && go.toString().includes('BUILDER==="' + m + '"'), MODE).catch(() => false))) { await browser.close(); throw new Error(`${MODE}: ${PAGE} has no ${MODE} builder yet — is the change deployed?`) } }
   if (MODE === "prefetch" && !(await page.evaluate(() => window.__PREFETCH_V === 1))) { await browser.close(); throw new Error(`prefetch: ${PAGE} has no prefetch hook (window.__PREFETCH_V) — is the Lab change live?`) }
   if (MODE === "pbpfill" && !(await page.evaluate(() => window.__PBPFILL_V === 1))) { await browser.close(); throw new Error(`pbpfill: ${PAGE} has no fill hook (window.__PBPFILL_V) — is the Lab change live?`) }
-  step(`seeding ${Object.keys(seed).length} files, ${(JSON.stringify(seed).length / 1e6).toFixed(1)} MB`);
-  await page.evaluate(s => window.__BUILDER_SEED && window.__BUILDER_SEED(s), seed);
+  /* Nov 29: the whole seed went over as one parsed object (59 MB of JSON, millions of values) and the browser connection died mid-call,
+     every builder run since Nov 28 3:07 pm ET. Now each file goes over as plain text and is parsed in the page */
+  step(`seeding ${Object.keys(seed).length} files, ${(Object.values(seed).reduce((a, t) => a + t.length, 0) / 1e6).toFixed(1)} MB`);
+  for (const [name, txt] of Object.entries(seed)) {
+    const ok = await page.evaluate(([n, t]) => { try { (window.__SEEDQ = window.__SEEDQ || {})[n] = JSON.parse(t); return true } catch (e) { return false } }, [name, txt]);
+    if (!ok) console.log(`seed file ${name} isn't readable JSON, left out`);
+    seed[name] = null;
+  }
+  await page.evaluate(() => { const s = window.__SEEDQ || {}; window.__SEEDQ = null; return window.__BUILDER_SEED && window.__BUILDER_SEED(s) });
   step("seeded");
 
   let lastStage = "";

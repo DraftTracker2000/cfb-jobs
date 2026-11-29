@@ -101,6 +101,6 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
   const keep = !team.length && prev && prev.day === day && (prev.team || []).length; if (keep) log(`angles: kept ${prev.team.length} from the earlier run for ${day}`);
   const out = { t: Date.now(), v: 1, season: S, day, games: keep ? prev.games : DG.map(g => ({ id: g.id, h: g.h, a: g.a, home: nm(g.h), away: nm(g.a), sp: g.ln.sp, ou: g.ln.ou })), team: keep ? prev.team : team, past };
   await putPack(`p${S}_cbb-angles`, out);
-  log(`angles: ${day || "no day"} · ${DG.length} games with a line · ${Sd.length} sides with 5+ games · ${out.team.length} angles${out.team.length ? " — " + out.team.map(a => `${a.lab}: ${a.bet.side} ${a.bet.t === "tt" ? "over " + a.bet.line : (a.bet.line > 0 ? "+" : "") + a.bet.line}`).join(" | ") : ""} · ${Object.keys(past).length} past days`);
+  log(`angles: ${day || "no day"} · ${DG.length} games with a line · ${Sd.length} sides with 5+ games · ${out.team.length} angles${out.team.length ? " — " + out.team.map(a => `${a.lab}: ${a.bet.t === "tot" ? (a.bet.dir || "under") + " " + a.bet.line : a.bet.side + " " + (a.bet.t === "tt" ? (a.bet.dir || "over") + " " + a.bet.line : (a.bet.line > 0 ? "+" : "") + a.bet.line)}`).join(" | ") : ""} · ${Object.keys(past).length} past days`);
   return out;
 }

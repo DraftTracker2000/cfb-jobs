@@ -9,23 +9,39 @@
 
 /* hunt 80 (Nov 19): walking forward only three-point defense held (284–244, 53.8%); rebounding (201–198) and forced turnovers (249–245) came off */
 const TESTED = [
-  { k: "m3", side: "d", bet: "ats-other", hit: 53.8, h: [284, 244], lab: "Three-point defense" }];
+  { k: "m3", side: "d", bet: "ats-other", hit: 53.8, h: [284, 244], lab: "Three-point defense" },
+  /* hunt 83 (Nov 28 — the owner, 6:5x pm: "add the ones that ACTUALLY held"; docs/research/pattern-hunt-83.md): held forward in 5+ seasons at 53.5%+
+     in the games they're used in */
+  { k: "orb", side: "o", bet: "tt-over", hit: 53.9, h: [542, 464], lab: "Offensive rebounding", add: "2026-11-28" }];
+/* hunt 83's spots: every game in the spot gets the bet. HvH = both teams high-major (ACC, Big Ten, Big 12, SEC, Big East; Pac-12 through 2024),
+   RvR = neither. Forward records inside those games:
+     b2b   RvR: a team on a back-to-back (1 day or less) against a rested one (2+) → its team total under 177–133
+     neu   RvR: a neutral-site game with a favorite → under 1,517–1,320
+     t10   HvH: a top-10 team favored by 15+ against an unranked one → the underdog covers 89–73
+     lo    HvH: a total of 125 or under → over 82–63
+   (Not added: the test's "last 3 regular-season games" spot counted games left including the postseason — known only afterwards.) */
+const BB_SPOTS = [
+  { k: "b2b-tt-under", hit: 57.1, h: [177, 133], lab: "Back-to-back" }, { k: "neu-tot-under", hit: 53.5, h: [1517, 1320], lab: "Neutral site" },
+  { k: "t10-ats-dog", hit: 54.9, h: [89, 73], lab: "Top-10 big favorite" }, { k: "lo-tot-over", hit: 56.6, h: [82, 63], lab: "Low total" }];
+const ADD_DAY = "2026-11-28", NEWK = new Set(["orb-tt-over", ...BB_SPOTS.map(x => x.k)]);
+const BB_HM = new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East"]);
 const r1 = v => v == null || !isFinite(v) ? null : Math.round(v * 10) / 10;
 const etDay = d => { try { return new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) } catch { return String(d).slice(0, 10) } };
 
 import { pickLine } from "./cbbgames.mjs";
 
-export async function buildCbbAngles({ getPack, putPack, log = console.log, S, names = {}, cb = null }) {
+export async function buildCbbAngles({ getPack, putPack, log = console.log, S, names = {}, confs = {}, cb = null }) {
+  const isHM = id => { const c = confs[id] || ""; return BB_HM.has(c) || (c === "Pac-12" && S <= 2024) };
   const [LG, GM, prev] = await Promise.all([getPack(`p${S}_cbb-logs`), getPack(`p${S}_cbb-games`), getPack(`p${S}_cbb-angles`).catch(() => null)]);
   if (!LG || !LG.teams || !GM || !GM.games) throw new Error("no game logs or games for " + S);
   const C = LG.cols.team, ix = Object.fromEntries(C.map((c, i) => [c, i])), nm = id => names[id] || String(id);
   /* each team's games in date order: mine (m3, reb, tov) and what its opponent did in the same game */
   const row = {}; for (const [t, R] of Object.entries(LG.teams)) for (const r of R) row[r[0] + "|" + t] = r;
   const H = {}; for (const [t, R] of Object.entries(LG.teams)) H[t] = R.map(r => { const o = row[r[0] + "|" + r[ix.opp]];
-    return { d: r[ix.date], o: { m3: r[ix.tpm], reb: r[ix.reb], tov: r[ix.tov] }, a: { m3: o ? o[ix.tpm] : null, reb: o ? o[ix.reb] : r[ix.oppReb], tov: o ? o[ix.tov] : r[ix.oppTov] } } });
+    return { d: r[ix.date], o: { m3: r[ix.tpm], reb: r[ix.reb], tov: r[ix.tov], orb: r[ix.orb] }, a: { orb: o ? o[ix.orb] : null, m3: o ? o[ix.tpm] : null, reb: o ? o[ix.reb] : r[ix.oppReb], tov: o ? o[ix.tov] : r[ix.oppTov] } } });
   const mean = (A, f) => { const v = A.map(f).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null };
   const form = (t, day) => { const A = (H[t] || []).filter(x => x.d < day).slice(-10); if (A.length < 5) return null; const o = { n: A.length };
-    for (const m of ["m3", "reb", "tov"]) { o["o_" + m] = mean(A, x => x.o[m]); o["d_" + m] = mean(A, x => x.a[m]) } return o };
+    for (const m of ["m3", "reb", "tov", "orb"]) { o["o_" + m] = mean(A, x => x.o[m]); o["d_" + m] = mean(A, x => x.a[m]) } return o };
   /* the next day with games still to play that have a line (a scheduled game carries 0–0 in the pack, so its status decides) */
   const today = etDay(Date.now()), sched = GM.games.filter(g => g.st === "scheduled" && etDay(g.d) >= today), day = sched.length ? sched.map(g => etDay(g.d)).sort()[0] : null;
   /* the test grouped each day's lined games; with fewer than 5 lines posted yet (the 8 am run, before the books open) there's no day to rank */
@@ -43,13 +59,24 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
     const b = z(Sd.map(s => A.side === "o" ? (s.O["d_" + A.k] == null ? null : sg * s.O["d_" + A.k]) : (s.O["o_" + A.k] == null ? null : -sg * s.O["o_" + A.k])));
     return Sd.map((s, i) => a[i] == null || b[i] == null ? null : a[i] + b[i]) };
   const f1 = v => v == null ? "—" : (Math.round(v * 10) / 10).toFixed(1);
-  const why = (A, s) => A.k === "reb" ? `${nm(s.t)} grabs ${f1(s.L.o_reb)} boards a game · ${nm(s.o)} allows ${f1(s.O.d_reb)} a game`
+  const why = (A, s) => A.k === "orb" ? `${nm(s.t)} grabs ${f1(s.L.o_orb)} offensive boards a game · ${nm(s.o)} allows ${f1(s.O.d_orb)}` : A.k === "reb" ? `${nm(s.t)} grabs ${f1(s.L.o_reb)} boards a game · ${nm(s.o)} allows ${f1(s.O.d_reb)} a game`
     : A.k === "tov" ? `${nm(s.t)} forces ${f1(s.L.d_tov)} turnovers · ${nm(s.o)} gives it away ${f1(s.O.o_tov)}` : `${nm(s.t)} allows ${f1(s.L.d_m3)} made threes a game · ${nm(s.o)} makes ${f1(s.O.o_m3)}`;
   const team = [];
   for (const A of TESTED) { const v = score(A), i = v.reduce((b, x, j) => x != null && (b < 0 || x > v[b]) ? j : b, -1); if (i < 0) continue; const s = Sd[i];
     if (A.bet === "tt-over" && s.imp == null) continue;
     const bet = A.bet === "tt-over" ? { t: "tt", side: nm(s.t), dir: "over", line: Math.round(s.imp * 2) / 2 } : { t: "ats", side: nm(s.o), line: -s.sp };
     team.push({ k: A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: nm(s.t), opp: nm(s.o), tid: s.t, oid: s.o, bet, why: why(A, s), hit: A.hit, h: A.h }) }
+    /* the spots (hunt 83): every game in them */
+    const SP = k => BB_SPOTS.find(x => x.k === k), add = (A, o) => team.push({ k: A.k, lab: A.lab, hit: A.hit, h: A.h, ...o });
+    for (const g of DG) { const ln = g.ln, sp = +ln.sp, ou = ln.ou != null ? +ln.ou : null, hh = isHM(g.h), ah = isHM(g.a), HvH = hh && ah, RvR = !hh && !ah;
+      const fav = sp < -0.25 ? g.h : sp > 0.25 ? g.a : null, dog = fav == null ? null : fav === g.h ? g.a : g.h, fsp = Math.abs(sp), rest = g.rest || [];
+      if (RvR) for (const [t, o, i] of [[g.h, g.a, 0], [g.a, g.h, 1]]) if (rest[i] != null && rest[i] <= 1 && rest[1 - i] != null && rest[1 - i] >= 2 && ou != null) {
+        const mine = i === 0 ? -sp : sp; add(SP("b2b-tt-under"), { gid: g.id, team: nm(t), opp: nm(o), tid: t, oid: o, bet: { t: "tt", side: nm(t), dir: "under", line: Math.round((ou + mine) / 2 * 2) / 2 }, why: `${nm(t)} played yesterday · ${nm(o)} has had ${rest[1 - i]} days off` }) }
+      if (RvR && g.n && fav != null && ou != null) add(SP("neu-tot-under"), { gid: g.id, team: nm(fav), opp: nm(dog), tid: fav, oid: dog, bet: { t: "tot", dir: "under", line: ou }, why: `Neutral site · ${nm(fav)} favored by ${fsp}` });
+      const rf = fav === g.h ? g.hr : g.ar, rd = fav === g.h ? g.ar : g.hr;
+      if (HvH && fav != null && fsp >= 15 && rf != null && rf <= 10 && rd == null) add(SP("t10-ats-dog"), { gid: g.id, team: nm(dog), opp: nm(fav), tid: fav, oid: dog, bet: { t: "ats", side: nm(dog), line: fsp }, why: `No. ${rf} ${nm(fav)} favored by ${fsp} over unranked ${nm(dog)}` });
+      if (HvH && ou != null && ou <= 125) add(SP("lo-tot-over"), { gid: g.id, team: nm(g.h), opp: nm(g.a), tid: g.h, oid: g.a, bet: { t: "tot", dir: "over", line: ou }, why: `A total of ${ou} between two high-majors` });
+    }
     return { team, Sd } };
   const { team, Sd } = pickDay(DG, day);
   /* grade earlier days */
@@ -57,12 +84,18 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
   if (prev && prev.day && prev.day !== day && (prev.team || []).length) past[prev.day] = { team: prev.team };
   /* this season's earlier days, worked out the same way from the games before each (bf: worked out afterwards, never shown before tip) */
   { const FD = {}; for (const g of GM.games) if (g.s === S && g.st === "final" && g.hs != null && g.ln && g.ln.sp != null) { const d = etDay(g.d); if (!day || d < day) (FD[d] = FD[d] || []).push(g) }
-    for (const [d, L] of Object.entries(FD)) if (!past[d] && L.length >= 5) { const P = pickDay(L, d); if (P.team.length) past[d] = { team: P.team, bf: 1 } } }
+    for (const [d, L] of Object.entries(FD)) if (!past[d] && L.length >= 5) { const P = pickDay(L, d); if (P.team.length) past[d] = { team: P.team, bf: 1 } }
+    /* (Nov 28) the angles added today: their earlier days this season worked out once, blind, the saved angles in a day untouched (rule 17) */
+    for (const d in past) { if (d >= ADD_DAY || !FD[d] || FD[d].length < 5) continue; const T = past[d].team = past[d].team || [], have = new Set(T.map(a => a.k)), miss = [...NEWK].filter(k => !have.has(k)); if (!miss.length) continue;
+      for (const a of pickDay(FD[d], d).team) if (miss.includes(a.k)) T.push({ ...a, bf: 1 }) } }
   const byId = Object.fromEntries(GM.games.map(g => [g.id, g])), cmp = (a, b) => a > b ? 1 : a < b ? 0 : null;
   for (const d in past) for (const a of past[d].team || []) { if (a.r === 0 || a.r === 1) continue; const g = byId[a.gid]; if (!g || g.st !== "final" || g.hs == null) continue;
     const pts = id => +id === +g.h ? g.hs : g.as, me = a.bet.t === "ats" ? a.oid : a.tid, them = +me === +g.h ? g.a : g.h;
-    a.r = a.bet.t === "ats" ? cmp(pts(me) - pts(them) + a.bet.line, 0) : cmp(pts(me), a.bet.line) }
+    a.r = a.bet.t === "ats" ? cmp(pts(me) - pts(them) + a.bet.line, 0) : a.bet.t === "tot" ? (a.bet.dir === "over" ? cmp(g.hs + g.as, a.bet.line) : cmp(a.bet.line, g.hs + g.as))
+      : a.bet.dir === "under" ? cmp(a.bet.line, pts(me)) : cmp(pts(me), a.bet.line) }
   /* never wipe the day's picks: a later run with fewer lines (or none) keeps what an earlier run found for the same day */
+  /* a day already picked keeps its picks as made (rule 17); an angle added that day gets its pick alongside */
+  if (team.length && prev && prev.day === day && (prev.team || []).length) { const have = new Set(prev.team.map(a => a.k)); const add = team.filter(a => NEWK.has(a.k) && !have.has(a.k)); team.length = 0; team.push(...prev.team, ...add) }
   const keep = !team.length && prev && prev.day === day && (prev.team || []).length; if (keep) log(`angles: kept ${prev.team.length} from the earlier run for ${day}`);
   const out = { t: Date.now(), v: 1, season: S, day, games: keep ? prev.games : DG.map(g => ({ id: g.id, h: g.h, a: g.a, home: nm(g.h), away: nm(g.a), sp: g.ln.sp, ou: g.ln.ou })), team: keep ? prev.team : team, past };
   await putPack(`p${S}_cbb-angles`, out);

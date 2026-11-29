@@ -108,6 +108,10 @@ export async function getPack(name) {
   PACK_ST[name] = r.status;
   return r.ok ? r.json() : null;
 }
+/* today's NBA angles (Nov 28, job/nbaangles.mjs): our own lines read through the site with the job's own sign-in */
+async function nbaAngles(curNba) { const { buildNbaAngles } = await import("./nbaangles.mjs");
+  const getLines = async () => { if (!SESS) SESS = (await site("POST", "/api/job/session", { body: { who: "cbb" } })).token; const r = await fetch(SITE + "/api/lines?sport=nba", { headers: { Authorization: "Bearer " + SESS } }); return r.ok ? r.json() : null };
+  return buildNbaAngles({ getPack, putPack, log, curNba, getLines }) }
 /* the answer the last getPack of a pack got (Oct 28 — the owner: "once data is complete, we keep our own copy forever"): the permanent
    archive packs are only ever started fresh when the site said 404 (no such pack yet) — a failed read must never lead to an empty
    archive written over a full one */
@@ -294,9 +298,14 @@ export async function main() {
     await site("PUT", "/api/pack-index", { body: INDEX }); const msg = `Basketball · NBA stats only · ${((Date.now() - started) / 60e3).toFixed(1)} min · 0 CBBD calls`; log(msg);
     await site("POST", "/api/job/report", { body: { kind: MODE, ok: true, message: msg, started } }).catch(e => log("report failed: " + e.message)); return }
 
+  /* nbaang (Nov 28): the NBA angles on their own (no CBBD call) */
+  if (MODE === "nbaang") { const A = await nbaAngles(M >= 7 ? Yr + 1 : Yr); await site("PUT", "/api/pack-index", { body: INDEX });
+    await site("POST", "/api/job/report", { body: { kind: MODE, ok: true, message: `NBA angles · ${A.day || "no games"} · ${A.team.length} angles`, started } }).catch(e => log("report failed: " + e.message)); return }
   /* cbbang (Nov 19): today's betting angles on their own, from the packs the last everyday run wrote (one CBBD call, for team names) */
   if (MODE === "cbbang") { const { buildCbbAngles } = await import("./cbbangles.mjs"), T0 = await cb("/teams");
-    const A = await buildCbbAngles({ getPack, putPack, log, S: UPCOMING, names: Object.fromEntries(T0.map(t => [t.id, t.school])), confs: Object.fromEntries(T0.map(t => [t.id, t.conference])), cb }); await site("PUT", "/api/pack-index", { body: INDEX });
+    const A = await buildCbbAngles({ getPack, putPack, log, S: UPCOMING, names: Object.fromEntries(T0.map(t => [t.id, t.school])), confs: Object.fromEntries(T0.map(t => [t.id, t.conference])), cb });
+    try { await nbaAngles(M >= 7 ? Yr + 1 : Yr) } catch (e) { log("nba angles: " + e.message) }
+    await site("PUT", "/api/pack-index", { body: INDEX });
     await site("POST", "/api/job/report", { body: { kind: MODE, ok: true, message: `Basketball angles · ${A.day || "no games"} · ${A.team.length} angles · ${CALLS} CBBD call${CALLS === 1 ? "" : "s"}`, started } }).catch(e => log("report failed: " + e.message)); return }
   /* teams and Division I */
   const teamsRaw = await cb("/teams");
@@ -393,6 +402,7 @@ export async function main() {
   const lastColOf = {}; for (const y of Object.keys(ALL).sort()) for (const r of ALL[y]) { const c = lastColOf[r.id]; if (!c || c[1] < +y || (r.g || 0) > c[2]) lastColOf[r.id] = [r.tm, +y, r.g || 0] }
   const colOfEspn = eid => { const cid = (NBA[eid] && NBA[eid].cid) || sidToCbbd[eid]; const c = cid && lastColOf[cid]; return c ? c[0] : null };
   try { await buildNbaGames({ getPack, putPack, log, S, curNba: M >= 7 ? Yr + 1 : Yr, players: NBA, colOfEspn }) } catch (e) { log("nba games: " + e.message) }
+  try { await nbaAngles(M >= 7 ? Yr + 1 : Yr) } catch (e) { log("nba angles: " + e.message) }
   try { await buildNbaFront({ getPack, putPack, log, S, curNba: M >= 7 ? Yr + 1 : Yr }) } catch (e) { log("nba front offices: " + e.message) }   /* GMs and contracts, weekly (Phase 6, Oct 17) */
   /* an old NBA ESPN id can be a different person's college ESPN id (Tony Parker's 1015 matched a 2009 college player): the surnames must agree */
   { const nmOf = {}; for (const rows of Object.values(ALL)) for (const r of rows) if (r.sid) nmOf[r.sid] = r.nm;

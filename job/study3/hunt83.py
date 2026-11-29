@@ -213,18 +213,42 @@ def run(reg, log, D):
     X = T[T.line.notna() & (T.season >= 2015)].copy()
     out.append(f'hunt83 CBB: {len(X)} team-games with a line 2015+ · tiers ' + ' · '.join(f'{t} {100 * (X.tier == t).mean():.0f}%' for t in ('HvH', 'RvR', 'HvR'))
                + f' · stats: {",".join(M)}')
+    # (Nov 28, 8:12 pm — the owner: "hoping tournament was left out of the regular season games") the regular season on its own: conference
+    # tournaments and the NCAA / NIT / CBI / CIT are tested apart below (each team's last 10 games still run into the tournament, as they would live)
+    XP = X[X.post].copy(); X = X[~X.post].copy()
+    out.append(f'regular season: {len(X)} team-games · postseason (conference tournaments and after): {len(XP)}')
     keep = []; picks_for(X, M, keep); rows_for(X, spots(X), keep)
     R = pd.concat(keep, ignore_index=True)
     walk(R, out, 'CBB', show=25)
     for t in ('HvH', 'RvR'):   # inside one tier: the day's biggest mismatch among that tier's games, rules from that tier's seasons
         kt = []; picks_for(X[X.tier == t].copy(), M, kt); kt.append(R[~R.rule.str.startswith('stat|') & (R.tier == t)])
         walk(pd.concat(kt, ignore_index=True), out, f'CBB {t}-only', show=10)
+    # the postseason on its own (8:12 pm — "test it as only during the conference and ncaa tournament"): the neutral-site under there, and the rest of
+    # the spots, every game in them (the season's last weeks, so the day's single biggest mismatch is left to the regular season)
+    ncaa = XP.tour.str.contains('NCAA', na=False); ct = ~XP.tour.str.contains('NCAA|NIT|CBI|CIT|Crown', na=False)
+    one = XP.is_home | (XP.neutral & (XP.team < XP.opp)); fav = XP.exp >= .5
+    SP = {'post|neutral-site favorite (all postseason)': XP.neutral & fav, 'post|neutral-site game (all postseason)': XP.neutral & one,
+          'post|conference tournament, neutral-site favorite': ct & XP.neutral & fav, 'post|conference tournament, neutral-site game': ct & XP.neutral & one,
+          'post|NCAA tournament favorite': ncaa & fav, 'post|NCAA tournament game': ncaa & one,
+          'post|conference tournament, home team': ct & XP.is_home & ~XP.neutral, 'post|conference tournament favorite of 10+': ct & (XP.exp >= 10),
+          'post|NCAA tournament underdog of 10+': ncaa & (XP.exp <= -10), 'post|NCAA tournament favorite of 1–5': ncaa & XP.exp.between(1, 5)}
+    kp = []
+    for nm, msk in SP.items():
+        d = XP[msk.fillna(False).astype(bool)]
+        for bet in ('cov', 'gov') if not nm.endswith('game (all postseason)') and not nm.endswith('neutral-site game') and not nm.endswith('NCAA tournament game') else ('gov',):
+            for dr in (1, 0):
+                v = d[bet] if dr else 1 - d[bet]
+                kp.append(pd.DataFrame({'rule': f'{nm} → {({("cov", 1): "covers", ("cov", 0): "other side covers", ("gov", 1): "game over", ("gov", 0): "game under"})[(bet, dr)]}',
+                                        'season': d.season.values, 'tier': d.tier.values, 'r': v.values}))
+    KP = pd.concat(kp, ignore_index=True)
+    walk(KP, out, 'CBB POSTSEASON', n_min=30, show=20)
+    for t in ('HvH', 'RvR'): walk(KP[KP.tier == t], out, f'CBB POSTSEASON {t}', n_min=30, show=8)
     ml = []
     dog = X.ml > 100
     for nm, msk in {'home underdog +150 to +400': X.is_home & ~X.neutral & X.ml.between(150, 400), 'road underdog +150 to +400': ~X.is_home & ~X.neutral & X.ml.between(150, 400),
                     'underdog +400 to +1000': X.ml.between(400, 1000), 'favorite −150 to −400': X.ml.between(-400, -150), 'ranked underdog': dog & X.rk.notna(),
                     'NCAA tournament underdog': dog & X.tour.str.contains('NCAA', na=False), 'unranked home underdog vs ranked': X.is_home & dog & X.rk.isna() & X.ork.notna()}.items():
         d = X[msk.fillna(False)]; ml.append(pd.DataFrame({'rule': 'ml|' + nm, 'season': d.season.values, 'tier': d.tier.values, 'r': d.mlp.values}))
-    walk(pd.concat(ml, ignore_index=True), out, 'CBB MONEYLINES', be=0.0, kind='roi')
+    walk(pd.concat(ml, ignore_index=True), out, 'CBB MONEYLINES (regular season)', be=0.0, kind='roi')
     for o in out: log(o)
     s_ = ' ‖ '.join(out); [print(f'::notice title=hunt83 {i + 1}::{s_[i * 3900:(i + 1) * 3900]}') for i in range((len(s_) + 3899) // 3900)]

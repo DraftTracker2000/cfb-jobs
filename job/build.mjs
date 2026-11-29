@@ -374,6 +374,10 @@ async function main() {
       const getIndex = async () => { try { const r = await fetch(SITE + "/api/pack-index", { headers: { Authorization: "Bearer " + sess.token } }); return r.ok ? (await r.json()).packs : null } catch { return null } };
       const d = await buildPunts({ site: SITE, token: sess.token, api, getIndex, log: x => console.log(x) }); const c = d.seasons[d.seasons.length - 1];
       console.log(`::notice title=punts::${c ? `${c.y}: ${c.plays} punts` : "nothing new"} · ${d.calls} CFBD calls`) } catch (e) { console.log(`::warning title=punts failed::${String(e && e.message || e).slice(0, 1500)}`) } }
+  /* college tacklers, this season's file (Nov 29 — the owner: "Weekly, with the Tuesday run (Recommended)"): job/cfbtklrun.mjs, the same build
+     as MODE=probe PROBE=cfbtkl; finished seasons are kept; a short rebuild keeps the live file; never fails the run */
+  if (MODE === "weekly") { try { const { run } = await import("./cfbtklrun.mjs"); const d = await run({ site: SITE, log: x => console.log(x) });
+      console.log(`::notice title=college tacklers::${(d.out || []).join(" | ").slice(0, 1500) || "nothing new"}`) } catch (e) { console.log(`::warning title=college tacklers failed::${String(e && e.message || e).slice(0, 1500)}`) } }
   /* "In their stadium" on NFL team pages (Nov 7, job/nflstad.mjs): every weekly run, or MODE=nflstad by hand → pack p2000_nflstad. Paused 11:27 am
      until the IR list was done (the owner: "don't redo the stadium search until ive finished your whole list"); back on at 1 pm with his lookups counted */
   if (MODE === "nflstad" || MODE === "weekly") { try { const { buildStadiums } = await import("./nflstad.mjs"); const { gzipSync } = await import("node:zlib");

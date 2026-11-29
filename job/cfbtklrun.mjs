@@ -13,6 +13,9 @@ export async function run({ site, log = console.log }) {
   const packs = await buildTacklers({ years, log }), IX = {}, out = [];
   for (const P of packs) { const a = P.audit; if (P.season < cur && a.gTk < 0.6 * a.games) { out.push(`${P.season}: held (${a.gTk}/${a.games} games with 20+ tackle plays)`); continue }
     const gz = gzipSync(Buffer.from(JSON.stringify({ cfbtkl: P }))), name = `p${P.season}_cfbtkl`;
+    /* the weekly run (Nov 29 — the owner: "Weekly, with the Tuesday run"): this season's file is rebuilt each week; a rebuild under 90% of the
+       one live (a short source file) keeps the live one and says so, so a bad week can't shrink what members see */
+    if (ix[name] && ix[name].bytes && gz.length < 0.9 * ix[name].bytes) { out.push(`${P.season}: held — ${(gz.length / 1024).toFixed(0)} KB vs ${(ix[name].bytes / 1024).toFixed(0)} KB live`); continue }
     const r = await fetch(`${site}/api/pack/${name}`, { method: "PUT", body: gz, headers: { ...H, "x-encoding": "gzip", "Content-Type": "application/json" } });
     if (!r.ok) { out.push(`${P.season}: PUT ${r.status}`); continue } const j = await r.json(); IX[name] = { sha: j.sha, bytes: j.bytes, at: Date.now() };
     out.push(`${P.season}: ${Object.keys(P.p).length} players · ${a.gTk}/${a.games} games with 20+ tackle plays · ${(gz.length / 1024).toFixed(0)} KB`) }

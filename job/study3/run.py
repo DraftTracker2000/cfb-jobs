@@ -77,6 +77,8 @@ if FOCUS == 'tiers3':   # tier lines, part 3 (Nov 23, rule 15): the college play
     import tiers3; step('tiers3', tiers3.run, reg, log, D); print('tiers3 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'tiers2':   # tier lines for Data Busters (Nov 23, rule 15): the play-by-play momentum tests by tier
     import tiers2; step('tiers2', tiers2.run, reg, log, D); print('tiers2 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'hunt84':   # NBA angles, every area, walk-forward and by tier (Nov 28 — the owner, 9:02 pm: "you should give nba the same treatment")
+    import hunt84; step('hunt84', hunt84.run, reg, log, D); print('hunt84 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt83':   # college basketball angles, every area, walk-forward and by tier (Nov 28 — the owner, 6:15 pm: "yup")
     import hunt83; step('hunt83', hunt83.run, reg, log, D); print('hunt83 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt82':   # every other area of college football angles, no player props (Nov 28 — the owner: "we should definitely exhaust all areas of angles")

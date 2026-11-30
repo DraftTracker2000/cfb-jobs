@@ -34,8 +34,12 @@ permissions:
   contents: read
 
 # never two runs at once — a new one waits for the one in progress
+# Nov 29: a new waiting run replaces the one already waiting in the same group, so before a night game the fantasy projection runs
+# (every 5–15 min) cancelled whatever was queued behind the run in progress — a college defense run and nearly the 7:07 pm NFL picks.
+# Projection runs (packs only, nothing published) now wait in their own group: the newest still replaces an older one, and none bumps
+# another mode. (The basketball job already runs beside this one the same way.)
 concurrency:
-  group: data-job
+  group: ${{ inputs.mode == 'fproj' && 'data-job-fproj' || 'data-job' }}
   cancel-in-progress: false
 
 jobs:

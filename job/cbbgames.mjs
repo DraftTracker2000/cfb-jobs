@@ -241,10 +241,14 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   for (const g of done) for (const side of ["h", "a"]) { if (!g.ln || g.ln.sp == null || g.ln.sp === 0) continue; const me = g[side], my = side === "h" ? g.hs : g.as, th = side === "h" ? g.as : g.hs, sp = side === "h" ? g.ln.sp : -g.ln.sp; const c = homeCover(my, th, sp); const a = T(me).fd3[sp < 0 ? "fav" : "dog"]; a[c === 1 ? 0 : c === 0 ? 1 : 2]++ }
 
   /* ---- game logs: every team's and player's box score, season S ---- */
+  const etD = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "";
   let LG = full ? null : await getPack(`p${S}_cbb-logs`).catch(() => null);
   /* Oct 12 (the owner: per-game defensive rating "seems important for defensive rating"): logs written before the player rows carried CBBD's
      defensive and net rating are read again once */
   if (LG && LG.cols && LG.cols.player && !LG.cols.player.includes("drtg")) LG = null;
+  /* Nov 29: a row's date is the game's day in Eastern time — it was the UTC day, so a 7 pm Eastern tip read as the next day (1,003 of the
+     first 1,616 games; Cayden Boozer's log had Illinois on 11/18, Duke's schedule Nov 17). The season is read again once to re-date it */
+  if (LG && !LG.done && !LG.et) LG = null;
   if (!LG || !LG.done) {
     /* in season, only the last ten days are read again (stat corrections), the rest is kept from the last run */
     const keep = LG && LG.teams && Object.keys(LG.teams).length ? LG : null, since = Date.now() - 10 * 864e5;
@@ -252,19 +256,19 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     LG = keep || { season: S, teams: {}, players: {}, done: false };
     for (const [a, b] of recent(ranges(S, 14))) for (const t of await cb("/games/teams", { season: S, startDateRange: a, endDateRange: b })) {
       const u = t.teamStats || {}, o = t.opponentStats || {};
-      (LG.teams[t.teamId] = LG.teams[t.teamId] || []).push([t.gameId, (t.startDate || "").slice(0, 10), t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, (u.points || {}).total ?? null, (o.points || {}).total ?? null, r1(t.pace), r1(u.rating), r1(o.rating),
+      (LG.teams[t.teamId] = LG.teams[t.teamId] || []).push([t.gameId, etD(t.startDate), t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, (u.points || {}).total ?? null, (o.points || {}).total ?? null, r1(t.pace), r1(u.rating), r1(o.rating),
         (u.fieldGoals || {}).made, (u.fieldGoals || {}).attempted, (u.threePointFieldGoals || {}).made, (u.threePointFieldGoals || {}).attempted, (u.freeThrows || {}).made, (u.freeThrows || {}).attempted,
         (u.rebounds || {}).offensive, (u.rebounds || {}).total, u.assists, (u.turnovers || {}).total ?? u.turnovers, u.steals, u.blocks, ((u.points || {}).inPaint) ?? null, ((u.points || {}).fastBreak) ?? null, (o.rebounds || {}).total, (o.turnovers || {}).total ?? o.turnovers]);
     }
     for (const [a, b] of recent(ranges(S, 7))) for (const t of await cb("/games/players", { season: S, startDateRange: a, endDateRange: b }))
       for (const p of t.players || []) { if (!p.minutes) continue; if (p.name) (LG.names = LG.names || {})[p.athleteId] = p.name;
-        (LG.players[p.athleteId] = LG.players[p.athleteId] || []).push([t.gameId, (t.startDate || "").slice(0, 10), t.teamId, t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, p.starter ? 1 : 0, p.minutes, p.points, (p.rebounds || {}).total ?? null, (p.rebounds || {}).offensive ?? null, p.assists, p.steals, p.blocks, p.turnovers, p.fouls,
+        (LG.players[p.athleteId] = LG.players[p.athleteId] || []).push([t.gameId, etD(t.startDate), t.teamId, t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, p.starter ? 1 : 0, p.minutes, p.points, (p.rebounds || {}).total ?? null, (p.rebounds || {}).offensive ?? null, p.assists, p.steals, p.blocks, p.turnovers, p.fouls,
           (p.fieldGoals || {}).made, (p.fieldGoals || {}).attempted, (p.threePointFieldGoals || {}).made, (p.threePointFieldGoals || {}).attempted, (p.freeThrows || {}).made, (p.freeThrows || {}).attempted, r1(p.gameScore), r1(p.offensiveRating), r1(p.usage), r1(p.defensiveRating), r1(p.netRating)]) }
     /* newest copy of each game wins (a re-read after a stat correction replaces the old row) */
     const dedupe = rows => { const m = new Map(); for (const r of rows) m.set(r[0], r); return [...m.values()].sort((x, y) => x[1].localeCompare(y[1])) };
     for (const k in LG.teams) LG.teams[k] = dedupe(LG.teams[k]);
     for (const k in LG.players) LG.players[k] = dedupe(LG.players[k]);
-    LG.done = Date.now() > Date.UTC(S, 3, 20);
+    LG.done = Date.now() > Date.UTC(S, 3, 20); LG.et = 1;
     LG.cols = { team: ["gid", "date", "opp", "ha", "pts", "oppPts", "pace", "ortg", "drtg", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "reb", "ast", "tov", "stl", "blk", "paint", "fastbreak", "oppReb", "oppTov"],
       player: ["gid", "date", "team", "opp", "ha", "start", "min", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "gameScore", "ortg", "usg", "drtg", "net"] };
     await putPack(`p${S}_cbb-logs`, LG);

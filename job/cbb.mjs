@@ -577,6 +577,11 @@ export async function main() {
   const CLS = ["FR", "SO", "JR", "SR", "GR"];
   /* career totals (every Division I season since 2008) — the tiles show last season and the career side by side */
   const CAR = {}; for (const [y, rows] of Object.entries(ALL)) for (const x of rows) { if (!x.g) continue; const c = CAR[x.id] = CAR[x.id] || { g: 0, gs: 0, n: 0, min: 0, pts: 0 }; c.g += x.g; c.gs += x.gs; c.n++; c.min += x.min; c.pts += x.pts }
+  /* this season's line from a stats row, for rows that carry no graded line of their own (Nov 29 — the owner: "well thats an issue", on
+     freshmen and players with no stats on file showing nothing after 7 games; asked "add this season's line … run it once": "Yes, fix and
+     run it"). Additive: the grade, the id and the board place are unchanged */
+  const sLine = r => ({ g: r.g, gs: r.gs, min: r.min, pts: r.pts, reb: r.reb, orb: r.orb, ast: r.ast, stl: r.stl, blk: r.blk, tov: r.tov, pf: r.pf, fgm: r.fgm, fga: r.fga, tpm: r.tpm, tpa: r.tpa, ftm: r.ftm, fta: r.fta, usg: r1(r.usg), ortg: r1(r.ortg), drtg: r1(r.drtg), porp: r1(r.porp), ws: r1(r.ws), ws40: r3(r.ws40), wso: r1(r.wso), wsd: r1(r.wsd) });
+  const nowOf = r => inSeason && r && r.s === S && r.g > 0 && r.min > 0 ? { now: sLine(r) } : {};
   const statEntry = (r, h, tm, extra = {}, ahead = off) => { const pt = PORT[r.id], ro = RO[r.id] || {}, hw = H.ht[r.id] || [], rc = REC[r.id], yrNext = Math.min(5, ahead ? h.yr + 1 : h.yr);
     return { id: r.id, nm: r.nm, pos: r.pos, posFull: ro.posFull || "", tm, from: tm !== r.tm ? r.tm : null, portal: pt ? { to: pt.destination ? pt.destination.id : null, toName: pt.destination ? pt.destination.name : null, el: pt.eligibility || null } : null,
       cls: CLS[Math.min(4, yrNext - 1)], yr: yrNext, ht: hw[0] || null, wt: hw[1] || null, home: ro.home || "", jersey: ro.jersey || "",
@@ -625,9 +630,9 @@ export async function main() {
         if (rc && RW && !usedRec.has(rc.id) && ((rc.committedTo || {}).id === tid || !a.cls || a.cls === "FR")) { usedRec.add(rc.id);   /* the recruit must be headed here (two Marcus Johnsons shared one recruit id) */
           board.push({ id: "r" + rc.id, eid: a.eid, nm: a.nm, pos: posGroup(rc.position || a.pos), posFull: rc.position || a.pos || "", tm: tid, from: (rc.committedTo || {}).id && rc.committedTo.id !== tid ? rc.committedTo.id : null, fr: 1, cls: a.cls || "FR", yr: 1,
           ht: a.ht || rc.heightInches || null, wt: a.wt || rc.weightPounds || null, home: a.home || (rc.hometown ? [rc.hometown.city, rc.hometown.state].filter(Boolean).join(", ") : ""), hs: rc.school || "", jersey: a.jersey || "", inj: a.inj || undefined,
-          rec: { r: r3(rc.rating), st: rc.stars, rk: rc.ranking }, s: null, d: { ht: a.ht || rc.heightInches || null }, g: recGrade(rc), comps: [] }); continue }
+          rec: { r: r3(rc.rating), st: rc.stars, rk: rc.ranking }, s: null, d: { ht: a.ht || rc.heightInches || null }, g: recGrade(rc), comps: [], ...nowOf(r) }); continue }
         /* listed, but no Division I stats and not a ranked recruit (walk-ons, internationals, players from other levels) */
-        board.push({ id: "e" + a.eid, eid: a.eid, cid: pid || undefined /* Oct 24: his CBBD id when known, so a player back from a missed season finds his last full one (coach extras prev) */, nm: a.nm, pos: posGroup(a.pos), posFull: a.pos || "", tm: tid, from: null, cls: a.cls || "FR", yr: 1, ht: a.ht, wt: a.wt, home: a.home, jersey: a.jersey || "", inj: a.inj || undefined, nodata: 1, s: null, d: { ht: a.ht }, g: { score: 0, pD: 0, pR1: 0, pL: 0, prof: "Undrafted", none: 1 }, comps: [] });
+        board.push({ id: "e" + a.eid, eid: a.eid, cid: pid || undefined /* Oct 24: his CBBD id when known, so a player back from a missed season finds his last full one (coach extras prev) */, nm: a.nm, pos: posGroup(a.pos), posFull: a.pos || "", tm: tid, from: null, cls: a.cls || "FR", yr: 1, ht: a.ht, wt: a.wt, home: a.home, jersey: a.jersey || "", inj: a.inj || undefined, nodata: 1, s: null, d: { ht: a.ht }, g: { score: 0, pD: 0, pR1: 0, pL: 0, prof: "Undrafted", none: 1 }, comps: [], ...nowOf(r) });
       } }
     log(`ESPN rosters: ${movedHits} moved players matched to last season's stats by a unique name`)
   } else for (const r of Object.values(lastRow)) {

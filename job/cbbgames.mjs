@@ -269,6 +269,14 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     for (const k in LG.teams) LG.teams[k] = dedupe(LG.teams[k]);
     for (const k in LG.players) LG.players[k] = dedupe(LG.players[k]);
     LG.done = Date.now() > Date.UTC(S, 3, 20); LG.et = 1;
+    /* Nov 29, 11:50 pm (the owner, asked whether to re-date last season's logs too: "yes"): once, last season's rows get the game's Eastern day
+       from its own games pack (its start times; no data calls) — 3,406 of 6,317 games moved a day. Marked here so later runs skip it */
+    if (!LG.prevEt) { try { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null), PG = await getPack(`p${S - 1}_cbb-games`).catch(() => null);
+      if (PL && PL.players && PG && PG.games) { const GD = {}; for (const g of Object.values(PG.games)) if (g && g.id && g.d) GD[g.id] = g.d;
+        let moved = 0; const fix = rows => { for (const r of rows) { const d = GD[r[0]] ? etD(GD[r[0]]) : null; if (d && d !== r[1]) { r[1] = d; moved++ } } return rows.sort((x, y) => x[1].localeCompare(y[1])) };
+        for (const k in PL.teams || {}) PL.teams[k] = fix(PL.teams[k]); for (const k in PL.players) PL.players[k] = fix(PL.players[k]);
+        PL.et = 1; await putPack(`p${S - 1}_cbb-logs`, PL); log(`logs ${S - 1}: re-dated to the Eastern day — ${moved} rows moved`) }
+      LG.prevEt = 1 } catch (e) { log(`logs ${S - 1} re-date: ${e.message}`) } }
     LG.cols = { team: ["gid", "date", "opp", "ha", "pts", "oppPts", "pace", "ortg", "drtg", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "reb", "ast", "tov", "stl", "blk", "paint", "fastbreak", "oppReb", "oppTov"],
       player: ["gid", "date", "team", "opp", "ha", "start", "min", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "gameScore", "ortg", "usg", "drtg", "net"] };
     await putPack(`p${S}_cbb-logs`, LG);

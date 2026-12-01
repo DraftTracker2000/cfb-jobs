@@ -23,6 +23,7 @@ export async function buildNflRecords({ getPack, cur, first = 1999, log = consol
   const name = g => (PL && PL.p && PL.p[g] && PL.p[g][0]) || (DP && DP.p && DP.p[g] && DP.p[g][0]) || g;
   const iP = F => F && F.cols ? F.cols.indexOf("pos") : -1, pos = g => (PL && PL.p && PL.p[g] && PL.p[g][iP(PL)]) || (DP && DP.p && DP.p[g] && DP.p[g][iP(DP)]) || "";
   const seasonO = {}, seasonD = {}, careerO = {}, careerD = {}, span = {}, act = new Set(), seasonPO = {}, seasonPD = {}, games = {}, tgm = {};
+  const fran = {}, FRAN = { OAK: "LV", SD: "LAC", STL: "LA", RAI: "LV", SDG: "LAC", SL: "LA" };
   const add = (bag, g, s, team, row, LIST) => { const k = g + "|" + s, x = bag[k] = bag[k] || { g, s, team: {}, v: {} }; x.team[team] = (x.team[team] || 0) + 1;
     for (const [key, , f] of LIST) x.v[key] = (x.v[key] || 0) + (+f(row) || 0) };
   let through = first;
@@ -36,6 +37,9 @@ export async function buildNflRecords({ getPack, cur, first = 1999, log = consol
         if (r0[c.type] === "P") { add(kind === "logs" ? seasonPO : seasonPD, g, s, r.team, r, LIST); continue }
         if (r0[c.type] !== "R") continue;   /* "R" regular season, "P" playoffs */
         add(bag, g, s, r.team, r, LIST); span[g] = [Math.min(span[g]?.[0] ?? s, s), Math.max(span[g]?.[1] ?? s, s)];
+        /* franchise leaders (Dec 1 — the owner's gaps-doc answer: "we would only have since 1999. but up to you. might as well on the history tab"):
+           his regular-season totals with each franchise, a moved team under its current name */
+        { const ft = FRAN[r.team] || r.team, k = g + "|" + ft, x = fran[k] = fran[k] || { g, t: ft, v: {}, y0: s, y1: s }; x.y0 = Math.min(x.y0, s); x.y1 = Math.max(x.y1, s); for (const [key, , f] of LIST) x.v[key] = (x.v[key] || 0) + (+f(r) || 0) }
         if (s === cur) { act.add(g); (tgm[r.team] = tgm[r.team] || new Set()).add(r.game) }
         /* single games (idea 7): every regular-season game line, the top 10 kept per stat at the end */
         for (const [key, , f] of LIST) { const v = +f(r) || 0; if (v > 0) (games[key] = games[key] || []).push([g, s, r.team, v, r.week, r.opp]) } }
@@ -77,5 +81,9 @@ export async function buildNflRecords({ getPack, cur, first = 1999, log = consol
       if (tgMax >= 3 && tgMax < 17) { const tenth = S.ss.length >= 10 ? S.ss[9][4] : 0;
         S.pace = Object.values(bag).filter(x => x.s === cur && x.v[key] > 0).map(x => { const t = mainTm(x), n = (tgm[t] && tgm[t].size) || tgMax; return [x.g, name(x.g), x.s, t, r1(x.v[key]), r1(x.v[key] / n * 17), n] })
           .filter(r => r[5] >= tenth).sort((a, b) => b[5] - a[5]).slice(0, 5) } } }
-  const shown = [...new Set(Object.values(st).flatMap(x => [...x.ss, ...x.cr, ...x.ca, ...(x.gm || []), ...(x.rk || []), ...(x.ps || []), ...(x.pc || []), ...((x.club && x.club.L) || []), ...(x.pace || [])].map(r => r[0])))];
+  /* franchise leaders: each team's top 5 in the main stats, [gsis, name, total, first, last season with the team] */
+  const FR_KEYS = ["pyd", "ptd", "ryd", "rtd", "rec", "yds", "td", "scr", "stdn", "tkl", "dsk", "tfl", "dint", "ff"];
+  for (const key of FR_KEYS) { const S = st[key]; if (!S) continue; const by = {}; for (const x of Object.values(fran)) if (x.v[key] > 0) (by[x.t] = by[x.t] || []).push(x);
+    S.fr = Object.fromEntries(Object.entries(by).map(([t, L]) => [t, L.sort((a, b) => b.v[key] - a.v[key]).slice(0, 5).map(x => [x.g, name(x.g), r1(x.v[key]), x.y0, x.y1])])) }
+  const shown = [...new Set(Object.values(st).flatMap(x => [...x.ss, ...x.cr, ...x.ca, ...(x.gm || []), ...(x.rk || []), ...(x.ps || []), ...(x.pc || []), ...((x.club && x.club.L) || []), ...(x.pace || []), ...Object.values(x.fr || {}).flat()].map(r => r[0])))];
   return { through, first, hand: Object.keys(BY_HAND), act: shown.filter(g => act.has(g)), pos: Object.fromEntries(shown.map(g => [g, pos(g)])), st } }

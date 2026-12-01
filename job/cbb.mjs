@@ -341,6 +341,13 @@ export async function main() {
     for (let y = add ? add - 1 : HFROM - 1; y < S; y++) { const rc = await cb("/recruiting/players", { year: y }); H.rec[y] = rc.map(r => [normName(r.name), (r.committedTo || {}).id || null, r.rating, r.stars, r.ranking, r.heightInches, r.athleteId || null, r.position || null]) }
     H.recPos = 1; await putPack("p2000_cbb-hist", H);
   }
+  /* Dec 1 (the owner, 5:41 pm: "fix everything. and if we have other areas that are doing the same rewrite mistakes runs then that's dumb"):
+     the finished seasons' ratings are stored corrected — the impossible values blanked and every season on one scale (fixAdjScale, SRS from
+     p2000_cbb-srs) — instead of kept as the source sent them and corrected again on every read. Once stored, the same steps change nothing. */
+  { const before = JSON.stringify(H.adj); let n45 = 0;
+    for (const m of Object.values(H.adj)) for (const v of Object.values(m)) if (v[0] != null && Math.abs(v[0]) > 45) { v[0] = null; n45++ }
+    const SR0 = await getPack("p2000_cbb-srs").catch(() => null), note = SR0 && SR0.s ? fixAdjScale(H.adj, SR0.s) : {};
+    if (JSON.stringify(H.adj) !== before) { H.adjFix = { at: Date.now(), blanked: n45, seasons: note }; await putPack("p2000_cbb-hist", H); log(`history cache: corrected ratings stored (${n45} impossible values blanked; ${JSON.stringify(note)})`) } }
   /* Oct 23: the recruiting position (PG/SG/SF/PF/C/CG/WF) joined the cached recruit rows — backfilled once */
   if (!H.recPos) { log("history cache: adding recruiting positions"); for (const y of Object.keys(H.rec).map(Number)) { const rc = await cb("/recruiting/players", { year: y }); H.rec[y] = rc.map(r => [normName(r.name), (r.committedTo || {}).id || null, r.rating, r.stars, r.ranking, r.heightInches, r.athleteId || null, r.position || null]) } H.recPos = 1; await putPack("p2000_cbb-hist", H) }
   /* this season */

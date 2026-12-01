@@ -1386,6 +1386,10 @@ export function packProblem(name, o) {
     const T = o && o.teams || {}, withQB = Object.values(T).filter(t => t.QB && t.QB.length && t.QB[0][1]).length;
     if (withQB < 30) return `only ${withQB} teams with a named QB on the depth chart`;
     if (o.week > 0 && o.week <= 18 && Object.keys(o.inj || {}).length < 50) return `only ${Object.keys(o.inj || {}).length} players on the injury report in week ${o.week}`;
+    /* Dec 1: the weekly rosters didn't download (nflverse answered 618) and the pack went out with week 0 and nobody on reserve — injury pages
+       read "Week 0 injury report" and lost every IR list. Once the season's injury reports have started, a rosterless copy is held. */
+    const injWk = Math.max(0, ...Object.values(o.inj || {}).map(x => +x[0] || 0));
+    if (injWk >= 1 && (!o.week || !Object.keys(o.reserve || {}).length)) return `no weekly rosters (week ${o.week || 0}, ${Object.keys(o.reserve || {}).length} teams with a reserve list) while the injury reports are at week ${injWk}`;
   }
   if (/_nfl-players$/.test(name)) { const n = o && o.p ? Object.keys(o.p).length : 0; if (n < 2000) return `only ${n} players`; }
   return null;

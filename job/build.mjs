@@ -146,6 +146,13 @@ async function main() {
           await api("PUT", "/api/pack-index", { body: { p2000_nflclinch: { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
           console.log(`::notice title=clinching::week ${C.week} · ${C.lines.length} lines · ${Object.keys(C.done).length} teams settled · ${C.open} left open`) } }
       catch (e) { console.log("clinching: " + e.message) }
+      /* revenge games (Dec 2 — the owner's pick, 9:48 am: "Data job builds a list"; job/nflrevenge.mjs): this season's first meetings with a
+         player's or head coach's old team, for the Games page; never fails the run */
+      try { const { buildNflRevenge } = await import("./nflrevenge.mjs"); const { gzipSync } = await import("node:zlib"); const RV = await buildNflRevenge({ getPack, cur: curYear, log: x => console.log(x) });
+        const u = await api("PUT", "/api/pack/p2000_nflrevenge", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(RV))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
+        await api("PUT", "/api/pack-index", { body: { p2000_nflrevenge: { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
+        console.log(`::notice title=revenge games::${RV.rows.filter(r => r[1] === "p").length} players · ${RV.rows.filter(r => r[1] === "c").length} coaches · ${(u.bytes / 1024).toFixed(1)} KB · ${RV.rows.slice(0, 4).map(r => `${r[3]} (${r[4]}) vs ${r[5]} ${r[0]}`).join(" | ")}`) }
+      catch (e) { console.log("revenge games: " + e.message) }
       if (MODE !== "weekly") { await report(!(r.held && r.held.length), `NFL · ${r.packs} packs · ${r.mb.toFixed(1)} MB · seasons ${r.seasons[0]}–${r.seasons[r.seasons.length - 1]}${r.held && r.held.length ? ` · HELD BACK (under 40% of last size): ${r.held.join(", ")}` : ""}`); return }
     } catch (e) { if (MODE !== "weekly") throw e; console.log("nfl: " + e.message) }
   }

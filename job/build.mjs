@@ -139,6 +139,13 @@ async function main() {
         await api("PUT", "/api/pack-index", { body: { "p2000_nfl-records": { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
         console.log(`::notice title=NFL records::${Object.keys(R.st).length} stats · 1999–${R.through} · ${R.act.length} active players in the career top 10s · ${(u.bytes / 1024).toFixed(0)} KB`) }
       catch (e) { console.log("records: " + e.message) }
+      /* clinching (Dec 1 — the owner, 3:40 pm: "you should do whatever makes the site the best"; job/nflclinch.mjs): this week's "what clinches it"
+         lines with the league's tiebreakers, and who has settled what; from week 10 on; never fails the run */
+      try { const { buildNflClinch } = await import("./nflclinch.mjs"); const { gzipSync } = await import("node:zlib"); const C = await buildNflClinch({ season: curYear, log: x => console.log(x) });
+        if (C.week != null) { const u = await api("PUT", "/api/pack/p2000_nflclinch", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(C))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
+          await api("PUT", "/api/pack-index", { body: { p2000_nflclinch: { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
+          console.log(`::notice title=clinching::week ${C.week} · ${C.lines.length} lines · ${Object.keys(C.done).length} teams settled · ${C.open} left open`) } }
+      catch (e) { console.log("clinching: " + e.message) }
       if (MODE !== "weekly") { await report(!(r.held && r.held.length), `NFL · ${r.packs} packs · ${r.mb.toFixed(1)} MB · seasons ${r.seasons[0]}–${r.seasons[r.seasons.length - 1]}${r.held && r.held.length ? ` · HELD BACK (under 40% of last size): ${r.held.join(", ")}` : ""}`); return }
     } catch (e) { if (MODE !== "weekly") throw e; console.log("nfl: " + e.message) }
   }

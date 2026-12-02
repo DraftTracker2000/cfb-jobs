@@ -123,6 +123,12 @@ export async function games(log) {
       num(o.away_rest), num(o.home_rest), num(o.away_moneyline), num(o.home_moneyline), num(o.spread_line), num(o.total_line), num(o.div_game) ? 1 : 0,
       fixRoof(o.roof, o.stadium), o.surface || null, num(o.temp), num(o.wind), o.away_coach || null, o.home_coach || null, o.stadium || null, o.away_qb_id || null, o.home_qb_id || null]);
   });
+  /* coach column corrections (Dec 2 — accuracy fix, confirmed against each season's Wikipedia page): nflverse's 2000 schedule credits mid-season
+     changes to the wrong games — Lions (Bobby Ross 5–4 in his 9, Gary Moeller 4–3), Cardinals (Vince Tobin 2–5 in his 7, Dave McGinnis 1–8),
+     Washington (Norv Turner 7–6 in his 13, Terry Robiskie 1–2). The first n regular-season games are the first coach's, the rest the second's. */
+  const COACH_FIX = [[2000, "DET", "Bobby Ross", 9, "Gary Moeller"], [2000, "ARI", "Vince Tobin", 7, "Dave McGinnis"], [2000, "WAS", "Norv Turner", 13, "Terry Robiskie"]];
+  for (const [y, t, a, n, b] of COACH_FIX) { const L = out.filter(r => r[1] === y && r[2] === "REG" && (r[6] === t || r[8] === t)).sort((p, q) => p[3] - q[3]);
+    L.forEach((r, i) => { r[r[8] === t ? 23 : 22] = i < n ? a : b }) }
   return { cols: GAME_COLS, g: out };
 }
 

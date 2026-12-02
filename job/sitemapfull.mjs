@@ -23,6 +23,22 @@ const MAPPER = async (SPORT) => {
     return o };
   const ex = root => { if (!root) return []; let S = [...root.querySelectorAll(".psec")].filter(vis).filter(s => !(s.parentElement && s.parentElement.closest(".psec")));
     if (!S.length) S = [root]; return S.map(pick) };
+  /* menu pages (second pass, Dec 2): most have no .psec boxes, so the page is cut at its headings — every tile, table, card and toggle belongs to
+     the heading before it in page order; the feedback box is left out */
+  const HSEL = ".sect,h2,h3,.lgh,.cath,.secth", ISEL = ".ptile,.dtile,.pcard,.tile,table,.wkc>b:first-child,.angh,h4,.crl,.dtl,.seg button,.tog button,.vz button,button.chip,select";
+  const exPage = root => { if (!root) return []; const skip = e => !!(e.closest("#fb,#fbBox,.fbw,.fbbox,[data-fb],#vseg,#n2nav,#n2bb,nav") || /^send feedback$/i.test(T(e.innerText)));
+    const H = [...root.querySelectorAll(HSEL)].filter(e => vis(e) && !skip(e) && T(e.innerText)), I = [...root.querySelectorAll(ISEL)].filter(e => vis(e) && !skip(e));
+    const all = [...H.map(e => [e, 1]), ...I.map(e => [e, 0])].sort((a, b) => a[0] === b[0] ? 0 : a[0].compareDocumentPosition(b[0]) & 4 ? -1 : 1);
+    const out = []; let cur = { h: "(top of page)", tiles: [], tables: [], cards: [], btns: [], lines: [] };
+    for (const [e, isH] of all) { if (isH) { if (cur.tiles.length || cur.tables.length || cur.cards.length || cur.btns.length || cur.h !== "(top of page)") out.push(cur); cur = { h: T(e.innerText).slice(0, 90), tiles: [], tables: [], cards: [], btns: [], lines: [] }; continue }
+      if (e.closest("table") && e.tagName !== "TABLE") continue;
+      if (e.matches(".ptile,.dtile,.pcard,.tile")) { const sp = e.querySelector("span,.k"); const t = T(sp ? sp.innerText : e.innerText).slice(0, 60); if (t) cur.tiles.push(t) }
+      else if (e.tagName === "TABLE") { const th = [...e.querySelectorAll("thead th")].map(x => T(x.innerText).slice(0, 40)).filter(Boolean), rows = [...e.querySelectorAll("tbody tr")];
+        cur.tables.push({ th, n: rows.length, rows: rows.slice(0, 60).map(r => { const c = r.querySelector("td,th"); return c ? T(c.innerText).slice(0, 60) : "" }).filter(Boolean) }) }
+      else if (e.tagName === "SELECT") cur.btns.push("▾ " + [...e.options].slice(0, 12).map(x => T(x.text)).join(" / "));
+      else if (e.tagName === "BUTTON") { const t = T(e.innerText).slice(0, 30); if (t) cur.btns.push(t) }
+      else { const t = T(e.innerText).slice(0, 80); if (t) cur.cards.push(t) } }
+    out.push(cur); return out.filter(x => x.tiles.length || x.tables.length || x.cards.length || x.btns.length || x.h !== "(top of page)") };
   const out = [], links = {};
   const harvest = () => { for (const [k, sel, f] of [["colP", "[data-p]", e => e.dataset.p], ["colD", "[data-dfn]", e => (e.dataset.dfi || "") + "|" + e.dataset.dfn], ["colCo", "[data-co]", e => e.dataset.co],
       ["nflO", "[data-ngs]", e => e.dataset.ngs], ["nflD", "[data-ndf]", e => e.dataset.ndf], ["nflCo", "[data-nco]", e => e.dataset.nco]]) for (const e of document.querySelectorAll(sel)) { const v = f(e); if (v) (links[k] = links[k] || new Set()).add(v) } };
@@ -33,9 +49,10 @@ const MAPPER = async (SPORT) => {
     for (const sec of ["HOME", ...Object.keys(L)]) for (const [c, lab] of sec === "HOME" ? [[null, "Home"]] : (L[sec] || [])) {
       const nm = `${lg === "pro" ? "Pros" : "College"} · ${sec[0] + sec.slice(1).toLowerCase()} → ${clean(lab)}`;
       try { if (window.closeP) closeP() } catch (e) { } try { sec === "HOME" ? navGo(lg, "HOME") : navGo(lg, sec, c) } catch (e) { out.push({ kind: "page", name: nm, err: String(e.message || e).slice(0, 120) }); continue }
-      await settle(panel); harvest(); out.push({ kind: "page", name: nm, secs: ex(panel()) });
+      await settle(panel); harvest(); out.push({ kind: "page", name: nm, secs: exPage(panel()) });
       const subEls = () => [...document.querySelectorAll("#vseg button")].filter(vis), subs = subEls().map(b => T(b.textContent)).filter(t => t && !/run again|↻|🔍|🔔|👤|🧰/i.test(t)).slice(0, 16);
-      for (const sn of subs.slice(1)) { const B = subEls().find(b => T(b.textContent) === sn); if (!B) continue; B.click(); await settle(panel); harvest(); out.push({ kind: "page", name: `${nm} → ${sn}`, secs: ex(panel()) }) } } }
+      const sib = new Set((L[sec] || []).map(x => T(clean(x[1])))); for (const sn of subs.slice(1).filter(x => !sib.has(x))) {   /* (second pass) a row of the section's own pages is not a sub-view */
+         const B = subEls().find(b => T(b.textContent) === sn); if (!B) continue; B.click(); await settle(panel); harvest(); out.push({ kind: "page", name: `${nm} → ${sn}`, secs: exPage(panel()) }) } } }
   /* profiles: every tab */
   const prof = async (name, open) => { try { if (window.closeP) closeP() } catch (e) { } try { await open() } catch (e) { out.push({ kind: "profile", name, err: String(e.message || e).slice(0, 120) }); return }
     await settle(md, 20000); const m = md(); if (!m) { out.push({ kind: "profile", name, err: "didn't open" }); return }

@@ -26,6 +26,17 @@ const MAPPER = async (SPORT) => {
   /* menu pages (second pass, Dec 2): most have no .psec boxes, so the page is cut at its headings — every tile, table, card and toggle belongs to
      the heading before it in page order; the feedback box is left out */
   const HSEL = ".sect,h2,h3,.lgh,.cath,.secth", ISEL = ".ptile,.dtile,.pcard,.tile,table,.wkc>b:first-child,.angh,h4,.crl,.dtl,.seg button,.tog button,.vz button,button.chip,select";
+  /* menu pages, third pass (Dec 2): read every visible piece of text on the page in order — a short bold or capitalized line starts a new
+     section, everything under it (labels, column names, numbers' labels) belongs to it. Catches what lives outside boxes and tables. */
+  const exText = () => { const root = document.body, out = []; let cur = { h: "(top of page)", tiles: [], tables: [], cards: [], btns: [], lines: [], txt: [] }, seen = new Set();
+    const skipEl = e => !!e.closest("script,style,noscript,template,nav,#n2nav,#n2bb,#vseg,header,#md,#ov,#fb,#fbBox,.fbw,.toast,#qdrop,#sdrop");
+    const isHead = e => { if (!e || !e.getClientRects().length) return false; const t = T(e.innerText); if (!t || t.length > 60 || e.children.length > 3) return false;
+      const cs = getComputedStyle(e); return (+cs.fontWeight >= 600 && (cs.textTransform === "uppercase" || parseFloat(cs.fontSize) >= 15)) || /^H[1-4]$/.test(e.tagName) };
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n, lastHead = null;
+    while ((n = w.nextNode())) { const e = n.parentElement; if (!e || skipEl(e) || !e.getClientRects().length) continue; const t = T(n.textContent); if (!t || t.length > 70) continue;
+      const hEl = e.closest("h1,h2,h3,h4,.sect,.lgh,.cath,.secth,.awhd,.angh,b,strong,div,span"); if (hEl !== lastHead && isHead(hEl) && T(hEl.innerText) === t) { lastHead = hEl; if (cur.txt.length || cur.h !== "(top of page)") out.push(cur); cur = { h: t, tiles: [], tables: [], cards: [], btns: [], lines: [], txt: [] }; seen = new Set(); continue }
+      if (/^[\d.,:%+−–\-#$()/ ]+$/.test(t) || seen.has(t)) continue; seen.add(t); if (cur.txt.length < 120) cur.txt.push(t) }
+    out.push(cur); return out.filter(x => x.txt.length || x.h !== "(top of page)").slice(0, 80) };
   const exPage = root => { if (!root) return []; const skip = e => !!(e.closest("#fb,#fbBox,.fbw,.fbbox,[data-fb],#vseg,#n2nav,#n2bb,nav") || /^send feedback$/i.test(T(e.innerText)));
     const H = [...root.querySelectorAll(HSEL)].filter(e => vis(e) && !skip(e) && T(e.innerText)), I = [...root.querySelectorAll(ISEL)].filter(e => vis(e) && !skip(e));
     const all = [...H.map(e => [e, 1]), ...I.map(e => [e, 0])].sort((a, b) => a[0] === b[0] ? 0 : a[0].compareDocumentPosition(b[0]) & 4 ? -1 : 1);
@@ -49,10 +60,10 @@ const MAPPER = async (SPORT) => {
     for (const sec of ["HOME", ...Object.keys(L)]) for (const [c, lab] of sec === "HOME" ? [[null, "Home"]] : (L[sec] || [])) {
       const nm = `${lg === "pro" ? "Pros" : "College"} · ${sec[0] + sec.slice(1).toLowerCase()} → ${clean(lab)}`;
       try { if (window.closeP) closeP() } catch (e) { } try { sec === "HOME" ? navGo(lg, "HOME") : navGo(lg, sec, c) } catch (e) { out.push({ kind: "page", name: nm, err: String(e.message || e).slice(0, 120) }); continue }
-      await settle(panel); harvest(); out.push({ kind: "page", name: nm, secs: exPage(panel()) });
+      await settle(panel); harvest(); await w(1500); out.push({ kind: "page", name: nm, secs: exPage(panel()), text: exText() });
       const subEls = () => [...document.querySelectorAll("#vseg button")].filter(vis), subs = subEls().map(b => T(b.textContent)).filter(t => t && !/run again|↻|🔍|🔔|👤|🧰/i.test(t)).slice(0, 16);
       const sib = new Set((L[sec] || []).map(x => T(clean(x[1])))); for (const sn of subs.slice(1).filter(x => !sib.has(x))) {   /* (second pass) a row of the section's own pages is not a sub-view */
-         const B = subEls().find(b => T(b.textContent) === sn); if (!B) continue; B.click(); await settle(panel); harvest(); out.push({ kind: "page", name: `${nm} → ${sn}`, secs: exPage(panel()) }) } } }
+         const B = subEls().find(b => T(b.textContent) === sn); if (!B) continue; B.click(); await settle(panel); harvest(); await w(1500); out.push({ kind: "page", name: `${nm} → ${sn}`, secs: exPage(panel()), text: exText() }) } } }
   /* profiles: every tab */
   const prof = async (name, open) => { try { if (window.closeP) closeP() } catch (e) { } try { await open() } catch (e) { out.push({ kind: "profile", name, err: String(e.message || e).slice(0, 120) }); return }
     await settle(md, 20000); const m = md(); if (!m) { out.push({ kind: "profile", name, err: "didn't open" }); return }

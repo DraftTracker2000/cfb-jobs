@@ -18,12 +18,13 @@ export function schedFrom(S) { const h = S[0], c = k => h.indexOf(k), G = [];
   return G.sort((p, q) => p.s - q.s || p.w - q.w || p.d.localeCompare(q.d)) }
 
 /* logs: { gsis: [[season, week, team]] } (regular season, any order); name: gsis → name */
-export function revengeRows({ G, season, logs, name = g => g }) {
+export function revengeRows({ G, season, logs, name = g => g, keep = () => true }) {
   const rows = [], after = (s, w, x) => x.s > s || (x.s === s && x.w > w), meets = (x, t, o) => (x.h === t && x.a === o) || (x.a === t && x.h === o);
   const left = G.filter(x => x.s === season && !x.done), done = G.filter(x => x.done);
   const tgN = {}; for (const x of done) if (x.s === season) for (const t of [x.h, x.a]) tgN[t] = (tgN[t] || 0) + 1;
   /* players */
   for (const [g, R0] of Object.entries(logs)) {
+    if (!keep(g)) continue;
     const R = R0.map(([s, w, t]) => ({ s, w, t: ft(t) })).sort((p, q) => p.s - q.s || p.w - q.w), cur = R.filter(r => r.s === season); if (!cur.length) continue;
     const T = cur[cur.length - 1].t, nT = cur.filter(r => r.t === T).length; if (nT < Math.max(3, (tgN[T] || 0) * .6)) continue;
     for (const O of [...new Set(R.map(r => r.t))]) { if (O === T) continue; const with_ = R.filter(r => r.t === O), yrs = [...new Set(with_.map(r => r.s))].sort((a, b) => a - b);
@@ -51,7 +52,16 @@ export async function buildNflRevenge({ getPack, cur, first = 1999, text = null,
     const c = Object.fromEntries(T.cols.map((k, i) => [k, i]));
     for (const [g, rows] of Object.entries(T.p)) for (const r of rows) { if (r[c.type] !== "R") continue; const k = g + "|" + s + "|" + r[c.week];
       if (seenG[k]) continue; seenG[k] = 1; (logs[g] = logs[g] || []).push([s, +r[c.week], r[c.team]]) } }
-  const rows = revengeRows({ G, season: cur, logs, name });
+  /* who counts (Dec 2 — the owner, 3:11 pm: "it should be limited to mostly first string defenders or skill players. olinemen don’t really change
+     anything in a revenge game. others might"; 3:4x pm pick: "Yes, starters only on D"): no offensive linemen; a defender has to be first string on
+     his team's depth chart now (rank 1 at any spot); skill players and everyone else stay as regulars (the rule above). No depth chart for a team:
+     its defenders are kept, and the log says so. */
+  const DC = await getPack(P("depth")).catch(() => null), pos = g => String((PL && PL.p && PL.p[g] && PL.p[g][1]) || (DP && DP.p && DP.p[g] && DP.p[g][1]) || "").toUpperCase();
+  const starter = {}; for (const [t, S] of Object.entries((DC && DC.teams) || {})) for (const L of Object.values(S || {})) for (const e of L || []) if (+e[2] === 1) starter[e[0]] = t;
+  const OL = /^(T|G|C|OT|OG|OL|OC|LS|IOL)$/, DEF = /^(DE|DT|DL|NT|LB|OLB|ILB|MLB|EDGE|CB|S|SAF|FS|SS|DB)$/, noDC = new Set();
+  const keep = g => { const p = pos(g); if (OL.test(p)) return false; if (!DEF.test(p)) return true; if (!DC || !DC.teams) { noDC.add("all"); return true } return !!starter[g] };
+  const rows = revengeRows({ G, season: cur, logs, name, keep });
+  if (noDC.size) log("revenge: no depth chart pack — defenders kept without the starter check");
   log(`revenge: ${cur} · ${rows.filter(r => r[1] === "p").length} players · ${rows.filter(r => r[1] === "c").length} coaches · ${new Set(rows.map(r => r[0])).size} games · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   return { v: 1, at: Date.now(), season: cur, rows };
 }

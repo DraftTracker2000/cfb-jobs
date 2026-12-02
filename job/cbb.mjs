@@ -378,6 +378,8 @@ export async function main() {
   /* in season the class that enrolled this year (recruits of S−1) keeps its recruiting grade until it has played enough (Oct 13 opening-night check) */
   const recFresh = await cb("/recruiting/players", { year: off ? S : S - 1 });
   const ALL = { ...H.stats, [S]: rowsS };
+  /* college basketball records (Dec 2 — the owner's audit pick): season and career top 10s from these same season totals, no new calls */
+  try { const { buildCbbRecords } = await import("./cbbrecords.mjs"); await putPack("p2000_cbb-records", buildCbbRecords({ ALL, TEAM, S })); log("college records: written") } catch (e) { log("college records: " + e.message) }
 
   /* the NBA draft, each pick linked to a college player where we can */
   const draft = await cb("/draft/picks");

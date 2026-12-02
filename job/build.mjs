@@ -68,15 +68,15 @@ import { buildStaff } from "./staff.mjs";
 const SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 const JOB = process.env.JOB_TOKEN || "";
 /* a mode not on this list used to fall through to "live" — Oct 7, a "dgtest" run published a live build from the Lab page. Unknown now fails. */
-const MODES = ["boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge"];
+const MODES = ["boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge", "sitemap"];
 if (process.env.MODE && !MODES.includes(process.env.MODE)) { console.error("Unknown MODE " + process.env.MODE); process.exit(1) }
 const MODE = process.env.MODE || "live";
 const NOFRESH = ["probe", "look", "crawl", "study", "release"].includes(MODE) || /test$/.test(MODE);
-const PACKS_ONLY = ["extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj"];   // these write packs only; the shared data version is unchanged
+const PACKS_ONLY = ["extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj", "sitemap"];   // these write packs only; the shared data version is unchanged
 /* the Sunday-afternoon catch-up is a "live" run that also rebuilds this season's player files and the coaches/teams data,
    so it gets far longer than a game-day run */
 const SUNDAY_CATCHUP = MODE === "live" && process.env.CATCHUP === "1";
-const LIMIT_MIN = SUNDAY_CATCHUP ? 120 : { cavail: 10, crawl: 75, probe: 40, extras: 30, honors: 30, live: 45, weekly: 150, history: 340, views: 200, qb: 120, avail: 30, coaches: 150, cdef: 90, dgtest: 60, oltest: 90, grtest: 60, nfl: 30, nflpick: 20, cfbpick: 25, fproj: 15, colang: 20, nflstad: 15, nflhistory: 120, nfldraft: 60, colgap: 150, punt: 60, prefetch: 180, study: 300, pbpfill: 300 }[MODE];
+const LIMIT_MIN = SUNDAY_CATCHUP ? 120 : { cavail: 10, crawl: 75, probe: 40, extras: 30, honors: 30, live: 45, weekly: 150, history: 340, views: 200, qb: 120, avail: 30, coaches: 150, cdef: 90, dgtest: 60, oltest: 90, grtest: 60, sitemap: 150, nfl: 30, nflpick: 20, cfbpick: 25, fproj: 15, colang: 20, nflstad: 15, nflhistory: 120, nfldraft: 60, colgap: 150, punt: 60, prefetch: 180, study: 300, pbpfill: 300 }[MODE];
 /* prefetch always runs on the Lab page: the hook it needs (window.__PREFETCH) is a Lab builder */
 const PAGE = MODE === "prefetch" || MODE === "pbpfill" || MODE === "cfbpick" || MODE === "fproj" ? "/lab/" : ["/", "/lab/", "/lab/?nav2"].includes(process.env.PAGE_PATH) ? process.env.PAGE_PATH : "/";                                  // the lab page (/lab/) can be used here to try a builder before it's pushed
 if (PAGE.includes("?") && MODE !== "crawl" && MODE !== "look") { console.error(`PAGE_PATH ${PAGE} (the new header) is for the look check and the crawl only`); process.exit(1) }   /* Nov 10 */
@@ -420,6 +420,9 @@ async function main() {
     try { await runProbes({ browser, site: SITE, token: sess.token, only: process.env.PROBE || "" }) } finally { await browser.close() } return }
   /* MODE=look: only the look check (job/look.mjs), on the page set by PAGE_PATH */
   /* MODE=crawl: the weekly crawl (job/crawl.mjs, Nov 8) — every view of both boards and the deep views and additions; reported as its own run */
+  /* MODE=sitemap (Dec 2): the full site map — every box on every page and profile tab, read inside (job/sitemapfull.mjs); output in the run log */
+  if (MODE === "sitemap") { const { siteMapFull } = await import("./sitemapfull.mjs"); const browser = await chromium.launch(); const M = await siteMapFull({ browser, site: SITE, token: sess.token }); await browser.close();
+    console.log(`::notice title=sitemap::${M.views} views read · ${M.bytes} bytes`); return }
   if (MODE === "crawl") { const { crawlCheck, crawlMsg } = await import("./crawl.mjs"); const browser = await chromium.launch(); const C = await crawlCheck({ browser, site: SITE, token: sess.token, ...(PAGE && PAGE !== "/" ? { pages: [[PAGE, "football"], ["/cbb" + PAGE, "basketball"]] } : {}) });   /* PAGE_PATH "/lab/?nav2" crawls both Labs with the new header (Nov 10) */ await browser.close();
     await api("POST", "/api/job/report", { body: { kind: "crawl", ok: C.ok, message: crawlMsg(C), detail: C } });
     console.log(`::${C.ok ? "notice" : "warning"} title=crawl::${crawlMsg(C).replace(/[\r\n]+/g, " ")}`); for (const p of C.problems.slice(0, 40)) console.log("  " + p); return }

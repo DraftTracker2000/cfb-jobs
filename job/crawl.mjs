@@ -159,3 +159,5 @@ export async function crawlCheck({ browser, site, token, log = console.log, page
 }
 export const crawlMsg = C => (C.ok ? `weekly crawl · ${C.views} views on both boards at phone and desktop width, every addition showing (${C.checks.length}) · all clear`
   : `weekly crawl · ${C.problems.length} problem(s): ${C.problems.slice(0, 8).join(" | ")}`).slice(0, 1400);
+/* the full site map (job/sitemapfull.mjs, Dec 2) opens the boards the same way */
+export { open as crawlOpen };

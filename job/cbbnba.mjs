@@ -195,17 +195,29 @@ export async function nbaPbpSummary(rows) {
      no lineups, so each game is replayed from its substitutions — a period's starters are the players who show up (as the main name on
      a play, or subbed out) before being subbed in; then every shot is credited to the five defenders on the floor: dz[zone] = [made, tries] */
   let gRows = [], gId = null;
-  const onCourt = rows => { const byP = {}; for (const f of rows) (byP[+f[I.per] || 0] = byP[+f[I.per] || 0] || []).push(f);
+  const onCourt = rows => { const byP = {}; for (const f of rows) (byP[+f[I.per] || 0] = byP[+f[I.per] || 0] || []).push(f); let gH = 0, gA = 0; const gT = {};
     for (const R of Object.values(byP)) { const on = {}, seenIn = {};
       for (const f of R) { const t = f[I.tid]; if (!t) continue; const S0 = on[t] = on[t] || new Set(), IN = seenIn[t] = seenIn[t] || new Set();
         if (f[I.ty] === "584") { const a = f[I.a1], b = f[I.a2]; if (b && b !== "NA" && !IN.has(b) && S0.size < 5) S0.add(b); if (a && a !== "NA") IN.add(a) }
         else { const a = f[I.a1]; if (a && a !== "NA" && !IN.has(a) && S0.size < 5) S0.add(a) } }
       const cur = {}; for (const [t, S0] of Object.entries(on)) cur[t] = new Set(S0);
+      let prevRem = R.length ? +R[0][I.rem] || 0 : 0;
       for (const f of R) { const t = f[I.tid];
+        /* on/off and clutch time (Dec 3 — the owner's pick: "NBA player: Clutch, On/off"): the time since the last play and the points scored on
+           this one go to the ten players on the floor before it; clutch = the 4th or overtime, last 5 minutes, within 5 before the play */
+        const rem = +f[I.rem], dS = Number.isFinite(rem) ? Math.max(0, prevRem - rem) : 0, h1 = +f[I.hs] || 0, a1 = +f[I.as] || 0, dh = Math.max(0, h1 - gH), da = Math.max(0, a1 - gA);
+        const clu = (+f[I.per] || 0) >= 4 && prevRem <= 300 && Math.abs(gH - gA) <= 5, hid = f[I.hid];
+        if (dS || dh || da) for (const [tm, C] of Object.entries(cur)) { const pf = tm === hid ? dh : da, pa = tm === hid ? da : dh, GT = gT[tm] = gT[tm] || [0, 0, 0, new Set()];
+          GT[0] += dS; GT[1] += pf; GT[2] += pa;
+          for (const id of C) { const P = pl(id, null); if (!P) continue; GT[3].add(id); P.on = P.on || [0, 0, 0]; P.on[0] += dS; P.on[1] += pf; P.on[2] += pa;
+            if (clu) { P.co = P.co || [0, 0]; P.co[0] += dS; P.co[1] += pf - pa } } }
+        if (Number.isFinite(rem)) prevRem = rem; if (h1 > gH) gH = h1; if (a1 > gA) gA = a1;
         if (f[I.ty] === "584") { const C = cur[t] = cur[t] || new Set(); C.delete(f[I.a2]); C.add(f[I.a1]); continue }
         if (f[I.sh] !== "true") continue; const pts = +f[I.pa]; if (pts !== 2 && pts !== 3) continue; const z = nbaZone(+f[I.x], +f[I.y], pts); if (!z) continue;
         const dt = Object.keys(cur).find(k => k !== t); if (!dt) continue; const k = NZI[z], m = f[I.sc] === "true" ? 1 : 0;
-        for (const id of cur[dt]) { const P = pl(id, null); if (!P) continue; P.dz = P.dz || NBA_ZONES.map(() => [0, 0]); P.dz[k][0] += m; P.dz[k][1]++; P.dtm = P.dtm || null } } } };
+        for (const id of cur[dt]) { const P = pl(id, null); if (!P) continue; P.dz = P.dz || NBA_ZONES.map(() => [0, 0]); P.dz[k][0] += m; P.dz[k][1]++; P.dtm = P.dtm || null } } }
+    /* his team's whole-game totals in the games he played, so off = team − on: gt = [seconds, points for, points against] */
+    for (const GT of Object.values(gT)) for (const id of GT[3]) { const P = PL[id]; if (!P) continue; P.gt = P.gt || [0, 0, 0]; P.gt[0] += GT[0]; P.gt[1] += GT[1]; P.gt[2] += GT[2] } };
   /* players (Oct 11 — the owner approved "NBA player play-by-play"): the shooter's zones, his assists (the second athlete on a made shot), and
      his clutch line — last 5 minutes of the 4th or overtime, within 5: [points, fgm, fga, ftm, fta] */
   const pl = (id, ab) => { if (!id || id === "NA") return null; const P = PL[id] = PL[id] || { tm: ab, z: NBA_ZONES.map(() => [0, 0]), ast: 0, cl: [0, 0, 0, 0, 0] }; if (ab) P.tm = ab; return P };
@@ -234,6 +246,7 @@ export async function nbaPbpSummary(rows) {
   for (const g of Object.values(G)) { if (!g.hs && !g.as) continue; series.push([g.d, g.h, g.a, g.hs, g.as]);
     if (g.cl) { const hw = g.hs > g.as; team(g.h).cl[hw ? 0 : 1]++; team(g.a).cl[hw ? 1 : 0]++ } }
   series.sort((x, y) => x[0].localeCompare(y[0]));
+  for (const P of Object.values(PL)) for (const k of ["on", "gt", "co"]) if (P[k]) P[k][0] = Math.round(P[k][0]);
   return { v: 3, games: series.length, avg, teams: T, series, players: PL };
 }
 async function nbaPbpSeason(y, log) {

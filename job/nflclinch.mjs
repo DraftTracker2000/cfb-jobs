@@ -124,6 +124,18 @@ export function settled(t, kind, fixed, open, nSeed, budget = 2e5, opt = {}) {
       for (const [h, a] of live) { const goodH = kind === "e" ? (h === t ? 1 : a === t ? 0 : (W[h] > W[a] ? 0 : 1)) : (h === t ? 0 : a === t ? 1 : (W[h] >= W[a] ? 1 : 0)); const x = rnd();
         R.push({ h, a, r: x < .01 ? .5 : x < p ? goodH : 1 - goodH }) }
       if (anyWay(conf, R, nWC, want)) return false } }
+  /* then structured looks (Dec 3 — ties at the cut): clubs level with t are separated by the tiebreakers, so a counterexample usually needs a rival's
+     wins to come from outside the conference and its losses inside it (or the reverse). Each look fixes t's own games the bad way, plays every
+     rival-vs-outsider game one way for the whole look, and every rival-vs-rival game at random. Anything found is a real completion checked with
+     the full tiebreakers (anyWay), so these looks can only settle more questions, never a wrong one. */
+  { let seed = 987654; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, isR = u => CONF[u] === conf && u !== t;
+    for (let s = 0; s < (opt.tries2 ?? 600); s++) { const mode = s % 4, R = [...res];
+      for (const [h, a] of live) { let r;
+        if (h === t || a === t) r = kind === "e" ? (h === t ? 1 : 0) : (h === t ? 0 : 1);
+        else if (isR(h) !== isR(a)) { const rivalWins = mode === 0 || (mode === 2 && rnd() < .7) || (mode === 3 && rnd() < .3); r = isR(h) ? (rivalWins ? 1 : 0) : (rivalWins ? 0 : 1) }
+        else { const x = rnd(); r = x < .02 ? .5 : x < .51 ? 1 : 0 }
+        R.push({ h, a, r }) }
+      if (anyWay(conf, R, nWC, want)) return false } }
   let nodes = 0; const used = new Uint8Array(n);
   // which game next: t's own first, then the one whose clubs are closest to the line (a club that must win out to matter decides fast)
   const slack = u => CONF[u] !== conf ? 99 : kind === "e" ? Math.abs(W[u] - (W[t] + L[t])) : W[u] + L[u] - W[t];

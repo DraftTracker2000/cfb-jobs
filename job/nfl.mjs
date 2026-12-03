@@ -518,7 +518,7 @@ export async function woBuild(S, log) {
 const HUNT_TM = { OAK: "LV", SD: "LAC", STL: "LA", LAR: "LA", JAC: "JAX" };
 export const HUNT_COLS = ["game_id", "season_type", "posteam", "defteam", "play_type", "pass_attempt", "sack", "qb_spike", "two_point_attempt", "qb_dropback", "epa", "passer_id", "rusher_id", "receiver_id",
   "qb_hit", "qb_kneel", "qb_scramble", "complete_pass", "yards_gained", "pass_touchdown", "air_yards", "down", "ydstogo", "yardline_100", "score_differential", "wp", "qtr", "game_seconds_remaining", "pass_oe", "rush_touchdown"];
-export const HUNT_DT = ["rb", "te", "ay", "ru"];
+export const HUNT_DT = ["rb", "te", "ay", "ru", "wr", "sk"];   /* wr, sk (Dec 3 — the owner's pick "WR killer + Sack defense", tested prediction-first: tagged on weeks 1–9, held up in weeks 10–18 in 11 and 12 of 14 seasons) */
 const hb = (o, k) => { const m = o[k] = o[k] || {}; return m };
 export function huntAdd(HX, o) {
   if (o.season_type !== "REG" || !o.posteam || !o.game_id) return;
@@ -532,6 +532,7 @@ export function huntAdd(HX, o) {
   const T = HX.tg[tm] = HX.tg[tm] || {}, seen = x => { const m = T[x] = T[x] || [0, new Set()]; m[1].add(g); return m };
   for (const x of [ps, ru, rc]) if (x) seen(x);
   if (df) HX.gd[g + "|" + tm] = df;
+  if (o.qb_dropback === "1" && df) { const k2 = g + "|" + tm, x = HX.sk[k2] = HX.sk[k2] || [0, 0]; x[1]++; if (o.sack === "1") x[0]++ }   /* each offense-game's sacks and dropbacks */
   if (o.qb_dropback === "1" && ps && df) { const k = g + "|" + tm + "|" + ps, q = HX.qg[k] = HX.qg[k] || [g, tm, df, ps, 0, 0]; q[4]++; q[5] += num(o.epa) || 0;
     const e = num(o.epa); if (e != null) { const p = HX.qp[ps] = HX.qp[ps] || [0, 0, 0, 0, 0], pr = o.sack === "1" || o.qb_hit === "1"; if (pr) { p[0]++; p[1] += e; if (o.sack === "1") p[4]++ } else { p[2]++; p[3] += e } } }
   if (o.play_type === "pass" && o.pass_attempt === "1" && o.sack !== "1" && rc) { seen(rc)[0]++;
@@ -545,16 +546,19 @@ export function huntOut(HX, POS = {}) {
   const pos = id => { const p = String(POS[id] || "").toUpperCase(); return p === "FB" || p === "HB" ? "RB" : p };
   /* defense styles: one value per defense-game, then each defense's season */
   const DG = {}, dg = (k, def, g, v, w = 1) => { const D = hb(hb(DG, k), def), x = D[g] = D[g] || [0, 0]; x[0] += v; x[1] += w };
-  for (const key in HX.rec) { const [t, id] = key.split("|"), P = pos(id); if (P !== "RB" && P !== "TE") continue; const G0 = HX.tg[t] && HX.tg[t][id]; if (!G0) continue; const gs = [...G0[1]], n = gs.length; if (n < 5) continue;
-    const fp = HX.rec[key], tot = gs.reduce((a, g) => a + (fp[g] || 0), 0); for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : "te", def, g, (fp[g] || 0) - (tot - (fp[g] || 0)) / (n - 1)) } }
+  for (const key in HX.rec) { const [t, id] = key.split("|"), P = pos(id); if (P !== "RB" && P !== "TE" && P !== "WR") continue; const G0 = HX.tg[t] && HX.tg[t][id]; if (!G0) continue; const gs = [...G0[1]], n = gs.length; if (n < 5) continue;
+    const fp = HX.rec[key], tot = gs.reduce((a, g) => a + (fp[g] || 0), 0); for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : P === "TE" ? "te" : "wr", def, g, (fp[g] || 0) - (tot - (fp[g] || 0)) / (n - 1)) } }
   /* backs who appear in a game without a catch count too (0 points that game) */
-  for (const t in HX.tg) for (const id in HX.tg[t]) { const P = pos(id); if ((P !== "RB" && P !== "TE") || HX.rec[t + "|" + id]) continue; const gs = [...HX.tg[t][id][1]]; if (gs.length < 5) continue; for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : "te", def, g, 0) } }
+  for (const t in HX.tg) for (const id in HX.tg[t]) { const P = pos(id); if ((P !== "RB" && P !== "TE" && P !== "WR") || HX.rec[t + "|" + id]) continue; const gs = [...HX.tg[t][id][1]]; if (gs.length < 5) continue; for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : P === "TE" ? "te" : "wr", def, g, 0) } }
   for (const key in HX.car) { const [t, id] = key.split("|"); if (pos(id) !== "RB") continue; const C = HX.car[key], gs = Object.keys(C); if (gs.length < 5) continue; const sc = gs.reduce((a, g) => a + C[g][0], 0), sy = gs.reduce((a, g) => a + C[g][1], 0);
     for (const g of gs) { const oc = sc - C[g][0]; if (oc < 40) continue; const def = HX.gd[g + "|" + t]; if (def) dg("ru", def, g, C[g][1] - C[g][0] * (sy - C[g][1]) / oc, C[g][0]) } }
   { const O = {}; for (const k in HX.ay) { const [g, t] = k.split("|"), a = HX.ay[k]; if (a[1] < 12) continue; const o = O[t] = O[t] || [0, 0]; o[0] += a[0]; o[1] += a[1] }
     for (const k in HX.ay) { const [g, t] = k.split("|"), a = HX.ay[k]; if (a[1] < 12) continue; const o = O[t], def = HX.gd[k]; if (!def || o[1] - a[1] <= 0) continue; dg("ay", def, g, (a[0] / a[1] - (o[0] - a[0]) / (o[1] - a[1])) * a[1], a[1]) } }
-  const dt = {}; for (const k of HUNT_DT) for (const def in DG[k] || {}) { const L = Object.values(DG[k][def]), n = L.length, sw = L.reduce((a, x) => a + x[1], 0), v = k === "rb" || k === "te" ? L.reduce((a, x) => a + x[0], 0) / n : L.reduce((a, x) => a + x[0], 0) / sw;
-    const per = L.map(x => k === "rb" || k === "te" ? x[0] : x[0] / x[1]), sd = huntSd(per.reduce((a, b) => a + b, 0), per.reduce((a, b) => a + b * b, 0), n), r = dt[def] = dt[def] || new Array(HUNT_DT.length * 3).fill(null), i = 3 * HUNT_DT.indexOf(k);
+  /* sacks (in percentage points): each offense-game's sack rate a dropback against that offense's rate in its other games (10+ dropbacks), weighted by dropbacks */
+  { const O = {}; for (const k in HX.sk) { const [g, t] = k.split("|"), x = HX.sk[k]; if (x[1] < 10) continue; const o = O[t] = O[t] || [0, 0]; o[0] += x[0]; o[1] += x[1] }
+    for (const k in HX.sk) { const [g, t] = k.split("|"), x = HX.sk[k]; if (x[1] < 10) continue; const o = O[t], def = HX.gd[k]; if (!def || o[1] - x[1] <= 0) continue; dg("sk", def, g, 100 * (x[0] / x[1] - (o[0] - x[0]) / (o[1] - x[1])) * x[1], x[1]) } }
+  const dt = {}; for (const k of HUNT_DT) for (const def in DG[k] || {}) { const L = Object.values(DG[k][def]), n = L.length, sw = L.reduce((a, x) => a + x[1], 0), v = k === "rb" || k === "te" || k === "wr" ? L.reduce((a, x) => a + x[0], 0) / n : L.reduce((a, x) => a + x[0], 0) / sw;
+    const per = L.map(x => k === "rb" || k === "te" || k === "wr" ? x[0] : x[0] / x[1]), sd = huntSd(per.reduce((a, b) => a + b, 0), per.reduce((a, b) => a + b * b, 0), n), r = dt[def] = dt[def] || new Array(HUNT_DT.length * 3).fill(null), i = 3 * HUNT_DT.indexOf(k);
     r[i] = Math.round(100 * v); r[i + 1] = n; r[i + 2] = sd == null ? null : Math.round(100 * sd) }
   /* his team = the one he had the most games for */
   const main = id => { let b = null, n = -1; for (const t in HX.tg) { const x = HX.tg[t][id]; if (x && x[1].size > n) { n = x[1].size; b = t } } return b };
@@ -605,7 +609,7 @@ export function huntY2(YS, BORN = {}, ROOK = {}) {
     out[P] = { all: fit(rows), late: fit(rows.filter(r => r.rk >= mid)), lateFrom: mid, hold: fit(rows.filter(r => r.s >= last - 3)), holdFrom: last - 3 + 1 } }
   return out;
 }
-export const huntNew = () => ({ qg: {}, tg: {}, gd: {}, qp: {}, rec: {}, car: {}, ay: {}, pe: {}, f4: {}, f4L: {} });
+export const huntNew = () => ({ qg: {}, tg: {}, gd: {}, qp: {}, rec: {}, car: {}, ay: {}, pe: {}, f4: {}, f4L: {}, sk: {} });
 export async function huntSeason(S, log, POS) { const t = await get(`pbp/play_by_play_${S}.csv.gz`, log); if (!t) return null; const HX = huntNew(); rows(t, HUNT_COLS, o => huntAdd(HX, o)); return huntOut(HX, POS) }
 /* Seasons built this run (B[season] = huntOut) onto the last pack (H0). For each arrival season s with s − 1 and s both at hand:
    vac[s][team] = [targets the team had in s − 1 from players not on it in s, its targets in s − 1, the five biggest of them [gsis, targets]];
@@ -1648,6 +1652,10 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
       if (!X || Object.keys(X.t).length < 32) { log(`nfl: ${s} when-he's-out came out short (${X ? Object.keys(X.t).length : 0} teams) — not written`); continue }
       await put(n, X); if (up[n]) { DONE.wo[s] = WO_V; TSB.push(`${n}: ${woBrief(w0)} → ${woBrief(X)} · ${kb(n)} → ${(up[n] / 1024).toFixed(0)} KB`) } }
     catch (e) { log(`nfl: ${s} when-he's-out: ${e.message}`) } }
+  /* backfill (Dec 3 — WR killer and sack defense joined the styles): older seasons on file whose styles predate them are read again, a few a
+     run, newest first, so the year-to-year test has their history; only the hunt pack changes */
+  if (HUNT_ON && !all && HUNT0 && HUNT0.s) { const old = Object.keys(HUNT0.s).filter(s => !HUNTB[s] && HUNT0.s[s] && HUNT0.s[s].dt && (Object.values(HUNT0.s[s].dt)[0] || []).length < 3 * HUNT_DT.length).sort((a, b) => b - a).slice(0, 4);
+    for (const s of old) { try { HUNTB[s] = await huntSeason(+s, log, POS); log(`nfl: hunt ${s} read again for the new styles`) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } } }
   if (HUNT_ON && Object.keys(HUNTB).some(s => HUNTB[s])) try { let SRC0 = null; try { SRC0 = getPack ? (await getPack(P("huntsrc"))) || (await getPack(`p${Y - 1}_nfl-huntsrc`)) : null } catch { }
     const bi = PLAYER_COLS.indexOf("born") - 1, ri = PLAYER_COLS.indexOf("rookie") - 1, born = {}, rook = {}; for (const id in PLP) { const r = PLP[id]; if (r[bi]) born[id] = r[bi]; if (r[ri] != null) rook[id] = r[ri] }
     const H = huntMerge(HUNT0, HUNTB, lastPlayed, POS, SRC0, { born, rook }), n = P("hunt");

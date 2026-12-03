@@ -767,7 +767,12 @@ export async function main() {
   const pbpCtx = { adjNet: Object.fromEntries(Object.entries(H.adj[S] || {}).map(([k, v]) => [k, v[0]])), rating: Object.fromEntries(rowsS.filter(r => r.min >= 150 && r.ws40 != null).map(r => [r.id, r.ws40])) };
   /* height and position (0 = PG … 4 = C) for matching defenders to attackers */
   pbpCtx.size = {}; { const PI = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 }; for (const h of hist) if (h.r.s <= S && (!pbpCtx.size[h.r.id] || h.r.s === S)) pbpCtx.size[h.r.id] = [(H.ht[h.r.id] || [])[0] || null, PI[h.d.p5] ?? 2] }
+  /* the day's bad beats (Dec 3, job/cbbbeats.mjs): from the plays the pass below reads, against the lines in the games pack just written */
+  let BT = null, GBY = null; try { const { beatOf, BEATS_V } = await import("./cbbbeats.mjs"); const GP = await getPack(`p${S}_cbb-games`).catch(() => null); GBY = Object.fromEntries(((GP && GP.games) || []).map(g => [g.id, g]));
+    BT = await getPack(`p${S}_cbb-beats`).catch(() => null); if (!BT || BT.v !== BEATS_V || BT.season !== S) BT = { v: BEATS_V, season: S, b: {} };
+    pbpCtx.onGame = (gid, ps) => { const x = beatOf(GBY[gid], ps); if (x) BT.b[gid] = x } } catch (e) { log("bad beats: " + e.message) }
   const PB = await runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots: { addShot, blankAgg, ZONES }, pool, ctx: pbpCtx, summary: fetchSummary });
+  if (BT) try { BT.at = Date.now(); await putPack(`p${S}_cbb-beats`, BT); log(`bad beats: ${Object.keys(BT.b).length} this season`) } catch (e) { log("bad beats: " + e.message) }
   const SHOT_FROM = 2021;
   const shotSeasons = (full ? Array.from({ length: S - SHOT_FROM + 1 }, (_, i) => SHOT_FROM + i) : [S - 1]).filter(y => y !== S);
   for (const y of shotSeasons) {

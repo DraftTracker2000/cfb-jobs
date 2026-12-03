@@ -311,6 +311,7 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
     const ES = {}; if (summary) await pool(Object.keys(byGame), 6, async gid => { const ev = (byGame[gid][0] || {}).gameSourceId; if (ev) ES[gid] = await summary(ev).catch(() => null) });
     for (const [gid, ps] of Object.entries(byGame)) {
       if (have.has(+gid)) continue;
+      if (ctx && ctx.onGame) try { ctx.onGame(+gid, ps) } catch (e) { }   /* (Dec 3) bad beats read the same plays (job/cbbbeats.mjs) */
       const es = ES[gid] || null;
       R.diag = R.diag || { k: [[0, 0], [0, 0], [0, 0]], sized: [0, 0] }; const r = processGame(ps, R.P, R.T, { gid: +gid, size: ctx && ctx.size, diag: R.diag, tovXY: es && es.tov }); if (!r) continue;
       if (es) { R.espnN = (R.espnN || 0) + 1; const fh = r.fouls || [0, 0];

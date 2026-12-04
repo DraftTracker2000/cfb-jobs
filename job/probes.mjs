@@ -6,7 +6,7 @@ export const PROBES = [
      each week the one game where our pick (CFBD pregame Elo, as in "Best 4 a week") takes the line's underdog and is surest of it; won straight
      up, against the spread, and $100 on the moneyline. FBS vs FBS, regular season 2016 on; by tier (rule 15); "gap" = the dog we like most
      beyond the line instead of the surest. */
-  { name: "bestdog", page: "/lab/", widths: [1280], settle: 8000, run: `const ncdf=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
+  { name: "bestdog", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const ncdf=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
 const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame";const all=[],miss={};
 for(let y=2016;y<=CURYEAR;y++){const R=await Promise.all([api("/games?year="+y+"&seasonType=regular").catch(()=>[]),api("/lines?year="+y+"&seasonType=regular").catch(()=>[])]),G=R[0]||[],LN=R[1]||[];miss[y]=G.length+"g/"+LN.length+"l";
  const L={};for(const l of LN){const ls=l.lines||[],pk=ls.find(z=>/consensus/i.test(z.provider||"")&&z.spread!=null)||ls.find(z=>z.spread!=null);if(!pk)continue;const ml=ls.find(z=>z.homeMoneyline!=null&&z.awayMoneyline!=null);L[l.id]={sp:+pk.spread,hm:ml?+ml.homeMoneyline:null,am:ml?+ml.awayMoneyline:null}}

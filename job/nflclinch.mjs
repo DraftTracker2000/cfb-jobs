@@ -157,14 +157,18 @@ export function settled(t, kind, fixed, open, nSeed, budget = 2e5, opt = {}) {
 export function weekLines(fixed, wk, future, nSeed, opt = {}) {
   // a set of this week's results settles it when, with them in, it holds every way the rest of this week and the season go
   const out = [], all = [...wk, ...future], B = opt.budget;
+  /* (Dec 1, 10:2x pm; wired Dec 3) a search that runs out of its budget gets bigger ones (opt.esc), one after another, until opt.deadline: the misses
+     against the league's lists were proofs that needed more room (2024 wk 16: Baltimore and the Chargers settle at about a million positions) */
+  /* elimination searches get only the first, smaller step: the league's lists are clinching lines, so the time goes to those */
+  const sett = (t, kind, fx, op) => { let v = settled(t, kind, fx, op, nSeed, B); for (const b of kind === "e" ? (opt.esc || []).slice(0, 1) : opt.esc || []) { if (v !== null || !(Date.now() < (opt.deadline || 0))) break; v = settled(t, kind, fx, op, nSeed, b) } return v };
   const W = {}; for (const u of T) W[u] = 0; for (const { h, a, r } of fixed) { W[h] += r; W[a] += 1 - r }
-  const elim = {}; for (const t of T) elim[t] = settled(t, "e", fixed, all, nSeed, B);
+  const elim = {}; for (const t of T) elim[t] = sett(t, "e", fixed, all);
   for (const t of T) for (const kind of ["z", "y", "x", "e"]) {
     if (kind !== "e" && elim[t]) continue;
     const doneK = k => out.some(o => o.t === t && o.kind === k && o.done);
-    const now = kind === "e" ? elim[t] : (kind === "x" && doneK("y")) || (kind !== "z" && doneK("z")) ? true : settled(t, kind, fixed, all, nSeed, B); if (now === null) { out.push({ t, kind, unk: "now" }); continue } if (now) { out.push({ t, kind, done: true }); continue }
+    const now = kind === "e" ? elim[t] : (kind === "x" && doneK("y")) || (kind !== "z" && doneK("z")) ? true : sett(t, kind, fixed, all); if (now === null) { out.push({ t, kind, unk: "now" }); continue } if (now) { out.push({ t, kind, done: true }); continue }
     const lit = (g, win) => ({ h: g[0], a: g[1], r: win === g[0] ? 1 : 0 }), others = S => wk.filter(g => !S.some(([x]) => x === g));
-    let unk = 0; const suff = S => { const v = settled(t, kind, [...fixed, ...S.map(([g, w]) => lit(g, w))], [...others(S), ...future], nSeed, B); if (v === null) unk++; return v === true };
+    let unk = 0; const suff = S => { const v = sett(t, kind, [...fixed, ...S.map(([g, w]) => lit(g, w))], [...others(S), ...future]); if (v === null) unk++; return v === true };
     // candidate results: both ways of every game with t or a club of t's conference in it
     const cf = u => CONF[u] === CONF[t], rel = wk.filter(([h, a]) => cf(h) || cf(a));
     const L1 = []; for (const g of rel) for (const w of g) L1.push([g, w]);
@@ -202,11 +206,12 @@ export function stateFromRows(S, season) { const h = S[0], c = k => h.indexOf(k)
     if (hs !== "" && hs != null) fixed.push({ h: hm, a: aw, r: +hs > +as ? 1 : +hs < +as ? 0 : .5 }); else left.push([hm, aw, +x[c("week")]]) }
   if (!left.length) return null; const week = Math.min(...left.map(x => x[2]));
   return { fixed, wk: left.filter(x => x[2] === week).map(([h, a]) => [h, a]), future: left.filter(x => x[2] !== week).map(([h, a]) => [h, a]), week, nSeed: season >= 2020 ? 7 : 6 } }
-export async function buildNflClinch({ season, text = null, budget = 20000, fromWeek = 10, log = console.log } = {}) {
+export async function buildNflClinch({ season, text = null, budget = 20000, esc = [2e5, 1e6], minutes = 10, escFrom = 15, fromWeek = 10, log = console.log } = {}) {
   const t0 = Date.now(), S = csvRows(text || await fetch(SCHED, { redirect: "follow" }).then(r => { if (!r.ok) throw new Error("games.csv: " + r.status); return r.text() }));
   const st = stateFromRows(S, season); if (!st) return { v: 1, at: Date.now(), season, week: null, done: {}, lines: [], open: 0, why: "season over" };
   if (st.week < fromWeek) return { v: 1, at: Date.now(), season, week: st.week, done: {}, lines: [], open: 0, why: "too early" };
-  const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, { budget }), done = {};
+  /* the bigger searches only from week 15, when lines start to exist (the owner's pick, Dec 3 ~9:2x pm: "Late season only"), capped at 10 minutes */
+  const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, { budget, esc: st.week >= escFrom ? esc : [], deadline: t0 + minutes * 6e4 }), done = {};
   for (const o of L) if (o.done) done[o.t] = (done[o.t] || "") + o.kind;
   const lines = L.filter(o => o.sets).map(o => [o.t, o.kind, o.sets.map(S => S.map(({ g, win }) => [g[0], g[1], win]))]);
   log(`clinching: ${season} week ${st.week} · ${lines.length} lines · ${Object.keys(done).length} teams settled · ${L.filter(o => o.unk).length} left open · ${((Date.now() - t0) / 1000).toFixed(0)} s`);

@@ -145,8 +145,10 @@ async function main() {
           /* the full run on Tuesdays (UTC — after Monday night's game) or when asked (CLINCH=full); the other runs keep Tuesday's pack for the week */
           full: now.getUTCDay() === 2 || process.env.CLINCH === "full", prev: await getPack("p2000_nflclinch").catch(() => null) });
         let Cw = C; if (C.keep) { const P = await getPack("p2000_nflclinch").catch(() => null); Cw = P ? { ...P, now: C.now, nowAt: Date.now() } : null; console.log(`clinching: week ${C.week} already worked out — kept; the standings-now tiebreakers refreshed`) }
-        if (Cw && Cw.week != null) { const u = await api("PUT", "/api/pack/p2000_nflclinch", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(Cw))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
-          await api("PUT", "/api/pack-index", { body: { p2000_nflclinch: { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
+        /* (Dec 4) the first full run (22 min of searching) lost its save to "fetch failed" — the connection had gone stale while it worked; try it again */
+        const again = async f => { for (let i = 0; ; i++) { try { return await f() } catch (e) { if (i >= 2) throw e; console.log(`clinching: saving again after "${e.message}"`); await new Promise(r => setTimeout(r, 5000 * (i + 1))) } } };
+        if (Cw && Cw.week != null) { const u = await again(() => api("PUT", "/api/pack/p2000_nflclinch", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(Cw))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } }));
+          await again(() => api("PUT", "/api/pack-index", { body: { p2000_nflclinch: { sha: u.sha, bytes: u.bytes, at: Date.now() } } }));
           console.log(`::notice title=clinching::week ${Cw.week} · ${Cw.lines.length} lines · ${Object.keys(Cw.done || {}).length} teams settled · ${Cw.open} left open${C.keep ? " (kept)" : ""}`) } }
       catch (e) { console.log("clinching: " + e.message) }
       /* revenge games (Dec 2 — the owner's pick, 9:48 am: "Data job builds a list"; job/nflrevenge.mjs): this season's first meetings with a

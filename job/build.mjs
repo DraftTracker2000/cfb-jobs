@@ -141,10 +141,13 @@ async function main() {
       catch (e) { console.log("records: " + e.message) }
       /* clinching (Dec 1 — the owner, 3:40 pm: "you should do whatever makes the site the best"; job/nflclinch.mjs): this week's "what clinches it"
          lines with the league's tiebreakers, and who has settled what; from week 10 on; never fails the run */
-      try { const { buildNflClinch } = await import("./nflclinch.mjs"); const { gzipSync } = await import("node:zlib"); const C = await buildNflClinch({ season: curYear, log: x => console.log(x) });
-        if (C.week != null) { const u = await api("PUT", "/api/pack/p2000_nflclinch", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(C))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
+      try { const { buildNflClinch } = await import("./nflclinch.mjs"); const { gzipSync } = await import("node:zlib"); const C = await buildNflClinch({ season: curYear, log: x => console.log(x),
+          /* the full run on Tuesdays (UTC — after Monday night's game) or when asked (CLINCH=full); the other runs keep Tuesday's pack for the week */
+          full: now.getUTCDay() === 2 || process.env.CLINCH === "full", prev: await getPack("p2000_nflclinch").catch(() => null) });
+        let Cw = C; if (C.keep) { const P = await getPack("p2000_nflclinch").catch(() => null); Cw = P ? { ...P, now: C.now, nowAt: Date.now() } : null; console.log(`clinching: week ${C.week} already worked out — kept; the standings-now tiebreakers refreshed`) }
+        if (Cw && Cw.week != null) { const u = await api("PUT", "/api/pack/p2000_nflclinch", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(Cw))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
           await api("PUT", "/api/pack-index", { body: { p2000_nflclinch: { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
-          console.log(`::notice title=clinching::week ${C.week} · ${C.lines.length} lines · ${Object.keys(C.done).length} teams settled · ${C.open} left open`) } }
+          console.log(`::notice title=clinching::week ${Cw.week} · ${Cw.lines.length} lines · ${Object.keys(Cw.done || {}).length} teams settled · ${Cw.open} left open${C.keep ? " (kept)" : ""}`) } }
       catch (e) { console.log("clinching: " + e.message) }
       /* revenge games (Dec 2 — the owner's pick, 9:48 am: "Data job builds a list"; job/nflrevenge.mjs): this season's first meetings with a
          player's or head coach's old team, for the Games page; never fails the run */

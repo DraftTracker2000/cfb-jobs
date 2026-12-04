@@ -13,7 +13,7 @@ export const T = Object.keys(DIV);
 class Need { constructor(key, G) { this.key = key; this.G = G } }
 
 // seeds for one conference from a full list of results [{h, a, r}] (r = home's result 1 / .5 / 0); forced: open ties already decided
-function seedsOf(conf, res, nWC, forced) {
+function seedsOf(conf, res, nWC, forced, why = null) {
   const g = {}; for (const t of T) g[t] = [];
   for (const { h, a, r } of res) { g[h].push([a, r]); g[a].push([h, 1 - r]) }
   const Wf = {}, Lo = {}, hasDead = {}; for (const t of T) { Wf[t] = 0; Lo[t] = 0 } for (const x of res) { if (x.d) { Lo[x.h]++; Lo[x.a]++; hasDead[x.h] = hasDead[x.a] = 1 } else { Wf[x.h] += x.r; Wf[x.a] += 1 - x.r } }
@@ -36,9 +36,9 @@ function seedsOf(conf, res, nWC, forced) {
     return [G.length === 2 ? h2h(G) : sweep(G), t => pctF(t, o => CONF[o] === CONF[t]), t => cg ? pctF(t, o => C.includes(o)) : null] };
   const best = (G, wild) => { if (G.length === 1) return G[0];
     if (wild) { const dv = {}; for (const t of G) (dv[DIV[t]] = dv[DIV[t]] || []).push(t); const reps = Object.values(dv).map(L => L.length > 1 ? best(L, false) : L[0]); if (reps.length < G.length) return best(reps, true) }
-    for (const f of steps(G, wild)) { const v = G.map(t => [t, f(t)]); if (v.some(x => x[1] == null)) continue; const top = Math.max(...v.map(x => x[1]));
-      const keep = v.filter(x => Math.abs(x[1] - top) < 1e-9).map(x => x[0]); if (keep.length < G.length) return keep.length === 1 ? keep[0] : best(keep, wild) }
-    const sv = byRange(G, true); if (sv) return sv;   // strength of schedule only counts after an exact tie in strength of victory — not tried
+    const SS = steps(G, wild); for (let si = 0; si < SS.length; si++) { const f = SS[si], v = G.map(t => [t, f(t)]); if (v.some(x => x[1] == null)) continue; const top = Math.max(...v.map(x => x[1]));
+      const keep = v.filter(x => Math.abs(x[1] - top) < 1e-9).map(x => x[0]); if (keep.length < G.length) { if (why && keep.length === 1) why.push([keep[0], G.filter(x => x !== keep[0]), si, wild, G.length]); return keep.length === 1 ? keep[0] : best(keep, wild) } }
+    const sv = byRange(G, true); if (sv) { if (why) why.push([sv, G.filter(x => x !== sv), "sov", wild, G.length]); return sv }   // strength of schedule only counts after an exact tie in strength of victory — not tried
     const key = (wild ? "w:" : "d:") + [...G].sort().join("/"); if (key in forced) return forced[key]; throw new Need(key, G) };
   const order = (L, wild) => { const out = [], rem = [...L]; while (rem.length) { const top = Math.max(...rem.map(pct)); const tied = rem.filter(t => Math.abs(pct(t) - top) < 1e-9); const b = best(tied, wild); out.push(b); rem.splice(rem.indexOf(b), 1) } return out };
   const divs = Object.keys(DIVS).filter(d => d.startsWith(conf)), win = divs.map(d => order(DIVS[d], false)[0]);
@@ -47,6 +47,17 @@ function seedsOf(conf, res, nWC, forced) {
     const dv = {}; for (const t of tied) (dv[DIV[t]] = dv[DIV[t]] || []).push(t); const reps = Object.values(dv).map(L => L.length > 1 ? order(L, false)[0] : L[0]);
     const b = best(reps, true); wc.push(b); rem.splice(rem.indexOf(b), 1) }
   return { win, seeds: [...order(win, true), ...wc] } }
+/* the standings as they are now, by the league's steps (Dec 4 — the owner, 12:14 pm: "when there are tiebreakers just say why in that moment they
+   lead the tie breaker"): each conference's seeds 1-7 and the first club out, and for every club that's where it is because of a tiebreaker,
+   which clubs it was level with and the step that put it ahead. why rows: [team, [clubs it's ahead of], step (0, 1, 2, 3 or "sov"; "coin"),
+   wild (a wild-card tie), size of the tie]. Games not played yet don't count. */
+export function standingsNow(fixed, nSeed = 7) {
+  const out = {};
+  for (const conf of ["AFC", "NFC"]) { const why = []; let S = null, forced = {};
+    for (let k = 0; k < 64 && !S; k++) { try { S = seedsOf(conf, fixed, nSeed - 4, forced, why) } catch (e) { if (!(e instanceof Need)) throw e; why.push([e.G[0], e.G.slice(1), "coin", e.key[0] === "w", e.G.length]); forced = { ...forced, [e.key]: e.G[0] } } }
+    const seen = new Set(), rows = []; for (const r of why) { const k = r[0] + ">" + r[1].join(","); if (!seen.has(k)) { seen.add(k); rows.push(r) } }
+    out[conf] = { seeds: S ? S.seeds : [], why: rows } }
+  return out }
 // is there a way the open ties go that makes pred true?
 function anyWay(conf, res, nWC, pred, forced = {}) {
   try { return pred(seedsOf(conf, res, nWC, forced)) } catch (e) { if (!(e instanceof Need)) throw e; return e.G.some(x => anyWay(conf, res, nWC, pred, { ...forced, [e.key]: x })) } }
@@ -162,11 +173,15 @@ export function weekLines(fixed, wk, future, nSeed, opt = {}) {
   /* elimination searches get only the first, smaller step: the league's lists are clinching lines, so the time goes to those */
   const sett = (t, kind, fx, op) => { let v = settled(t, kind, fx, op, nSeed, B); for (const b of kind === "e" ? (opt.esc || []).slice(0, 1) : opt.esc || []) { if (v !== null || !(Date.now() < (opt.deadline || 0))) break; v = settled(t, kind, fx, op, nSeed, b) } return v };
   const W = {}; for (const u of T) W[u] = 0; for (const { h, a, r } of fixed) { W[h] += r; W[a] += 1 - r }
-  const elim = {}; for (const t of T) elim[t] = sett(t, "e", fixed, all);
+  /* (Dec 4 — the owner, 9:37 am: "clinching should be known when it happens") every already-settled question is asked first, for every club,
+     and one that runs out gets the bigger searches (opt.escNow) every week, before any time goes to the "clinches with" lines */
+  const NOW = {}, settNow = (t, kind) => { let v = settled(t, kind, fixed, all, nSeed, B); for (const b of opt.escNow || []) { if (v !== null || !(Date.now() < (opt.deadline || 0))) break; v = settled(t, kind, fixed, all, nSeed, b) } return v };
+  for (const t of T) { NOW[t + "e"] = settNow(t, "e"); if (NOW[t + "e"]) continue; for (const kind of ["z", "y", "x"]) NOW[t + kind] = kind === "x" && NOW[t + "y"] || kind !== "z" && NOW[t + "z"] ? true : settNow(t, kind) }
+  const elim = {}; for (const t of T) elim[t] = NOW[t + "e"];
   for (const t of T) for (const kind of ["z", "y", "x", "e"]) {
     if (kind !== "e" && elim[t]) continue;
     const doneK = k => out.some(o => o.t === t && o.kind === k && o.done);
-    const now = kind === "e" ? elim[t] : (kind === "x" && doneK("y")) || (kind !== "z" && doneK("z")) ? true : sett(t, kind, fixed, all); if (now === null) { out.push({ t, kind, unk: "now" }); continue } if (now) { out.push({ t, kind, done: true }); continue }
+    const now = kind === "e" ? elim[t] : (kind === "x" && doneK("y")) || (kind !== "z" && doneK("z")) ? true : NOW[t + kind]; if (now === null) { out.push({ t, kind, unk: "now" }); continue } if (now) { out.push({ t, kind, done: true }); continue }
     const lit = (g, win) => ({ h: g[0], a: g[1], r: win === g[0] ? 1 : 0 }), others = S => wk.filter(g => !S.some(([x]) => x === g));
     let unk = 0; const suff = S => { const v = sett(t, kind, [...fixed, ...S.map(([g, w]) => lit(g, w))], [...others(S), ...future]); if (v === null) unk++; return v === true };
     // candidate results: both ways of every game with t or a club of t's conference in it
@@ -200,19 +215,27 @@ export function sentence(t, kind, sets) { const verb = { z: "clinches the top se
 
 const SCHED = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv";
 // the state before the first week with games left: results so far, this week's games, the rest
-export function stateFromRows(S, season) { const h = S[0], c = k => h.indexOf(k), fixed = [], left = [];
+export function stateFromRows(S, season, today = null) { const h = S[0], c = k => h.indexOf(k), fixed = [], left = [];
   for (let i = 1; i < S.length; i++) { const x = S[i]; if (+x[c("season")] !== season || x[c("game_type")] !== "REG") continue;
     const hm = ALIAS[x[c("home_team")]] || x[c("home_team")], aw = ALIAS[x[c("away_team")]] || x[c("away_team")], hs = x[c("home_score")], as = x[c("away_score")];
     if (hs !== "" && hs != null) fixed.push({ h: hm, a: aw, r: +hs > +as ? 1 : +hs < +as ? 0 : .5 }); else left.push([hm, aw, +x[c("week")]]) }
   if (!left.length) return null; const week = Math.min(...left.map(x => x[2]));
-  return { fixed, wk: left.filter(x => x[2] === week).map(([h, a]) => [h, a]), future: left.filter(x => x[2] !== week).map(([h, a]) => [h, a]), week, nSeed: season >= 2020 ? 7 : 6 } }
-export async function buildNflClinch({ season, text = null, budget = 20000, esc = [2e5, 1e6], minutes = 10, escFrom = 15, fromWeek = 10, log = console.log } = {}) {
+  const day = c("gameday"), stale = day < 0 || !today ? 0 : S.slice(1).filter(x => +x[c("season")] === season && x[c("game_type")] === "REG" && +x[c("week")] === week && (x[c("home_score")] === "" || x[c("home_score")] == null) && x[day] && x[day] < today).length;
+  return { stale, fixed, wk: left.filter(x => x[2] === week).map(([h, a]) => [h, a]), future: left.filter(x => x[2] !== week).map(([h, a]) => [h, a]), week, nSeed: season >= 2020 ? 7 : 6 } }
+/* (Dec 4 — the owner, 10:39 am: "we cant just work it out every tuesday on our own and then share the worked out one?"; his pick ~10:49 am)
+   full: the Tuesday run — every question gets the bigger searches, no 10-minute cap (minutes = fullMinutes). prev: the pack as it stands; on the
+   other days a pack already worked out for this week is kept (returns { keep: true }), and only a missing one is made, the quick way. A full run
+   whose schedule file is behind (a game of this week already played but no score yet) is done the quick way and left for the next run. */
+export async function buildNflClinch({ season, text = null, budget = 20000, esc = [2e5, 1e6], minutes = 10, escFrom = 15, fromWeek = 10, log = console.log, full = false, fullMinutes = 90, prev = null, today = new Date().toISOString().slice(0, 10) } = {}) {
   const t0 = Date.now(), S = csvRows(text || await fetch(SCHED, { redirect: "follow" }).then(r => { if (!r.ok) throw new Error("games.csv: " + r.status); return r.text() }));
-  const st = stateFromRows(S, season); if (!st) return { v: 1, at: Date.now(), season, week: null, done: {}, lines: [], open: 0, why: "season over" };
+  const st = stateFromRows(S, season, today); if (!st) return { v: 1, at: Date.now(), season, week: null, done: {}, lines: [], open: 0, why: "season over" };
   if (st.week < fromWeek) return { v: 1, at: Date.now(), season, week: st.week, done: {}, lines: [], open: 0, why: "too early" };
+  const same = prev && prev.season === season && prev.week === st.week;
+  if (st.stale && full) { full = false; log(`clinching: the schedule file is behind (${st.stale} game(s) of week ${st.week} played without a score) — the quick way for now`) }
+  if (same && (prev.full || !full)) return { keep: true, week: st.week, now: standingsNow(st.fixed, st.nSeed) };
   /* the bigger searches only from week 15, when lines start to exist (the owner's pick, Dec 3 ~9:2x pm: "Late season only"), capped at 10 minutes */
-  const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, { budget, esc: st.week >= escFrom ? esc : [], deadline: t0 + minutes * 6e4 }), done = {};
+  const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, full ? { budget, esc, escNow: esc, deadline: t0 + fullMinutes * 6e4 } : { budget, esc: st.week >= escFrom ? esc : [], escNow: [], deadline: t0 + minutes * 6e4 }), done = {};
   for (const o of L) if (o.done) done[o.t] = (done[o.t] || "") + o.kind;
   const lines = L.filter(o => o.sets).map(o => [o.t, o.kind, o.sets.map(S => S.map(({ g, win }) => [g[0], g[1], win]))]);
-  log(`clinching: ${season} week ${st.week} · ${lines.length} lines · ${Object.keys(done).length} teams settled · ${L.filter(o => o.unk).length} left open · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  return { v: 1, at: Date.now(), season, week: st.week, done, lines, open: L.filter(o => o.unk).length } }
+  log(`clinching: ${season} week ${st.week}${full ? " (the full run)" : ""} · ${lines.length} lines · ${Object.keys(done).length} teams settled · ${L.filter(o => o.unk).length} left open · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  return { v: 1, at: Date.now(), season, week: st.week, done, lines, open: L.filter(o => o.unk).length, full: !!full, now: standingsNow(st.fixed, st.nSeed) } }

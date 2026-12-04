@@ -2,26 +2,6 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
-  /* Dec 4, 12:29 am (the owner: "i was asking if we had a best upset pick out of all our upset picks to test how one pick would have done"), read only:
-     each week the one game where our pick (CFBD pregame Elo, as in "Best 4 a week") takes the line's underdog and is surest of it; won straight
-     up, against the spread, and $100 on the moneyline. FBS vs FBS, regular season 2016 on; by tier (rule 15); "gap" = the dog we like most
-     beyond the line instead of the surest. */
-  { name: "bestdog", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const ncdf=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
-const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame";const all=[],miss={};
-for(let y=2016;y<=CURYEAR;y++){const R=await Promise.all([api("/games?year="+y+"&seasonType=regular").catch(()=>[]),api("/lines?year="+y+"&seasonType=regular").catch(()=>[])]),G=R[0]||[],LN=R[1]||[];miss[y]=G.length+"g/"+LN.length+"l";
- const L={};for(const l of LN){const ls=l.lines||[],pk=ls.find(z=>/consensus/i.test(z.provider||"")&&z.spread!=null)||ls.find(z=>z.spread!=null);if(!pk)continue;const ml=ls.find(z=>z.homeMoneyline!=null&&z.awayMoneyline!=null);L[l.id]={sp:+pk.spread,hm:ml?+ml.homeMoneyline:null,am:ml?+ml.awayMoneyline:null}}
- for(const g of G){if(!g.completed||g.homePoints==null||g.homeClassification!=="fbs"||g.awayClassification!=="fbs")continue;const l=L[g.id];if(!l||!l.sp||g.homePregameElo==null||g.awayPregameElo==null)continue;
-  const pe=ncdf((0.04304*(g.homePregameElo-g.awayPregameElo)+(g.neutralSite?0:3.385))/16.7),pl=ncdf(-l.sp/16.7);if(pe===.5||(pe>.5)===(pl>.5))continue;
-  const dh=pl<.5,sure=dh?pe:1-pe,gap=sure-(dh?pl:1-pl),m=g.homePoints-g.awayPoints,dm=dh?m:-m,pts=Math.abs(l.sp),ml=dh?l.hm:l.am,won=dm>0;
-  const hp=pw(g.homeConference,g.homeTeam,y),ap=pw(g.awayConference,g.awayTeam,y);
-  all.push({y,w:g.week,sure,gap,won,cover:dm+pts>0,push:dm+pts===0,ret:ml==null||!isFinite(ml)?null:won?(ml>0?ml:10000/-ml):-100,ml,tier:hp&&ap?"PvP":!hp&&!ap?"GvG":"PvG",dog:dh?g.homeTeam:g.awayTeam,fav:dh?g.awayTeam:g.homeTeam,pts})}}
-const sum=a=>{const n=a.length;if(!n)return {n:0};const w=a.filter(x=>x.won).length,c=a.filter(x=>x.cover).length,p=a.filter(x=>x.push).length,r=a.filter(x=>x.ret!=null);return {n,won:w,winPct:+(100*w/n).toFixed(1),ats:c+"-"+(n-c-p)+"-"+p,atsPct:+(100*c/Math.max(1,n-p)).toFixed(1),mlN:r.length,mlPer100:r.length?+(r.reduce((s,x)=>s+x.ret,0)/r.length).toFixed(1):null,avgDogBy:+(a.reduce((s,x)=>s+x.pts,0)/n).toFixed(1),avgSure:+(100*a.reduce((s,x)=>s+x.sure,0)/n).toFixed(1)}};
-const best=(k,pool)=>{const B={};for(const x of pool){const q=x.y+"|"+x.w;if(!B[q]||x[k]>B[q][k])B[q]=x}return Object.values(B)};
-const res={ok:true,calls:miss,allUpsetPicks:sum(all),allByTier:{}};for(const t of ["PvP","PvG","GvG"])res.allByTier[t]=sum(all.filter(x=>x.tier===t));
-for(const k of ["sure","gap"]){const b=best(k,all),o={all:sum(b),byTier:{},bySeason:{},season2026:b.filter(x=>x.y===CURYEAR).map(x=>"wk"+x.w+" "+x.dog+" +"+x.pts+" vs "+x.fav+(x.ml!=null?" ("+(x.ml>0?"+":"")+x.ml+")":"")+" "+(x.won?"W":"L"))};
- for(const t of ["PvP","PvG","GvG"])o.byTier[t]=sum(b.filter(x=>x.tier===t));for(let y=2016;y<=CURYEAR;y++){const s=b.filter(x=>x.y===y);if(s.length)o.bySeason[y]=s.filter(x=>x.won).length+"/"+s.length}res[k]=o}
-res.bestPowerOnly=sum(best("sure",all.filter(x=>x.tier==="PvP")));res.bestRestOnly=sum(best("sure",all.filter(x=>x.tier==="GvG")));
-return res` },
   /* Nov 5, 9:46 pm (the owner: "is the beyond chance bar real or can we dig more out of it?"), read only: the "got more out of him" credit three
      ways — A as tested (best season after vs best before, z ≥ 1.645), B his FIRST season after vs his LAST before (no picking the best of
      several), C B measured against what transfers at his position usually gain (the baseline every mover gets, e.g. a bigger role) */

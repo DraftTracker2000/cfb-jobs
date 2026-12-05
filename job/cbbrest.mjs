@@ -68,10 +68,12 @@ export async function run({ site, token, log = console.log }) {
       const altH = ALT.test((TM[h] || {}).school || ""), altA = ALT.test((TM[a] || {}).school || "");
       const luck = t => { const o = lk[t]; return o && o.n >= 3 ? [o.d / o.n, o.o / o.n] : [0, 0] };
       const [dh, oh] = luck(h), [da, oa] = luck(a);
-      const recent = t => last[t] != null && d - last[t] <= 10 * 864e5, cf = t => ((adj[y] || {})[t] || [])[1] || "", HMc = new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East", ...(y <= 2024 ? ["Pac-12"] : [])]);
+      const recent = t => last[t] != null && d - last[t] <= 10 * 864e5, cf = t => ((adj[y] || {})[t] || (adj[y - 1] || {})[t] || [])[1] || "",   /* a season with no ratings yet (2027 so far): last season's conference */ HMc = new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East", ...(y <= 2024 ? ["Pac-12"] : [])]);
       const tier = (HMc.has(cf(h)) ? "P" : "G") + (HMc.has(cf(a)) ? "P" : "G");
       rows.push({ y, gid, x, won: hs > as ? 1 : 0, m: hs - as, ln: (GH.lines[y] || {})[gid] || null, tier: tier === "GP" ? "PG" : tier, rh, ra, first: last[h] == null || last[a] == null,
-        f: { hca: [home * ((hh ?? hcaMean) - hcaMean) / 3], rest: [(rh - ra) / 3, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], b2b: [(rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], gapFix: [recent(h) && recent(a) ? (rh - ra) / 3 : 0, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], alt: [home && altH && !altA ? 1 : 0], tz: [home && th != null && ta != null ? Math.abs(th - ta) / 2 : 0], luck: [(dh - da) / 5, (oh - oa) / 5] } });
+        f: { hca: [home * ((hh ?? hcaMean) - hcaMean) / 3], rest: [(rh - ra) / 3, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], b2b: [(rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], gapFix: [recent(h) && recent(a) ? (rh - ra) / 3 : 0, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)],
+          first: [(last[h] == null ? 1 : 0) - (last[a] == null ? 1 : 0), (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)],
+          firstGap: [(last[h] == null ? 1 : 0) - (last[a] == null ? 1 : 0), recent(h) && recent(a) ? (rh - ra) / 3 : 0, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0)], alt: [home && altH && !altA ? 1 : 0], tz: [home && th != null && ta != null ? Math.abs(th - ta) / 2 : 0], luck: [(dh - da) / 5, (oh - oa) / 5] } });
       last[h] = d; last[a] = d;
       const B = (BOX[y] || {})[gid]; if (B) for (const t of [h, a]) { const s = B[t]; if (!s || !s.o3a) continue; const [p3, pf] = LG[y]; const o = lk[t] = lk[t] || { n: 0, d: 0, o: 0 }; o.n++;
         o.d += 3 * (s.o3m - p3 * s.o3a) + ((s.oftm || 0) - pf * (s.ofta || 0)); o.o += 3 * (s.u3m - p3 * s.u3a) + ((s.uftm || 0) - pf * (s.ufta || 0)) }
@@ -82,7 +84,9 @@ export async function run({ site, token, log = console.log }) {
       ll -= r.won * Math.log(p) + (1 - r.won) * Math.log(1 - p); br += (p - r.won) ** 2; right += (p >= .5) === (r.won === 1) ? 1 : 0; mae += Math.abs(mg - r.m);
       if (r.ln && r.ln[0] != null && r.ln[0] !== 0) { const our = -mg; if (Math.abs(our - r.ln[0]) >= 3) { const c = homeCover(r.m, 0, r.ln[0]); if (c !== .5) { atsN++; ats += our < r.ln[0] ? c : 1 - c } } } }
     const n = R.length; return { ll: +(ll / n).toFixed(4), br: +(br / n).toFixed(4), right: +(right / n).toFixed(4), mae: +(mae / n).toFixed(2), ats: atsN ? `${(100 * ats / atsN).toFixed(1)}% of ${atsN}` : "—" } };
-  const SETS = { keep: ["hca", "rest", "luck"], b2bOnly: ["hca", "b2b", "luck"], gapFix: ["hca", "gapFix", "luck"], noRest: ["hca", "luck"] };
+  /* (5:3x pm — the owner picked "Test a first-game flag"): first = a team with no game before it in our data this season (an opener, or a team
+     from outside Division I), home − away; kept with back-to-backs, and with the rest gap counted only when both played in the last 10 days */
+  const SETS = { keep: ["hca", "rest", "luck"], noRest: ["hca", "luck"], first: ["hca", "first", "luck"], firstGap: ["hca", "firstGap", "luck"] };
   const G = { all: () => true, PvP: r => r.tier === "PP", GvG: r => r.tier === "GG", PvG: r => r.tier === "PG" }, out = {}, FIT = {};
   for (const [name, keys] of Object.entries(SETS)) { const X = r => [...r.x, ...keys.flatMap(k => r.f[k])]; const P = fitPick(train.map(r => [X(r), r.won, r.m])); FIT[name] = { P, X };
     out[name] = { mw: P.mw.slice(5).map(v => +v.toFixed(2)) };

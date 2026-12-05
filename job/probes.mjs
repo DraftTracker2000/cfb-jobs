@@ -647,6 +647,26 @@ for(let k=0;k<400;k++){const i=Math.floor(Math.random()*T.length),j=Math.floor(M
  const vals=[["ph",colSimCalc(a,b,false,RK)],["pn",colSimCalc(a,b,true,RK)],["sh",colSrCalc(a,b,false,CC(a),CC(b),RK)],["sn",colSrCalc(a,b,true,CC(a),CC(b),RK)]];
  for(const [m,v] of vals){const s=B[m][i][j];if(v==null&&s<0)continue;pn++;const e=Math.abs((v==null?-1:v)-(s<0?-1:s/1e4));pmx=Math.max(pmx,e);if(e>6e-4)pd++}}
 return {ok:d===0&&pd===0,season:{games:Object.keys(A.g).length,teams:T.length,epTeams:Object.keys(A.ep||{}).length,at:new Date(A.at).toISOString()},week:W.week,thisWeek:{n,differ:d,maxDiff:+mx.toFixed(5),ex},pairs:{n:pn,differ:pd,maxDiff:+pmx.toFixed(5)}}})()` },
+  /* ptsplit (Dec 5 — the owner, 9:41 am: "i'd like a mock … just saying how we see what each breaks down via points in our data"): this week's
+     title games, the college pick taken apart piece by piece in points on the model's own scale (logit ÷ 1.702/16.7), adding up to the pick */
+  { name: "ptsplit", page: "/lab/", widths: [1280], settle: 8000, run: `return await (async()=>{await loadModel();if(typeof colPickCalc!=="function")return {ok:false,err:"no model"};
+await coachLoad();const St=coachScores();await Promise.all([muElo(),colSrLoad(),cfbPicksLoad(),pickModelLoad(),typeof styleLoad==="function"?styleLoad():null]);
+const W=await h2hLoad();H2H=W;const want=["401869534","401858318","401869545","401869536","401862844","401869532"];const PK=1.702/16.7,Lg=x=>Math.log(x/(1-x)),P=v=>+(v/PK).toFixed(1),out=[];
+for(const g of W.games){if(!want.includes(String(g.id)))continue;const a=coCurrent(St,g.away),h=coCurrent(St,g.home);
+ const E=MU_ELV||{},eloPts=MU_ELO.k*((E[g.home]||0)-(E[g.away]||0)),hf=g.neutral?0:MU_ELO.hf,pt=muTeamP(g.home,g.away,g.neutral);
+ const C=h2hCats(g,true).filter(([ka])=>ka!=="cur"&&ka!=="all");const A=coVsSide(a,C.map(c=>c[0]).filter(Boolean)),Hh=coVsSide(h,C.map(c=>c[1]).filter(Boolean));
+ const pc=A&&Hh?(A.win*(1-Hh.win))/((A.win*(1-Hh.win))+(Hh.win*(1-A.win))||1):null;const M=pmCfb(),T=M&&M.T?M.T:1,wk=g.done?g.week:null;
+ const th=colTal(g.home),ta=colTal(g.away),sh=colSrNet(g.home,wk),sa=colSrNet(g.away,wk),sr=sh!=null&&sa!=null,Wt=M&&M.w&&sr?M.w:null;
+ const SW=M&&M.style&&M.style.adopted&&M.style.w!=null?M.style.w:0,se=SW?styleEdge(g.home,g.away):null,sx=se!=null?SW*se:0;
+ const w0=Wt?Wt[0]:(sr?.66:.86),w1=Wt?Wt[1]:(sr?1.44:1.23),w2=Wt?Wt[2]:(sr?.35:.42),w3=Wt?Wt[3]:(sr?3.6:0);
+ const lt=Lg(pt),lc=pc!=null?-Lg(pc):0,cw=pc!=null?.75:1;const teamL=T*w0*cw*lt,coachL=T*w0*(pc!=null?.375:0)*lc,talL=T*(th!=null&&ta!=null?w1*(th-ta):0),rkL=T*w2*(((g.ar||30)-(g.hr||30))/25),srL=T*(sr?w3*(sh-sa):0),stL=T*sx;
+ const base=teamL+coachL+talL+rkL+srL+stL,pB=1/(1+Math.exp(-base));const z=colTermPts(g,pB),l2=base+PK*(z.net||0),p2=1/(1+Math.exp(-l2));
+ const yr=+String(g.start||"").slice(0,4)||CURYEAR,pw=(c,t)=>/^(SEC|Big Ten|ACC|Big 12)$/.test(c||"")||(c==="Pac-12"&&yr<=2023)||t==="Notre Dame",wO=pw(g.hc,g.home)&&pw(g.ac,g.away)?PICK_MKT.colPP:PICK_MKT.colOther;
+ const pf=pickMkt(p2,g.hml,g.aml,wO),chk=1-colPickCalc(a,h,g);const x=eloPts+hf,fe=x?eloPts/x:1;
+ out.push({g:g.away+" at "+g.home,neutral:!!g.neutral,sp:g.sp,ml:[g.aml,g.hml],homeP:+pf.toFixed(4),check:+chk.toFixed(4),total:P(Lg(pf)),
+  pieces:{elo:P(teamL*fe),homeField:P(teamL*(1-fe)),coaches:P(coachL),talent:P(talL),apRank:P(rkL),successRate:P(srL),style:P(stL),coachTags:+(z.net||0).toFixed(1),tagWhy:(z.why||[]).join("; ").slice(0,120),market:P(Lg(pf)-l2)},
+  inputs:{eloPts:+eloPts.toFixed(1),pt:+pt.toFixed(3),pcAway:pc==null?null:+pc.toFixed(3),tal:[th,ta],rank:[g.hr,g.ar],sr:[sh,sa],T,w:[w0,w1,w2,w3].map(v=>+v.toFixed(3)),wOurs:wO,hml:g.hml,aml:g.aml}})}
+return {ok:out.length>0,week:W.week,n:out.length,out}})()` },
   { name: "cfbpickcmplive", page: "/", widths: [1280], settle: 8000, run: `return await (async()=>{await loadModel();if(typeof colPickCalc!=="function")return {ok:false,err:"no model"};
 const get=k=>fetch("/api/pack/"+k,{headers:{Authorization:"Bearer "+TOKEN}}).then(r=>r.ok?r.json():null);const [A,B]=await Promise.all([get("p"+CURYEAR+"_cfb-picks"),get("p"+CURYEAR+"_cfb-pairs")]);if(!A||!B)return {ok:false,err:"no packs"};
 await coachLoad();const St=coachScores();await Promise.all([muElo(),colSrLoad(),cfbPicksLoad(),pickModelLoad(),typeof styleLoad==="function"?styleLoad():null]);

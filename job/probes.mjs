@@ -2,6 +2,13 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  { name: "rkval", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const [TRm,CON]=await Promise.all([trModel().catch(e=>({err:String(e)})),nflPack("contracts").catch(()=>null)]);if(!TRm||!TRm.P||!CON||!CON.p)return {ok:false,tr:!!(TRm&&TRm.P),con:!!(CON&&CON.p),err:TRm&&TRm.err};
+const ix={};CON.cols.forEach((k,i)=>ix[k]=i);const Y=CON.season,bk=p=>p<=10?0:p<=32?1:p<=64?2:p<=100?3:p<=160?4:5;const kinds={};for(const id in CON.p){const k=CON.p[id][ix.kind];kinds[k]=(kinds[k]||0)+1}
+const R=[];for(const id in TRm.P){const q=TRm.P[id],x=CON.p[id];if(!x||x[ix.kind]!=="rookie"||!(q.pick>0)||q.v==null||q.how!=="rated")continue;const c=x[ix.cap]||{};R.push({id,q,cap:c[Y]!=null?c[Y]:null,b:bk(q.pick)})}
+const avg=[0,1,2,3,4,5].map(b=>{const L=R.filter(r=>r.b===b);return L.length>=8?+(L.reduce((a,r)=>a+r.q.v,0)/L.length).toFixed(1):null}),cnt=[0,1,2,3,4,5].map(b=>R.filter(r=>r.b===b).length);
+for(const r of R)r.over=avg[r.b]==null?null:r.q.v-avg[r.b];const all=R.filter(r=>r.over!=null).sort((a,b)=>b.over-a.over);
+const row=r=>r.q.n+" "+r.q.pos+" "+r.q.t+" "+r.q.dy+" #"+r.q.pick+" grade "+Math.round(r.q.v)+" vs slot "+(r.over>0?"+":"")+r.over.toFixed(0)+" cap "+(r.cap!=null?(r.cap/1e6).toFixed(2)+"M":"-");
+return {ok:all.length>100,season:Y,kinds,rookieRated:R.length,byBucket:cnt,avg,top:all.slice(0,10).map(row),bottom:all.slice(-5).map(row),DET:all.filter(r=>r.q.t==="DET").map(row)}` },
   { name: "coreport", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await coachLoad();const St=coachScores();var CO_RPT=null;
 function coReport(St){if(CO_RPT&&CO_RPT.St===St)return CO_RPT;const out={St,byK:{}},vals={};const SUB=[["odds","Beat the odds"],["ats","Against the spread"],["close","Close games"],["rk","Ranked opponents"],["yoy","Better than last year"]];
  const nc=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q},P=s=>nc(-s/14);

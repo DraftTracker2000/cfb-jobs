@@ -4,7 +4,7 @@ const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeU
 export const PROBES = [
   { name: "coreport", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await coachLoad();const St=coachScores();var CO_RPT=null;
 function coReport(St){if(CO_RPT&&CO_RPT.St===St)return CO_RPT;const out={St,byK:{}},vals={};const SUB=[["odds","Beat the odds"],["ats","Against the spread"],["close","Close games"],["rk","Ranked opponents"],["yoy","Better than last year"]];
- const P=s=>ncdf(-s/14);
+ const nc=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q},P=s=>nc(-s/14);
  for(const x of (St&&St.all)||[]){if(!x.cur)continue;const c=x.c,sch=x.school,G=(c.G||[]).filter(g=>g[0]===CURYEAR&&g[15]===sch&&g[5]!=null&&g[6]!=null);if(G.length<6)continue;
   const L=G.filter(g=>g[11]!=null),xw=(F)=>{const g=L.filter(F);return g.length?g.reduce((a,g)=>a+((g[5]>g[6])?1:(g[5]===g[6]?.5:0))-P(g[11]),0):null};
   const cv=L.filter(g=>g[5]-g[6]+g[11]!==0),ats=cv.length>=5?cv.filter(g=>g[5]-g[6]+g[11]>0).length/cv.length:null;

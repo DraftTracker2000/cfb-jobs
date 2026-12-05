@@ -58,6 +58,30 @@ return {ok:V.length>60,calls,draftedQBsMatched:D0.length,withNflValue:nV,used:V.
  all:grp(V),round1:grp(V.filter(x=>x.r===1)),later:grp(V.filter(x=>x.r>1)),power:grp(V.filter(x=>x.p)),rest:grp(V.filter(x=>!x.p)),
  beyondSlot:{all:beyond(V),drafts2005_2013:beyond(V.filter(x=>x.y<=2013)),drafts2014_on:beyond(V.filter(x=>x.y>=2014)),power:beyond(V.filter(x=>x.p)),rest:beyond(V.filter(x=>!x.p))},
  highest:top.slice(0,8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2)),lowest:top.slice(-8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2))}` },
+  { name: "dbcmq", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();
+const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
+const C={},Cn={},calls={};
+for(let y=2004;y<=2023;y++){const r=await api("/stats/player/season?year="+y+"&category=passing").catch(()=>null);calls[y]=(r||[]).length;
+ for(const x of r||[]){const k=x.playerId+"|"+y;const o=C[k]=C[k]||{n:x.player,t:x.team,c:x.conference,y};o[x.statType]=+x.stat;Cn[nk(x.player)+"|"+y]=k}}
+const D0=[];let nV=0;
+for(let y=2005;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(d.pos!=="QB"||!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;
+ let cmp=0,att=0,last=null,seasons=0;
+ for(let s=y-1;s>=y-5;s--){let k=es&&C[es+"|"+s]?es+"|"+s:null;if(!k){const k2=Cn[nk(d.name)+"|"+s];if(k2&&(!d.college||nk(C[k2].t)===nk(d.college)||s===y-1))k=k2}
+  if(!k)continue;const o=C[k];if(!(o.ATT>0))continue;cmp+=o.COMPLETIONS||0;att+=o.ATT;seasons++;if(!last)last=o}
+ if(att<150||!last)continue;if(d.ncsr!=null)nV++;
+ D0.push({y,n:d.name,r:d.round,k:d.pick,pct:cmp/att,lpct:(last.COMPLETIONS||0)/last.ATT,att,v:d.ncsr,p:pw(last.c,last.t,last.y),t:last.t})}
+const V=D0.filter(x=>x.v!=null&&x.y<=CURYEAR-3);
+const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:null};
+const vmed=med(V.map(x=>x.v));
+const q4=(A,key)=>{const s=A.slice().sort((a,b)=>a[key]-b[key]),n=s.length,out=[];for(let i=0;i<4;i++){const g=s.slice(Math.floor(i*n/4),Math.floor((i+1)*n/4));if(!g.length)continue;
+ out.push({q:i+1,n:g.length,pct:(100*g[0][key]).toFixed(1)+"-"+(100*g[g.length-1][key]).toFixed(1),avgV:+(g.reduce((a,x)=>a+x.v,0)/g.length).toFixed(2),hit:Math.round(100*g.filter(x=>x.v>vmed).length/g.length)+"%",avgPick:Math.round(g.reduce((a,x)=>a+x.k,0)/g.length),r1:g.filter(x=>x.r===1).length})}return out};
+const grp=A=>({n:A.length,career:q4(A,"pct"),lastSeason:q4(A,"lpct")});
+/* beyond the slot: each QB against the average of QBs taken in his round group */
+const rg=x=>x.r===1?"R1":x.r<=3?"R2-3":"R4-7";const avgBy={};for(const g of ["R1","R2-3","R4-7"]){const a=V.filter(x=>rg(x)===g);avgBy[g]=a.reduce((s,x)=>s+x.v,0)/(a.length||1)}
+for(const x of V)x.res=x.v-avgBy[rg(x)];
+const beyond=A=>{const s=A.slice().sort((a,b)=>a.pct-b.pct),n=s.length,half=[s.slice(0,Math.floor(n/2)),s.slice(Math.floor(n/2))];return half.map((g,i)=>({half:i?"top half":"bottom half",n:g.length,beyondSlot:+(g.reduce((a,x)=>a+x.res,0)/g.length).toFixed(2),beat:Math.round(100*g.filter(x=>x.res>0).length/g.length)+"%"}))};
+const top=V.slice().sort((a,b)=>b.pct-a.pct);
+return {ok:V.length>60,used:V.length,avgByRound:avgBy,beyondSlot:{all:beyond(V),drafts2005_2013:beyond(V.filter(x=>x.y<=2013)),drafts2014_on:beyond(V.filter(x=>x.y>=2014)),round1:beyond(V.filter(x=>x.r===1)),later:beyond(V.filter(x=>x.r>1)),power:beyond(V.filter(x=>x.p)),rest:beyond(V.filter(x=>!x.p))},restCareer:grp(V.filter(x=>!x.p)).career,highest:top.slice(0,8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2)),lowest:top.slice(-8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2))}` },
   { name: "dbhome", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();
 const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
 const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};

@@ -54,8 +54,10 @@ export function fitPick(rows) {
 export const pickP = (P, x) => { let z = 0; for (let i = 0; i < x.length; i++) z += P.w[i] * x[i]; return 1 / (1 + Math.exp(-z)) };
 export const pickM = (P, x) => { let z = 0; for (let i = 0; i < x.length; i++) z += P.mw[i] * x[i]; return z };
 
-/* the Oct 11 inputs for every game of a season, walking it in date order: [own home edge, rest gap, back-to-back gap, defense luck gap,
-   offense luck gap] (home − away). list: rows [id, date, home, away, hs, as, neutral, conf, …] (unplayed games have hs null);
+/* the Oct 11 inputs for every game of a season, walking it in date order: [own home edge, first-game gap, back-to-back gap, defense luck gap,
+   offense luck gap] (home − away). (Dec 5 — the owner's pick "Test a first-game flag", then "I think we should do this" on the blind test,
+   probe cbbrest: the rest gap in days leaned to the less-rested team because it was really a team's first game; the second slot is now
+   1 for a team with no game before it this season, home − away. Better log loss and margin every blind season 2024–27, high-majors too.) list: rows [id, date, home, away, hs, as, neutral, conf, …] (unplayed games have hs null);
    seasons: every season's rows (for the home edge); box: { gid: { tid: [o3m, o3a, oftm, ofta, u3m, u3a, uftm, ufta] } }; lg: [3P%, FT%] */
 export function extrasFor(y, list, seasons, box, lg) {
   const hcaC = {}, hcaOf = tid => { if (tid in hcaC) return hcaC[tid]; let hs = 0, hn = 0, as = 0, an = 0;
@@ -66,7 +68,7 @@ export function extrasFor(y, list, seasons, box, lg) {
   for (const r of L) { const [gid, date, h, a, hs, as, neu] = r, d = Date.parse(String(date).slice(0, 10)), home = neu ? 0 : 1;
     const rest = t => { const l = last[t]; return l == null ? 7 : Math.max(1, Math.min(7, Math.round((d - l) / 864e5))) }, rh = rest(h), ra = rest(a);
     const luck = t => { const o = lk[t]; return o && o.n >= 3 ? [o.d / o.n, o.o / o.n] : [0, 0] }, [dh, oh] = luck(h), [da, oa] = luck(a), hh = hcaOf(h);
-    out[gid] = [home * ((hh ?? hm) - hm) / 3, (rh - ra) / 3, (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0), (dh - da) / 5, (oh - oa) / 5];
+    out[gid] = [home * ((hh ?? hm) - hm) / 3, (last[h] == null ? 1 : 0) - (last[a] == null ? 1 : 0), (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0), (dh - da) / 5, (oh - oa) / 5];
     if (hs == null || as == null) continue; last[h] = d; last[a] = d;
     const B = box && box[gid]; if (B) for (const t of [h, a]) { const q = B[t]; if (!q || !q[1]) continue; const o = lk[t] = lk[t] || { n: 0, d: 0, o: 0 }; o.n++;
       o.d += 3 * (q[0] - p3 * q[1]) + ((q[2] || 0) - pf * (q[3] || 0)); o.o += 3 * (q[4] - p3 * q[5]) + ((q[6] || 0) - pf * (q[7] || 0)) } }

@@ -1212,4 +1212,42 @@ const out={miss};
   const ti=tierOf(g,s>0?"h":"a")+"v"+tierOf(g,s>0?"a":"h");for(const K of [lb,lb+"|"+(fav==null?"?":fav?"fav":"dog"),lb+"|"+ti]){const o=b[K]=b[K]||{n:0,w:0};o.n++;if(won)o.w++}}
  out.q34={games:R.length,tied:pct(tie,R.length),...Object.fromEntries(Object.entries(b).map(([k,o])=>[k,o.n+" "+pct(o.w,o.n)]))}}
 return {ok:A.length>5000,n:A.length,...out}` },
+  /* (Dec 5) Data Busters 32 (recruiting class rank three seasons later) and 24 (freshman QBs on the road) — the owner, 2:04 am. Read-only. */
+  { name: "dbcfb5b", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"-";
+const ats=L=>{let w=0,l=0,p=0,s=0;for(const m of L){if(m>0)w++;else if(m<0)l++;else p++;s+=m}return w+"-"+l+"-"+p+" ("+(w+l?(100*w/(w+l)).toFixed(1):"-")+"%, "+(L.length?(s/L.length>=0?"+":"")+(s/L.length).toFixed(2):"-")+")"};
+const out={};
+/* 32. recruiting class rank and the team three seasons later (classes 2010-2022, seasons 2013-2025) */
+{const ap=R=>{const o={};for(const wk of R||[])for(const p of wk.polls||[])if(p.poll==="AP Top 25")for(const r of p.ranks||[])o[r.school]=r.rank;return o};
+ const FIN={},CH={},CFP={},CONF={};
+ for(let y=2009;y<=2025;y++){const [R,G,P]=await Promise.all([api("/rankings?year="+y+"&seasonType=postseason").catch(()=>null),api("/games?year="+y+"&seasonType=regular").catch(()=>null),api("/games?year="+y+"&seasonType=postseason").catch(()=>null)]);FIN[y]=ap(R);
+  CH[y]=new Set();for(const g of G||[]){if(g.homeClassification==="fbs"){CONF[y+"|"+g.homeTeam]=g.homeConference}if(g.awayClassification==="fbs"){CONF[y+"|"+g.awayTeam]=g.awayConference}if(g.neutralSite&&g.conferenceGame&&g.week>=13&&g.homePoints!=null)CH[y].add(g.homePoints>g.awayPoints?g.homeTeam:g.awayTeam)}
+  CFP[y]=new Set();for(const g of P||[])if(/playoff|cfp|national championship/i.test(g.notes||"")){CFP[y].add(g.homeTeam);CFP[y].add(g.awayTeam)}}
+ const rows=[];for(let y=2010;y<=2022;y++){const C=await api("/recruiting/teams?year="+y).catch(()=>null);for(const c of C||[]){const t=c.team,y3=y+3;if(!CONF[(y-1)+"|"+t]&&!CONF[y+"|"+t])continue;
+   rows.push({y,t,rk:+c.rank,prev:FIN[y-1][t]||null,fin3:FIN[y3][t]||null,ch3:CH[y3].has(t),cfp3:y3>=2014?CFP[y3].has(t):null,pw:pw(CONF[y3+"|"+t]||CONF[y+"|"+t],t,y3)})}}
+ const sm=X=>"n "+X.length+" · final AP top 10 "+pct(X.filter(r=>r.fin3&&r.fin3<=10).length,X.length)+" · top 25 "+pct(X.filter(r=>r.fin3).length,X.length)+" · title game won "+pct(X.filter(r=>r.ch3).length,X.length)+" · playoff "+pct(X.filter(r=>r.cfp3).length,X.filter(r=>r.cfp3!=null).length);
+ const q={};for(const [lab,f] of [["class 1-5",r=>r.rk<=5],["class 6-10",r=>r.rk>5&&r.rk<=10],["class 11-25",r=>r.rk>10&&r.rk<=25],["class 26-50",r=>r.rk>25&&r.rk<=50],["class 51+",r=>r.rk>50]])q[lab]=sm(rows.filter(f));
+ /* the same ilk: teams that were already in the final AP top 10 the season before signing, and teams that were unranked */
+ for(const [lab,f] of [["top-10 team before | class 1-5",r=>r.prev&&r.prev<=10&&r.rk<=5],["top-10 team before | class 6+",r=>r.prev&&r.prev<=10&&r.rk>5],["unranked before | class 1-15",r=>!r.prev&&r.rk<=15],["unranked before | class 16-40",r=>!r.prev&&r.rk>15&&r.rk<=40],
+   ["power | class 1-10",r=>r.pw&&r.rk<=10],["power | class 11-30",r=>r.pw&&r.rk>10&&r.rk<=30],["power | class 31+",r=>r.pw&&r.rk>30],["rest | class 1-60",r=>!r.pw&&r.rk<=60],["rest | class 61+",r=>!r.pw&&r.rk>60],
+   ["classes 2010-15 | 1-5",r=>r.y<=2015&&r.rk<=5],["classes 2016-22 | 1-5",r=>r.y>=2016&&r.rk<=5]])q[lab]=sm(rows.filter(f));
+ const ex=rows.filter(r=>r.rk<=3).map(r=>r.y+" "+r.t+" #"+r.rk+"→"+(r.fin3?"#"+r.fin3:"NR")).join(", ");
+ out.q32={rows:rows.length,...q,top3:ex}}
+/* 24. freshman starting quarterbacks on the road (2016-2025): starter = most passes for his team that game; freshman = CFBD roster class year 1 */
+{const R=[],calls={n:0,fail:0};
+ for(let y=2016;y<=2025;y++){const [Ro,L1,G]=await Promise.all([api("/roster?year="+y).catch(()=>null),api("/lines?year="+y+"&seasonType=regular").catch(()=>null),api("/games?year="+y+"&seasonType=regular").catch(()=>null)]);
+  const yr={};for(const p of Ro||[])if(p.id!=null)yr[p.id]=p.year;const LN={};for(const g of L1||[]){const L=g.lines||[];const c=L.find(x=>/consensus/i.test(x.provider||""))||L.find(x=>x.spread!=null);if(c&&c.spread!=null)LN[g.id]=+c.spread}
+  const GI={};for(const g of G||[])GI[g.id]=g;
+  for(let wk=1;wk<=15;wk++){calls.n++;const P=await api("/games/players?year="+y+"&week="+wk+"&seasonType=regular").catch(()=>{calls.fail++;return null});
+   for(const gm of P||[]){const g=GI[gm.id];if(!g||g.homeClassification!=="fbs"||g.awayClassification!=="fbs"||g.neutralSite||g.homePoints==null)continue;const sp=LN[gm.id];if(sp==null)continue;
+    for(const tm of gm.teams||[]){const home=tm.homeAway==="home"||tm.team===g.homeTeam;const pass=(tm.categories||[]).find(c=>c.name==="passing");const ca=pass&&(pass.types||[]).find(t=>t.name==="C/ATT");if(!ca)continue;
+     let best=null,ba=-1;for(const a of ca.athletes||[]){const att=+String(a.stat||"").split("/")[1]||0;if(att>ba){ba=att;best=a}}if(!best||ba<10)continue;
+     const cls=yr[best.id];if(cls==null)continue;const hm=(g.homePoints-g.awayPoints)+sp;
+     R.push({y,home,fr:+cls===1,cls:+cls,cov:home?hm:-hm,won:home?g.homePoints>g.awayPoints:g.awayPoints>g.homePoints,pw:pw(home?g.homeConference:g.awayConference,home?g.homeTeam:g.awayTeam,y),opw:pw(home?g.awayConference:g.homeConference,home?g.awayTeam:g.homeTeam,y),n:best.name})}}}}
+ const sm=X=>"n "+X.length+" won "+pct(X.filter(r=>r.won).length,X.length)+" ATS "+ats(X.map(r=>r.cov));const q={calls,classes:[1,2,3,4,5].map(c=>c+":"+R.filter(r=>r.cls===c).length).join(" ")};
+ for(const [lab,f] of [["freshman | road",r=>r.fr&&!r.home],["older | road",r=>!r.fr&&!r.home],["freshman | home",r=>r.fr&&r.home],["older | home",r=>!r.fr&&r.home],
+   ["freshman road | 2016-20",r=>r.fr&&!r.home&&r.y<=2020],["freshman road | 2021-25",r=>r.fr&&!r.home&&r.y>=2021],
+   ["freshman road | power at power",r=>r.fr&&!r.home&&r.pw&&r.opw],["freshman road | power at rest",r=>r.fr&&!r.home&&r.pw&&!r.opw],["freshman road | rest at power",r=>r.fr&&!r.home&&!r.pw&&r.opw],["freshman road | rest at rest",r=>r.fr&&!r.home&&!r.pw&&!r.opw]])q[lab]=sm(R.filter(f));
+ q.examples=[...new Set(R.filter(r=>r.fr&&!r.home&&r.pw).map(r=>r.y+" "+r.n))].slice(0,12).join(", ");out.q24=q}
+return {ok:!!(out.q32&&out.q24),...out}` },
 ];

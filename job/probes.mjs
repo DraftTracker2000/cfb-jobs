@@ -2,6 +2,26 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  { name: "coreport", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await coachLoad();const St=coachScores();var CO_RPT=null;
+function coReport(St){if(CO_RPT&&CO_RPT.St===St)return CO_RPT;const out={St,byK:{}},vals={};const SUB=[["odds","Beat the odds"],["ats","Against the spread"],["close","Close games"],["rk","Ranked opponents"],["yoy","Better than last year"]];
+ const P=s=>ncdf(-s/14);
+ for(const x of (St&&St.all)||[]){if(!x.cur)continue;const c=x.c,sch=x.school,G=(c.G||[]).filter(g=>g[0]===CURYEAR&&g[15]===sch&&g[5]!=null&&g[6]!=null);if(G.length<6)continue;
+  const L=G.filter(g=>g[11]!=null),xw=(F)=>{const g=L.filter(F);return g.length?g.reduce((a,g)=>a+((g[5]>g[6])?1:(g[5]===g[6]?.5:0))-P(g[11]),0):null};
+  const cv=L.filter(g=>g[5]-g[6]+g[11]!==0),ats=cv.length>=5?cv.filter(g=>g[5]-g[6]+g[11]>0).length/cv.length:null;
+  const S=c.s||[],cur=S.find(r=>r[0]===CURYEAR&&r[1]===sch),prv=S.find(r=>r[0]===CURYEAR-1&&r[1]===sch);
+  const v={odds:L.length>=5?xw(()=>true):null,ats,close:L.filter(g=>Math.abs(g[5]-g[6])<=8).length>=3?xw(g=>Math.abs(g[5]-g[6])<=8):null,rk:L.filter(g=>g[9]>0).length>=2?xw(g=>g[9]>0):null,
+   yoy:cur&&prv&&cur[10]!=null&&prv[10]!=null?+cur[10]-+prv[10]:null};
+  out.byK[c.k]={v,n:G.length};for(const k in v)if(v[k]!=null)(vals[k]=vals[k]||[]).push(v[k])}
+ const pts={A:4,B:3,C:2,D:1,F:0},letter=g=>g>=3.5?"A":g>=2.5?"B":g>=1.5?"C":g>=.5?"D":"F";
+ for(const k in out.byK){const o=out.byK[k];o.g={};let t=0,n=0;for(const [key] of SUB){const v=o.v[key],A=vals[key];if(v==null||!A||A.length<30)continue;const pc=A.filter(z=>z<v).length/A.length+A.filter(z=>z===v).length/A.length/2;
+   const L2=pc>=.8?"A":pc>=.55?"B":pc>=.3?"C":pc>=.1?"D":"F";o.g[key]=L2;t+=pts[L2];n++}o.all=n>=3?letter(t/n):null}
+ out.SUB=SUB;return CO_RPT=out}
+
+const R=coReport(St),K=Object.keys(R.byK),dist={};for(const k of K){const o=R.byK[k];if(o.all)dist[o.all]=(dist[o.all]||0)+1}
+const nm=k=>(St.byK[k]&&St.byK[k].c.n)||k,row=k=>{const o=R.byK[k];return nm(k)+" ("+(St.byK[k]||{}).school+") "+o.all+" | "+R.SUB.map(([key])=>key+":"+(o.g[key]||"-")+(o.v[key]!=null?"("+(+o.v[key]).toFixed(2)+")":"")).join(" ")};
+const want=["Kirby Smart","Ryan Day","Curt Cignetti","Dabo Swinney","Lane Kiffin","Brian Kelly","Kalen DeBoer","Marcus Freeman","Steve Sarkisian","Bill Belichick"];
+const top=K.filter(k=>R.byK[k].all==="A").slice(0,6).map(row),named=K.filter(k=>want.includes(nm(k))).map(row);
+return {ok:K.length>50,coaches:K.length,graded:Object.values(dist).reduce((a,b)=>a+b,0),dist,named,someA:top}` },
   { name: "dbhomefull", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();const RAW=await nflFile("draftall",null,6048e5);const RW={},dbg={raw:0,noRaw:0,def:0};for(const r of RAW||[])if(r.gsis_id){RW[r.gsis_id]=r;dbg.raw++}const GRP=p=>/^(QB)$/.test(p)?"QB":/^(RB|FB|HB)$/.test(p)?"RB":p==="WR"?"WR":p==="TE"?"TE":/^(OT|T|G|OG|C|OL|IOL)$/.test(p)?"OL":/^(DE|DT|NT|DL|EDGE)$/.test(p)?"DL":/^(OLB|ILB|LB|MLB)$/.test(p)?"LB":/^(CB|S|DB|FS|SS|SAF)$/.test(p)?"DB":null;
 const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
 const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};

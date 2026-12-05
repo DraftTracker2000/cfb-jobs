@@ -1487,7 +1487,7 @@ const P=[];
 for(const r of GR.drows||[])if(r[1]>=2017&&r[1]<=2025&&r[2]!=null)P.push({y:r[1],grp:"O",v:r[2],pk:r[3]||0,t:r[4],n:r[6]});
 for(const r of DT.rows||[]){const y=r[0];if(y<2017||y>2025||!DG_W[r[1]])continue;P.push({y,grp:"D",v:sc([...r.slice(6),null],DG_W[r[1]]),pk:r[5]||0,t:r[3],n:r[4]})}
 {const C={};OT.cols.forEach((k,i)=>C[k]=i);for(let y=2017;y<=2025;y++){const G=olFitGrade(OT.cols,OT.rows,y),last=new Map(OT.rows.filter(r=>r[1]===y&&r[C.last]===1).map(r=>[String(r[C.id]),r]));
-  for(const x of G.cur||[]){const r=last.get(String(x.id));if(r)P.push({y,grp:"L",v:x.p,pk:r[C.pick]||0,t:x.team,n:x.name})}}}
+  for(const x of (G.L||G.cur||[])){const r=last.get(String(x.id));if(r)P.push({y,grp:"L",v:x.p,pk:r[C.pick]||0,t:x.team,n:x.name})}}}
 for(const x of P)x.pw=pw(x.t,x.y);
 /* the three lines */
 const bandOL=(i)=>i<5?95-15*i/4:i<18?79-15*(i-5)/12:i<40?63-15*(i-18)/21:Math.max(20,47-(i-40)*.15);

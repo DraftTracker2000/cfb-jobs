@@ -1164,4 +1164,52 @@ out.ok=out.ok.slice(0,60).join(", ");out.blocked=out.blocked.slice(0,40).join(",
     out.records=SEAS.map(S=>S.y+": "+S.C.filter(c=>c.rec.length).slice(0,4).map(c=>c.n+" ("+c.rec.join("/")+")"+(c.w?" WON":"")).join(", ")).filter(x=>!/: $/.test(x));
     out.misses=SEAS.map(S=>{const o=S.C.map((c,i)=>[c.sc,i]).sort((a,b)=>b[0]-a[0]),r=o.findIndex(([,i])=>S.C[i].w);return r===0?null:S.y+" "+(S.win||"?")+" our #"+(r+1)+" (#1 "+S.C[o[0][1]].n+")"}).filter(Boolean);
     return {ok:true,...out}` },
+  /* (Dec 5) Data Busters 20, 22, 23, 25 and the college half of 34 — the owner, 2:04 am: "you can run all of these that are possible". Read-only. */
+  { name: "dbcfb5a", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
+const etH=d=>{try{return +new Date(d).toLocaleString("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false})}catch(e){return null}};
+const A=[],miss={};
+for(let y=2014;y<=2025;y++){
+ const [Gr,Gp,Lr,Lp]=await Promise.all([api("/games?year="+y+"&seasonType=regular").catch(()=>null),api("/games?year="+y+"&seasonType=postseason").catch(()=>null),api("/lines?year="+y+"&seasonType=regular").catch(()=>null),api("/lines?year="+y+"&seasonType=postseason").catch(()=>null)]);
+ const LN={};for(const g of [...(Lr||[]),...(Lp||[])]){const L=g.lines||[];const c=L.find(x=>/consensus/i.test(x.provider||""))||L.find(x=>x.spread!=null);if(c&&c.spread!=null)LN[g.id]=+c.spread}
+ miss[y]=[(Gr||[]).length,(Gp||[]).length,Object.keys(LN).length].join("/");
+ for(const g of [...(Gr||[]),...(Gp||[])]){if(g.homePoints==null||g.awayPoints==null)continue;if(g.homeClassification!=="fbs"||g.awayClassification!=="fbs")continue;
+  A.push({y,id:g.id,wk:g.week,st:g.seasonType,d:g.startDate,tbd:!!g.startTimeTBD,ns:!!g.neutralSite,cg:!!g.conferenceGame,h:g.homeTeam,a:g.awayTeam,hc:g.homeConference,ac:g.awayConference,hp:g.homePoints,ap:g.awayPoints,hl:g.homeLineScores,al:g.awayLineScores,sp:LN[g.id],no:g.notes||""})}}
+const ats=L=>{let w=0,l=0,p=0,s=0;for(const m of L){if(m>0)w++;else if(m<0)l++;else p++;s+=m}return w+"-"+l+"-"+p+" ("+(w+l?(100*w/(w+l)).toFixed(1):"-")+"%, "+(L.length?(s/L.length>=0?"+":"")+(s/L.length).toFixed(2):"-")+")"};
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"-";
+const tierOf=(g,side)=>pw(side==="h"?g.hc:g.ac,side==="h"?g.h:g.a,g.y)?"P":"G";
+const out={miss};
+/* 20. home teams at night (not neutral, regular season; kickoff time known): won and against the line, by tier and matchup */
+{const R=A.filter(g=>g.st==="regular"&&!g.ns&&!g.tbd&&g.d);const grp={};
+ for(const g of R){const hr=etH(g.d);if(hr==null)continue;const nt=hr>=19||hr<4?"night":hr<15?"day":"aft";const k=[nt,"all",tierOf(g,"h")+"h",tierOf(g,"h")+"v"+tierOf(g,"a")];
+  for(const t of k.slice(1)){const K=nt+"|"+t;const o=grp[K]=grp[K]||{n:0,w:0,m:[]};o.n++;if(g.hp>g.ap)o.w++;if(g.sp!=null)o.m.push((g.hp-g.ap)+g.sp)}}
+ const yrs={};for(const g of R){const hr=etH(g.d);if(hr==null)continue;const nt=hr>=19||hr<4?"night":"day+aft";const K=nt+"|"+(g.y<=2019?"2014-19":"2020-25");const o=yrs[K]=yrs[K]||{n:0,w:0,m:[]};o.n++;if(g.hp>g.ap)o.w++;if(g.sp!=null)o.m.push((g.hp-g.ap)+g.sp)}
+ out.q20=Object.fromEntries(Object.entries({...grp,...yrs}).map(([k,o])=>[k,"n "+o.n+" won "+pct(o.w,o.n)+" ATS "+ats(o.m)]))}
+/* 22 + 23. bowls (postseason, not the playoff's later rounds counted apart): days off, and late-season form against the full season */
+{const byT={};for(const g of A.filter(x=>x.st==="regular").sort((a,b)=>String(a.d).localeCompare(String(b.d)))){for(const [t,m] of [[g.h,g.hp-g.ap],[g.a,g.ap-g.hp]]){const K=g.y+"|"+t;(byT[K]=byT[K]||[]).push({d:g.d,m})}}
+ const B=A.filter(g=>g.st==="postseason"&&g.sp!=null);const r22={},r23=[];
+ for(const g of B){const H=byT[g.y+"|"+g.h],W=byT[g.y+"|"+g.a];if(!H||!W||H.length<8||W.length<8)continue;
+  const dOff=L=>Math.round((new Date(g.d)-new Date(L[L.length-1].d))/864e5),dh=dOff(H),da=dOff(W),hm=(g.hp-g.ap)+g.sp;
+  for(const [days,cov,tier] of [[dh,hm,tierOf(g,"h")],[da,-hm,tierOf(g,"a")]]){const b=days<=21?"≤21":days<=28?"22-28":days<=35?"29-35":"36+";for(const K of [b,b+"|"+tier]){(r22[K]=r22[K]||[]).push(cov)}}
+  const diff=dh-da;if(Math.abs(diff)>=7){const K="more rest by 7+";(r22[K]=r22[K]||[]).push(diff>0?hm:-hm);const K2=K+"|"+(g.y<=2019?"2014-19":"2020-25");(r22[K2]=r22[K2]||[]).push(diff>0?hm:-hm)}
+  const av=L=>L.reduce((s,x)=>s+x.m,0)/L.length,l4=L=>av(L.slice(-4));
+  r23.push({y:g.y,hm,full:av(H)-av(W),late:l4(H)-l4(W),act:g.hp-g.ap,sp:g.sp,ti:tierOf(g,"h")+"v"+tierOf(g,"a"),pl:/playoff|cfp|national championship/i.test(g.no)})}
+ out.q22=Object.fromEntries(Object.entries(r22).map(([k,v])=>[k,ats(v)]));
+ const cor=(x,y)=>{const n=x.length,mx=x.reduce((a,b)=>a+b,0)/n,my=y.reduce((a,b)=>a+b,0)/n;let s=0,a=0,b=0;for(let i=0;i<n;i++){s+=(x[i]-mx)*(y[i]-my);a+=(x[i]-mx)**2;b+=(y[i]-my)**2}return s/Math.sqrt(a*b)};
+ const res=r23.map(r=>r.act+r.sp);
+ const q23={n:r23.length,missFull:+(r23.reduce((s,r)=>s+Math.abs(r.act-r.full),0)/r23.length).toFixed(2),missLate:+(r23.reduce((s,r)=>s+Math.abs(r.act-r.late),0)/r23.length).toFixed(2),missLine:+(r23.reduce((s,r)=>s+Math.abs(r.act+r.sp),0)/r23.length).toFixed(2)};
+ /* prediction: when late form says a team is 7+ points better (relative to the other) than its full season does, does it cover? */
+ for(const [lab,f] of [["all",r=>1],["2014-19",r=>r.y<=2019],["2020-25",r=>r.y>=2020],["PvP",r=>r.ti==="PvP"],["GvG",r=>r.ti==="GvG"],["mixed",r=>r.ti==="PvG"||r.ti==="GvP"]]){const L=[];for(const r of r23.filter(f)){const d=(r.late-r.full);if(Math.abs(d)>=7)L.push(d>0?r.hm:-r.hm)}q23["hot (late form 7+ better than season)|"+lab]=ats(L)}
+ q23.beyondLine={late:+cor(r23.map(r=>r.late-r.full),res).toFixed(3)};out.q23=q23}
+/* 25. teams that lost their conference title game and still made the playoff */
+{const T=A.filter(g=>g.st==="regular"&&g.ns&&g.cg&&g.wk>=13&&(/champ/i.test(g.no)||g.wk>=14));const lost={};for(const g of T){const l=g.hp>g.ap?g.a:g.h;lost[g.y+"|"+l]=g.no||("wk"+g.wk)}
+ const P=A.filter(g=>g.st==="postseason"&&/playoff|cfp|national championship/i.test(g.no));const L=[],O=[],nm=[];
+ for(const g of P){const hm=g.sp!=null?(g.hp-g.ap)+g.sp:null;for(const [t,won,cov] of [[g.h,g.hp>g.ap,hm],[g.a,g.ap>g.hp,hm==null?null:-hm]]){const k=g.y+"|"+t;(lost[k]?L:O).push({won,cov});if(lost[k])nm.push(g.y+" "+t+(won?" W":" L"))}}
+ const sm=X=>"games "+X.length+" won "+pct(X.filter(x=>x.won).length,X.length)+" ATS "+ats(X.filter(x=>x.cov!=null).map(x=>x.cov));
+ out.q25={titleGameLosers:sm(L),others:sm(O),games:nm.join(", "),titleGames:T.length,cfpGames:P.length}}
+/* 34 (college half). the team ahead after one quarter, FBS vs FBS, 2014-2025 */
+{const R=A.filter(g=>Array.isArray(g.hl)&&Array.isArray(g.al)&&g.hl.length>=4);const b={};let tie=0;
+ for(const g of R){const ld=g.hl[0]-g.al[0];if(!ld){tie++;continue}const s=ld>0?1:-1,won=s*(g.hp-g.ap)>0,fav=g.sp!=null?(s*g.sp<0):null,lb=Math.abs(ld)<=3?"1-3":Math.abs(ld)<=7?"4-7":Math.abs(ld)<=10?"8-10":Math.abs(ld)<=14?"11-14":"15+";
+  const ti=tierOf(g,s>0?"h":"a")+"v"+tierOf(g,s>0?"a":"h");for(const K of [lb,lb+"|"+(fav==null?"?":fav?"fav":"dog"),lb+"|"+ti]){const o=b[K]=b[K]||{n:0,w:0};o.n++;if(won)o.w++}}
+ out.q34={games:R.length,tied:pct(tie,R.length),...Object.fromEntries(Object.entries(b).map(([k,o])=>[k,o.n+" "+pct(o.w,o.n)]))}}
+return {ok:A.length>5000,n:A.length,...out}` },
 ];

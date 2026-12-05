@@ -2,6 +2,29 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  { name: "dbhomeev", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();const RAW=await nflFile("draft",null,6048e5,1);const RW={},dbg={raw:0,noRaw:0,def:0};for(const r of RAW||[])if(r.gsis_id){RW[r.gsis_id]=r;dbg.raw++}const GRP=p=>/^(QB)$/.test(p)?"QB":/^(RB|FB|HB)$/.test(p)?"RB":p==="WR"?"WR":p==="TE"?"TE":/^(OT|T|G|OG|C|OL|IOL)$/.test(p)?"OL":/^(DE|DT|NT|DL|EDGE)$/.test(p)?"DL":/^(OLB|ILB|LB|MLB)$/.test(p)?"LB":/^(CB|S|DB|FS|SS|SAF)$/.test(p)?"DB":null;
+const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
+const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};
+const stOf=(t,y)=>{if(["LA","LAR","RAM","STL"].includes(t))return y<=2015?["MO"]:["CA"];if(["OAK","LV","LVR","RAI"].includes(t))return y<=2019?["CA"]:["NV"];const s=ST[t];return s?[s].concat(EXTRA[t]||[]):null};
+const H={},Hn={},calls={};
+for(let y=2009;y<=2023;y++){const r=await api("/roster?year="+y).catch(()=>null);calls[y]=(r||[]).length;for(const p of r||[]){if(p.homeState&&(p.homeCountry==null||/USA|United States/i.test(p.homeCountry))){H[String(p.id)]=p.homeState;const k=nk((p.firstName||"")+" "+(p.lastName||""))+"|"+y;Hn[k]=Hn[k]===undefined?[p.homeState,p.team]:null}}}
+const nm={};for(const g in D.nflp.byGsis){}
+const A=[],teams={};let noHome=0,noTeam=0;
+let byName=0;for(let y=2010;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;let hs=es&&H[es];if(!hs){for(const s of [y-1,y-2]){const h=Hn[nk(d.name)+"|"+s];if(h){hs=h[0];byName++;break}}}if(!hs){noHome++;continue}
+ const ts=stOf(d.team,y);if(!ts){noTeam++;teams[d.team]=1;continue}
+ const g=GRP(String((RW[d.gsis]||{}).position||d.pos).toUpperCase());if(!g)continue;let v=d.ncsr;if(!/^(QB|RB|WR|TE)$/.test(g)){const r=RW[d.gsis];if(!r){dbg.noRaw++;continue}const yrs=Math.max(1,Math.min(CURYEAR,(+r.to||+r.season))-(+r.season)+1);v=(+r.seasons_started||0)+.5*(+r.probowls||0)+(+r.allpro||0);v=yrs?v/yrs:null;dbg.def++}
+ A.push({y,n:d.name,pos:g,r:d.round,k:d.pick,team:d.team,hs,home:ts.includes(hs),v})}
+const V=A.filter(x=>x.v!=null&&x.y<=CURYEAR-3&&x.y<=2022);
+const key=x=>x.pos+"|"+(x.r===1?"R1":x.r<=3?"R2-3":"R4-7");const avg={};for(const x of V){const o=avg[key(x)]=avg[key(x)]||{s:0,n:0};o.s+=x.v;o.n++}
+for(const x of V)x.res=x.v-avg[key(x)].s/avg[key(x)].n;
+const S=g=>({n:g.length,beyondSlot:g.length?+(g.reduce((a,x)=>a+x.res,0)/g.length).toFixed(2):null,beat:g.length?Math.round(100*g.filter(x=>x.res>0).length/g.length)+"%":null});
+const split=(f)=>({home:S(V.filter(x=>x.home&&f(x))),away:S(V.filter(x=>!x.home&&f(x)))});
+const byState={};for(const x of V.filter(x=>x.home)){byState[x.hs]=(byState[x.hs]||0)+1}
+return {ok:V.length>300,dbg,rawCols:Object.keys((RAW||[])[0]||{}).slice(0,24),byName,withV:A.filter(x=>x.v!=null).length,calls,picksWithHome:A.length,homePicks:A.filter(x=>x.home).length,noHome,noTeam,unknownTeams:Object.keys(teams),used:V.length,
+ all:split(()=>1),drafts2005_2013:split(x=>x.y<=2013),drafts2014_on:split(x=>x.y>=2014),round1:split(x=>x.r===1),later:split(x=>x.r>1),
+ offense:split(x=>/^(QB|RB|WR|TE)$/.test(x.pos)),linemen:split(x=>/^(OL|DL)$/.test(x.pos)),defense:split(x=>/^(DL|LB|DB)$/.test(x.pos)),OL:split(x=>x.pos==="OL"),DL:split(x=>x.pos==="DL"),LB:split(x=>x.pos==="LB"),DB:split(x=>x.pos==="DB"),byState,
+ bestHome:V.filter(x=>x.home).sort((a,b)=>b.res-a.res).slice(0,8).map(x=>x.n+" "+x.pos+" "+x.y+" "+x.team+" ("+x.hs+") +"+x.res.toFixed(2)),
+ worstHome:V.filter(x=>x.home).sort((a,b)=>a.res-b.res).slice(0,6).map(x=>x.n+" "+x.pos+" "+x.y+" "+x.team+" ("+x.hs+") "+x.res.toFixed(2))}` },
   { name: "dbhomeall", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();const RAW=await nflFile("draft",null,6048e5,1);const RW={};for(const r of RAW||[])if(r.gsis_id)RW[r.gsis_id]=r;const GRP=p=>/^(QB)$/.test(p)?"QB":/^(RB|FB|HB)$/.test(p)?"RB":p==="WR"?"WR":p==="TE"?"TE":/^(OT|T|G|OG|C|OL|IOL)$/.test(p)?"OL":/^(DE|DT|NT|DL|EDGE)$/.test(p)?"DL":/^(OLB|ILB|LB|MLB)$/.test(p)?"LB":/^(CB|S|DB|FS|SS|SAF)$/.test(p)?"DB":null;
 const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
 const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};

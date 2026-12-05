@@ -2,6 +2,84 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  /* Dec 4, 7:44 pm (the owner: "all the data buster ones that are actually doable are good to send"), read only, jobs repo only: Data Busters
+     Q4 preseason AP vs the computers (CFBD Elo), Q5 college completion % → NFL, Q7 drafted by the hometown team */
+  { name: "dbap", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
+const ap=R=>{const o=[];for(const wk of R||[])for(const p of wk.polls||[])if(p.poll==="AP Top 25")for(const r of p.ranks||[])o.push([r.rank,r.school,r.conference]);return o.sort((a,b)=>a[0]-b[0])};
+const yrs=[],miss={};
+for(let y=2014;y<=2025;y++){
+ const [pre,fin,last,G]=await Promise.all([api("/rankings?year="+y+"&seasonType=regular&week=1").catch(()=>null),api("/rankings?year="+y+"&seasonType=postseason").catch(()=>null),api("/rankings?year="+(y-1)+"&seasonType=postseason").catch(()=>null),api("/games?year="+y+"&seasonType=regular").catch(()=>null)]);
+ const P=ap(pre),F=ap(fin),L=ap(last);
+ const E={},C={};for(const g of (G||[]).slice().sort((a,b)=>(a.week-b.week)||String(a.startDate).localeCompare(String(b.startDate)))){if(g.homeClassification!=="fbs"&&g.awayClassification!=="fbs")continue;
+  if(g.homeClassification==="fbs"&&E[g.homeTeam]==null&&g.homePregameElo!=null){E[g.homeTeam]=g.homePregameElo;C[g.homeTeam]=g.homeConference}
+  if(g.awayClassification==="fbs"&&E[g.awayTeam]==null&&g.awayPregameElo!=null){E[g.awayTeam]=g.awayPregameElo;C[g.awayTeam]=g.awayConference}}
+ const El=Object.entries(E).sort((a,b)=>b[1]-a[1]).map((x,i)=>[i+1,x[0],C[x[0]]]);
+ miss[y]=[P.length,F.length,L.length,El.length].join("/");
+ if(P.length<25||F.length<25||El.length<100)continue;
+ yrs.push({y,P,F,L,El})}
+const rk=(list,t)=>{const x=list.find(r=>r[1]===t);return x?x[0]:null};
+const S={},by={};
+for(const k of ["P","El","L"]){S[k]={h25:0,h10:0,h4:0,err:0,n:0,champ:[],pw:{h:0,n:0},g5:{h:0,n:0}}}
+const peryear=[];
+for(const Y of yrs){const F25=Y.F.slice(0,25),F10=new Set(Y.F.slice(0,10).map(r=>r[1])),F4=new Set(Y.F.slice(0,4).map(r=>r[1])),Fs=new Set(F25.map(r=>r[1]));const row={y:Y.y};
+ for(const k of ["P","El","L"]){const T=Y[k],t25=T.slice(0,25),s=S[k];
+  const h25=t25.filter(r=>Fs.has(r[1])).length,h10=T.slice(0,10).filter(r=>F10.has(r[1])).length,h4=T.slice(0,4).filter(r=>F4.has(r[1])).length;
+  s.h25+=h25;s.h10+=h10;s.h4+=h4;row[k]=h25+"/"+h10+"/"+h4;
+  for(const f of F25){const r=rk(T,f[1]),e=Math.abs(Math.min(r||26,26)-f[0]);s.err+=e;s.n++;const isP=pw(f[2],f[1],Y.y);const z=isP?s.pw:s.g5;z.n++;if(r!=null&&r<=25)z.h++}
+  s.champ.push(Y.y+" "+Y.F[0][1]+" #"+(rk(T,Y.F[0][1])||"NR"))}
+ peryear.push(row)}
+const sum=k=>{const s=S[k],n=yrs.length;return {top25hits:+(s.h25/n).toFixed(1),top10hits:+(s.h10/n).toFixed(1),final4hits:+(s.h4/n).toFixed(2),avgMissOnFinalTop25:+(s.err/s.n).toFixed(2),powerFinalists:s.pw.h+"/"+s.pw.n,restFinalists:s.g5.h+"/"+s.g5.n,champ:s.champ}};
+const half=(a,b)=>{const o={};for(const k of ["P","El","L"]){let h=0,e=0,n=0,c=0;for(const Y of yrs){if(Y.y<a||Y.y>b)continue;c++;const Fs=new Set(Y.F.slice(0,25).map(r=>r[1]));h+=Y[k].slice(0,25).filter(r=>Fs.has(r[1])).length;for(const f of Y.F.slice(0,25)){e+=Math.abs(Math.min(rk(Y[k],f[1])||26,26)-f[0]);n++}}o[k]=c?(h/c).toFixed(1)+" hits · miss "+(e/n).toFixed(2):"-"}return o};
+return {ok:yrs.length>=10,years:yrs.map(Y=>Y.y),miss,APpreseason:sum("P"),EloPreseason:sum("El"),LastFinalAP:sum("L"),y2014_2019:half(2014,2019),y2020_2025:half(2020,2025),peryear}` },
+  { name: "dbcmp", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();try{await legacyStats()}catch(e){}
+const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
+const C={},Cn={},calls={};
+for(let y=2001;y<=2023;y++){const r=await api("/stats/player/season?year="+y+"&category=passing").catch(()=>null);calls[y]=(r||[]).length;
+ for(const x of r||[]){const k=x.playerId+"|"+y;const o=C[k]=C[k]||{n:x.player,t:x.team,c:x.conference,y};o[x.statType]=+x.stat;Cn[nk(x.player)+"|"+y]=k}}
+const D0=[];let nV=0;
+for(let y=2005;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(d.pos!=="QB"||!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;
+ let cmp=0,att=0,last=null,seasons=0;
+ for(let s=y-1;s>=y-5;s--){let k=es&&C[es+"|"+s]?es+"|"+s:null;if(!k){const k2=Cn[nk(d.name)+"|"+s];if(k2&&(!d.college||nk(C[k2].t)===nk(d.college)||s===y-1))k=k2}
+  if(!k)continue;const o=C[k];if(!(o.ATT>0))continue;cmp+=o.COMPLETIONS||0;att+=o.ATT;seasons++;if(!last)last=o}
+ if(att<150||!last)continue;if(d.ncsr!=null)nV++;
+ D0.push({y,n:d.name,r:d.round,k:d.pick,pct:cmp/att,lpct:(last.COMPLETIONS||0)/last.ATT,att,v:d.ncsr,p:pw(last.c,last.t,last.y),t:last.t})}
+const V=D0.filter(x=>x.v!=null&&x.y<=CURYEAR-3);
+const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:null};
+const vmed=med(V.map(x=>x.v));
+const q4=(A,key)=>{const s=A.slice().sort((a,b)=>a[key]-b[key]),n=s.length,out=[];for(let i=0;i<4;i++){const g=s.slice(Math.floor(i*n/4),Math.floor((i+1)*n/4));if(!g.length)continue;
+ out.push({q:i+1,n:g.length,pct:(100*g[0][key]).toFixed(1)+"-"+(100*g[g.length-1][key]).toFixed(1),avgV:+(g.reduce((a,x)=>a+x.v,0)/g.length).toFixed(2),hit:Math.round(100*g.filter(x=>x.v>vmed).length/g.length)+"%",avgPick:Math.round(g.reduce((a,x)=>a+x.k,0)/g.length),r1:g.filter(x=>x.r===1).length})}return out};
+const grp=A=>({n:A.length,career:q4(A,"pct"),lastSeason:q4(A,"lpct")});
+/* beyond the slot: each QB against the average of QBs taken in his round group */
+const rg=x=>x.r===1?"R1":x.r<=3?"R2-3":"R4-7";const avgBy={};for(const g of ["R1","R2-3","R4-7"]){const a=V.filter(x=>rg(x)===g);avgBy[g]=a.reduce((s,x)=>s+x.v,0)/(a.length||1)}
+for(const x of V)x.res=x.v-avgBy[rg(x)];
+const beyond=A=>{const s=A.slice().sort((a,b)=>a.pct-b.pct),n=s.length,half=[s.slice(0,Math.floor(n/2)),s.slice(Math.floor(n/2))];return half.map((g,i)=>({half:i?"top half":"bottom half",n:g.length,beyondSlot:+(g.reduce((a,x)=>a+x.res,0)/g.length).toFixed(2),beat:Math.round(100*g.filter(x=>x.res>0).length/g.length)+"%"}))};
+const top=V.slice().sort((a,b)=>b.pct-a.pct);
+return {ok:V.length>60,calls,draftedQBsMatched:D0.length,withNflValue:nV,used:V.length,medianV:vmed,avgByRound:avgBy,
+ all:grp(V),round1:grp(V.filter(x=>x.r===1)),later:grp(V.filter(x=>x.r>1)),power:grp(V.filter(x=>x.p)),rest:grp(V.filter(x=>!x.p)),
+ beyondSlot:{all:beyond(V),drafts2005_2013:beyond(V.filter(x=>x.y<=2013)),drafts2014_on:beyond(V.filter(x=>x.y>=2014)),power:beyond(V.filter(x=>x.p)),rest:beyond(V.filter(x=>!x.p))},
+ highest:top.slice(0,8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2)),lowest:top.slice(-8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2))}` },
+  { name: "dbhome", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();try{await legacyStats()}catch(e){}
+const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
+const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};
+const stOf=(t,y)=>{if(["LA","LAR","RAM","STL"].includes(t))return y<=2015?["MO"]:["CA"];if(["OAK","LV","LVR","RAI"].includes(t))return y<=2019?["CA"]:["NV"];const s=ST[t];return s?[s].concat(EXTRA[t]||[]):null};
+const H={},calls={};
+for(let y=2004;y<=2023;y++){const r=await api("/roster?year="+y).catch(()=>null);calls[y]=(r||[]).length;for(const p of r||[]){if(p.homeState&&(p.homeCountry==null||/USA|United States/i.test(p.homeCountry)))H[String(p.id)]=p.homeState}}
+const nm={};for(const g in D.nflp.byGsis){}
+const A=[],teams={};let noHome=0,noTeam=0;
+for(let y=2005;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;const hs=es&&H[es];if(!hs){noHome++;continue}
+ const ts=stOf(d.team,y);if(!ts){noTeam++;teams[d.team]=1;continue}
+ A.push({y,n:d.name,pos:d.pos,r:d.round,k:d.pick,team:d.team,hs,home:ts.includes(hs),v:d.ncsr})}
+const V=A.filter(x=>x.v!=null&&x.y<=CURYEAR-3&&/^(QB|RB|WR|TE)$/.test(x.pos));
+const key=x=>x.pos+"|"+(x.r===1?"R1":x.r<=3?"R2-3":"R4-7");const avg={};for(const x of V){const o=avg[key(x)]=avg[key(x)]||{s:0,n:0};o.s+=x.v;o.n++}
+for(const x of V)x.res=x.v-avg[key(x)].s/avg[key(x)].n;
+const S=g=>({n:g.length,beyondSlot:g.length?+(g.reduce((a,x)=>a+x.res,0)/g.length).toFixed(2):null,beat:g.length?Math.round(100*g.filter(x=>x.res>0).length/g.length)+"%":null});
+const split=(f)=>({home:S(V.filter(x=>x.home&&f(x))),away:S(V.filter(x=>!x.home&&f(x)))});
+const byState={};for(const x of V.filter(x=>x.home)){byState[x.hs]=(byState[x.hs]||0)+1}
+return {ok:V.length>300,calls,picksWithHome:A.length,homePicks:A.filter(x=>x.home).length,noHome,noTeam,unknownTeams:Object.keys(teams),used:V.length,
+ all:split(()=>1),drafts2005_2013:split(x=>x.y<=2013),drafts2014_on:split(x=>x.y>=2014),round1:split(x=>x.r===1),later:split(x=>x.r>1),
+ QB:split(x=>x.pos==="QB"),RB:split(x=>x.pos==="RB"),WR:split(x=>x.pos==="WR"),TE:split(x=>x.pos==="TE"),byState,
+ bestHome:V.filter(x=>x.home).sort((a,b)=>b.res-a.res).slice(0,8).map(x=>x.n+" "+x.pos+" "+x.y+" "+x.team+" ("+x.hs+") +"+x.res.toFixed(2)),
+ worstHome:V.filter(x=>x.home).sort((a,b)=>a.res-b.res).slice(0,6).map(x=>x.n+" "+x.pos+" "+x.y+" "+x.team+" ("+x.hs+") "+x.res.toFixed(2))}` },
   /* Nov 5, 9:46 pm (the owner: "is the beyond chance bar real or can we dig more out of it?"), read only: the "got more out of him" credit three
      ways — A as tested (best season after vs best before, z ≥ 1.645), B his FIRST season after vs his LAST before (no picking the best of
      several), C B measured against what transfers at his position usually gain (the baseline every mover gets, e.g. a bigger role) */

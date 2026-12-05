@@ -1470,4 +1470,50 @@ const out={};
    ["freshman road | power at power",r=>r.fr&&!r.home&&r.pw&&r.opw],["freshman road | power at rest",r=>r.fr&&!r.home&&r.pw&&!r.opw],["freshman road | rest at power",r=>r.fr&&!r.home&&!r.pw&&r.opw],["freshman road | rest at rest",r=>r.fr&&!r.home&&!r.pw&&!r.opw]])q[lab]=sm(R.filter(f));
  q.examples=[...new Set(R.filter(r=>r.fr&&!r.home&&r.pw).map(r=>r.y+" "+r.n))].slice(0,12).join(", ");out.q24=q}
 const __K=["q24"];const __o={ok:!!(out.q32&&out.q24),...out};const __r={ok:__o.ok};for(const k of __K)if(k in __o)__r[k]=__o[k];return __r;` },
+  /* (Dec 5) the mock draft's one scale for three grades, against real drafts 2017-2025 — the owner, 1:55 am: "yes you should test them". Read-only. */
+  { name: "mockcal", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `/* The mock draft's one scale (the owner, 1:55 am Dec 5: "yes you should test them"; 1:58 am "yes" to the full test). Draft classes 2017-2025:
+   QB/RB/WR/TE by BoardScore (the grade test's cohort, p<Y>_grtest drows), defenders by the defender draft grade (p<Y>_dgtest rows scored with
+   the live weights), linemen by the OL draft chance refit on the years before each class (olFitGrade). Three ways to put them on one line,
+   scored against the real draft order. Read-only. */
+const H={Authorization:"Bearer "+TOKEN},g=n=>fetch("/api/pack/"+n,{headers:H}).then(r=>r.ok?r.json():null);
+const [GR,DT,OT,DGL]=await Promise.all([g("p"+CURYEAR+"_grtest"),g("p"+CURYEAR+"_dgtest"),g("p"+CURYEAR+"_oltest"),g("p"+CURYEAR+"_dg")]);
+const sc=(f,W)=>{let p=W.w[0];f.forEach((v,k)=>{if(v!=null&&isFinite(v)&&W.mu[k]!=null)p+=W.w[k+1]*(v-W.mu[k])/W.sd[k]});return Math.round(dgMap(W.A,p))};
+/* check: the live weights give the published grades (this year's list) */
+const chk=(DGL.L||[]).slice(0,200).filter(r=>r.f&&DG_W[r.g]),agree=chk.filter(r=>Math.abs(sc(r.f,DG_W[r.g])-r.sc)<=1).length;
+const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),CF={};
+for(let y=2017;y<=2025;y++){const G=await api("/games?year="+y+"&seasonType=regular").catch(()=>null);for(const x of G||[]){if(x.homeClassification==="fbs")CF[y+"|"+x.homeTeam]=x.homeConference;if(x.awayClassification==="fbs")CF[y+"|"+x.awayTeam]=x.awayConference}}
+const pw=(t,y)=>{const c=CF[y+"|"+t];return (c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"};
+const P=[];
+for(const r of GR.drows||[])if(r[1]>=2017&&r[1]<=2025&&r[2]!=null)P.push({y:r[1],grp:"O",v:r[2],pk:r[3]||0,t:r[4],n:r[6]});
+for(const r of DT.rows||[]){const y=r[0];if(y<2017||y>2025||!DG_W[r[1]])continue;P.push({y,grp:"D",v:sc([...r.slice(6),null],DG_W[r[1]]),pk:r[5]||0,t:r[3],n:r[4]})}
+{const C={};OT.cols.forEach((k,i)=>C[k]=i);for(let y=2017;y<=2025;y++){const G=olFitGrade(OT.cols,OT.rows,y),last=new Map(OT.rows.filter(r=>r[1]===y&&r[C.last]===1).map(r=>[String(r[C.id]),r]));
+  for(const x of G.cur||[]){const r=last.get(String(x.id));if(r)P.push({y,grp:"L",v:x.p,pk:r[C.pick]||0,t:x.team,n:x.name})}}}
+for(const x of P)x.pw=pw(x.t,x.y);
+/* the three lines */
+const bandOL=(i)=>i<5?95-15*i/4:i<18?79-15*(i-5)/12:i<40?63-15*(i-18)/21:Math.max(20,47-(i-40)*.15);
+const SH={O:.40,D:.47,L:.17};
+const yrs=[2017,2018,2019,2020,2021,2022,2023,2024,2025];
+const exPick={};for(const grp of ["O","D","L"])for(const y of yrs){const pool=P.filter(x=>x.grp===grp&&x.y!==y).map(x=>[x.v,x.pk>0?x.pk:300]).sort((a,b)=>a[0]-b[0]);exPick[grp+"|"+y]=pool}
+const knn=(pool,v)=>{let lo=0,hi=pool.length;while(lo<hi){const m=(lo+hi)>>1;if(pool[m][0]<v)lo=m+1;else hi=m}const K=40,a=Math.max(0,lo-K/2),b=Math.min(pool.length,a+K);let s=0;for(let i=Math.max(0,b-K);i<b;i++)s+=pool[i][1];return s/(b-Math.max(0,b-K))};
+const M={today:{},share:{},calib:{}};
+for(const y of yrs){const L=P.filter(x=>x.y===y);
+ const ol=L.filter(x=>x.grp==="L").sort((a,b)=>b.v-a.v);ol.forEach((x,i)=>x.today=bandOL(i));for(const x of L)if(x.grp!=="L")x.today=x.v;
+ for(const grp of ["O","D","L"]){const G=L.filter(x=>x.grp===grp).sort((a,b)=>b.v-a.v);G.forEach((x,i)=>x.share=(i+1)/SH[grp]);for(const x of G)x.calib=knn(exPick[grp+"|"+y],x.v)}
+ M.today[y]=[...L].sort((a,b)=>b.today-a.today);M.share[y]=[...L].sort((a,b)=>a.share-b.share);M.calib[y]=[...L].sort((a,b)=>a.calib-b.calib||b.v-a.v)}
+const rho=(a,b)=>{const n=a.length,rk=v=>{const s=v.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]),r=new Array(n);s.forEach((p,i)=>r[p[1]]=i);return r},ra=rk(a),rb=rk(b);let d=0;for(let i=0;i<n;i++)d+=(ra[i]-rb[i])**2;return 1-6*d/(n*(n*n-1))};
+const res={};
+for(const m of ["today","share","calib"]){let h32=0,h64=0,real32=0,real64=0,rhoS=0,ny=0,miss=0,mixM={O:0,D:0,L:0},mixR={O:0,D:0,L:0},pwH=0,pwR=0,rsH=0,rsR=0;
+ for(const y of yrs){const O=M[m][y],top32=O.slice(0,32),top64=O.slice(0,64);const R1=O.filter(x=>x.pk>0&&x.pk<=32),R2=O.filter(x=>x.pk>0&&x.pk<=64);real32+=R1.length;real64+=R2.length;
+  h32+=top32.filter(x=>x.pk>0&&x.pk<=32).length;h64+=top64.filter(x=>x.pk>0&&x.pk<=64).length;for(const x of top32)mixM[x.grp]++;for(const x of R1)mixR[x.grp]++;
+  for(const x of R1){if(x.pw){pwR++;if(top32.includes(x))pwH++}else{rsR++;if(top32.includes(x))rsH++}}
+  const D=O.map((x,i)=>[i,x.pk]).filter(z=>z[1]>0&&z[1]<=100);if(D.length>10){rhoS+=rho(D.map(z=>z[0]),D.map(z=>z[1]));ny++}
+  miss+=R1.reduce((s,x)=>s+Math.abs(O.indexOf(x)+1-x.pk),0)}
+ res[m]={"real R1 in its top 32":h32+" of "+real32+" ("+(100*h32/real32).toFixed(1)+"%)","real top 64 in its top 64":h64+" of "+real64+" ("+(100*h64/real64).toFixed(1)+"%)",
+  "order vs real picks 1-100 (rank corr, avg of classes)":+(rhoS/ny).toFixed(3),"real R1: places off, a player":+(miss/real32).toFixed(1),
+  "its top 32 by group (O/D/L), all classes":mixM.O+"/"+mixM.D+"/"+mixM.L,"real R1 by group":mixR.O+"/"+mixR.D+"/"+mixR.L,
+  "R1 found, power":pwH+" of "+pwR,"R1 found, the rest":rsH+" of "+rsR}}
+/* by era (prediction stays the same: the calibration is always from the other classes) */
+for(const m of ["today","share","calib"])for(const [lab,ys] of [["2017-20",[2017,2018,2019,2020]],["2021-25",[2021,2022,2023,2024,2025]]]){let h=0,n=0;for(const y of ys){const O=M[m][y];h+=O.slice(0,32).filter(x=>x.pk>0&&x.pk<=32).length;n+=O.filter(x=>x.pk>0&&x.pk<=32).length}res[m]["R1 found "+lab]=h+" of "+n}
+const top10=m=>M[m][2025].slice(0,10).map(x=>x.n+" "+x.grp+(x.pk?" #"+x.pk:" UD")).join(", ");
+return {ok:P.length>3000,players:P.length,byGrp:["O","D","L"].map(k=>k+":"+P.filter(x=>x.grp===k).length).join(" "),dgCheck:agree+" of "+chk.length+" within 1",res,top10_2025:{today:top10("today"),calib:top10("calib")}}` },
 ];

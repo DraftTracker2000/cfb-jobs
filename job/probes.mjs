@@ -31,10 +31,10 @@ for(const Y of yrs){const F25=Y.F.slice(0,25),F10=new Set(Y.F.slice(0,10).map(r=
 const sum=k=>{const s=S[k],n=yrs.length;return {top25hits:+(s.h25/n).toFixed(1),top10hits:+(s.h10/n).toFixed(1),final4hits:+(s.h4/n).toFixed(2),avgMissOnFinalTop25:+(s.err/s.n).toFixed(2),powerFinalists:s.pw.h+"/"+s.pw.n,restFinalists:s.g5.h+"/"+s.g5.n,champ:s.champ}};
 const half=(a,b)=>{const o={};for(const k of ["P","El","L"]){let h=0,e=0,n=0,c=0;for(const Y of yrs){if(Y.y<a||Y.y>b)continue;c++;const Fs=new Set(Y.F.slice(0,25).map(r=>r[1]));h+=Y[k].slice(0,25).filter(r=>Fs.has(r[1])).length;for(const f of Y.F.slice(0,25)){e+=Math.abs(Math.min(rk(Y[k],f[1])||26,26)-f[0]);n++}}o[k]=c?(h/c).toFixed(1)+" hits · miss "+(e/n).toFixed(2):"-"}return o};
 return {ok:yrs.length>=10,years:yrs.map(Y=>Y.y),miss,APpreseason:sum("P"),EloPreseason:sum("El"),LastFinalAP:sum("L"),y2014_2019:half(2014,2019),y2020_2025:half(2020,2025),peryear}` },
-  { name: "dbcmp", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();try{await legacyStats()}catch(e){}
+  { name: "dbcmp", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();
 const PW=new Set(["SEC","Big Ten","ACC","Big 12","Pac-12"]),pw=(c,t,y)=>(c==="Pac-12"?y<=2023:PW.has(c))||t==="Notre Dame"||(c==="Big East"&&y<=2012);
 const C={},Cn={},calls={};
-for(let y=2001;y<=2023;y++){const r=await api("/stats/player/season?year="+y+"&category=passing").catch(()=>null);calls[y]=(r||[]).length;
+for(let y=2004;y<=2023;y++){const r=await api("/stats/player/season?year="+y+"&category=passing").catch(()=>null);calls[y]=(r||[]).length;
  for(const x of r||[]){const k=x.playerId+"|"+y;const o=C[k]=C[k]||{n:x.player,t:x.team,c:x.conference,y};o[x.statType]=+x.stat;Cn[nk(x.player)+"|"+y]=k}}
 const D0=[];let nV=0;
 for(let y=2005;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(d.pos!=="QB"||!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;
@@ -58,15 +58,15 @@ return {ok:V.length>60,calls,draftedQBsMatched:D0.length,withNflValue:nV,used:V.
  all:grp(V),round1:grp(V.filter(x=>x.r===1)),later:grp(V.filter(x=>x.r>1)),power:grp(V.filter(x=>x.p)),rest:grp(V.filter(x=>!x.p)),
  beyondSlot:{all:beyond(V),drafts2005_2013:beyond(V.filter(x=>x.y<=2013)),drafts2014_on:beyond(V.filter(x=>x.y>=2014)),power:beyond(V.filter(x=>x.p)),rest:beyond(V.filter(x=>!x.p))},
  highest:top.slice(0,8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2)),lowest:top.slice(-8).map(x=>x.n+" "+x.y+" R"+x.r+" "+(100*x.pct).toFixed(1)+"% v"+x.v.toFixed(2))}` },
-  { name: "dbhome", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();try{await legacyStats()}catch(e){}
+  { name: "dbhome", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `await loadNfl();await ncsEnsure();
 const ST={ARI:"AZ",ATL:"GA",BAL:"MD",BUF:"NY",CAR:"NC",CHI:"IL",CIN:"OH",CLE:"OH",DAL:"TX",DEN:"CO",DET:"MI",GB:"WI",GNB:"WI",HOU:"TX",IND:"IN",JAX:"FL",JAC:"FL",KC:"MO",KAN:"MO",LAC:"CA",SD:"CA",SDG:"CA",MIA:"FL",MIN:"MN",NE:"MA",NWE:"MA",NO:"LA",NOR:"LA",NYG:"NJ",NYJ:"NJ",PHI:"PA",PIT:"PA",SEA:"WA",SF:"CA",SFO:"CA",TB:"FL",TAM:"FL",TEN:"TN",WAS:"MD",OAK:"CA",LV:"NV",LVR:"NV",STL:"MO",LA:"CA",LAR:"CA",RAM:"CA",RAI:"CA"};
 const EXTRA={NYG:["NY"],NYJ:["NY"],WAS:["DC","VA"],KC:["KS"],KAN:["KS"]};
 const stOf=(t,y)=>{if(["LA","LAR","RAM","STL"].includes(t))return y<=2015?["MO"]:["CA"];if(["OAK","LV","LVR","RAI"].includes(t))return y<=2019?["CA"]:["NV"];const s=ST[t];return s?[s].concat(EXTRA[t]||[]):null};
-const H={},calls={};
-for(let y=2004;y<=2023;y++){const r=await api("/roster?year="+y).catch(()=>null);calls[y]=(r||[]).length;for(const p of r||[]){if(p.homeState&&(p.homeCountry==null||/USA|United States/i.test(p.homeCountry)))H[String(p.id)]=p.homeState}}
+const H={},Hn={},calls={};
+for(let y=2009;y<=2023;y++){const r=await api("/roster?year="+y).catch(()=>null);calls[y]=(r||[]).length;for(const p of r||[]){if(p.homeState&&(p.homeCountry==null||/USA|United States/i.test(p.homeCountry))){H[String(p.id)]=p.homeState;const k=nk((p.firstName||"")+" "+(p.lastName||""))+"|"+y;Hn[k]=Hn[k]===undefined?[p.homeState,p.team]:null}}}
 const nm={};for(const g in D.nflp.byGsis){}
 const A=[],teams={};let noHome=0,noTeam=0;
-for(let y=2005;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;const hs=es&&H[es];if(!hs){noHome++;continue}
+let byName=0;for(let y=2010;y<=2023;y++)for(const d of (D.nfld.byYear[y]||[])){if(!d.gsis)continue;const p=D.nflp.byGsis[d.gsis],es=p&&p.espn;let hs=es&&H[es];if(!hs){for(const s of [y-1,y-2]){const h=Hn[nk(d.name)+"|"+s];if(h){hs=h[0];byName++;break}}}if(!hs){noHome++;continue}
  const ts=stOf(d.team,y);if(!ts){noTeam++;teams[d.team]=1;continue}
  A.push({y,n:d.name,pos:d.pos,r:d.round,k:d.pick,team:d.team,hs,home:ts.includes(hs),v:d.ncsr})}
 const V=A.filter(x=>x.v!=null&&x.y<=CURYEAR-3&&/^(QB|RB|WR|TE)$/.test(x.pos));
@@ -75,7 +75,7 @@ for(const x of V)x.res=x.v-avg[key(x)].s/avg[key(x)].n;
 const S=g=>({n:g.length,beyondSlot:g.length?+(g.reduce((a,x)=>a+x.res,0)/g.length).toFixed(2):null,beat:g.length?Math.round(100*g.filter(x=>x.res>0).length/g.length)+"%":null});
 const split=(f)=>({home:S(V.filter(x=>x.home&&f(x))),away:S(V.filter(x=>!x.home&&f(x)))});
 const byState={};for(const x of V.filter(x=>x.home)){byState[x.hs]=(byState[x.hs]||0)+1}
-return {ok:V.length>300,calls,picksWithHome:A.length,homePicks:A.filter(x=>x.home).length,noHome,noTeam,unknownTeams:Object.keys(teams),used:V.length,
+return {ok:V.length>300,byName,withV:A.filter(x=>x.v!=null).length,calls,picksWithHome:A.length,homePicks:A.filter(x=>x.home).length,noHome,noTeam,unknownTeams:Object.keys(teams),used:V.length,
  all:split(()=>1),drafts2005_2013:split(x=>x.y<=2013),drafts2014_on:split(x=>x.y>=2014),round1:split(x=>x.r===1),later:split(x=>x.r>1),
  QB:split(x=>x.pos==="QB"),RB:split(x=>x.pos==="RB"),WR:split(x=>x.pos==="WR"),TE:split(x=>x.pos==="TE"),byState,
  bestHome:V.filter(x=>x.home).sort((a,b)=>b.res-a.res).slice(0,8).map(x=>x.n+" "+x.pos+" "+x.y+" "+x.team+" ("+x.hs+") +"+x.res.toFixed(2)),

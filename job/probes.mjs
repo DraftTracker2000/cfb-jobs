@@ -1002,6 +1002,7 @@ out.ok=out.ok.slice(0,60).join(", ");out.blocked=out.blocked.slice(0,40).join(",
   { name: "net-b1g", url: "https://bigten.org/sports/football/availability-report" },
   { name: "wpfit", mod: "wpfit" },
   { name: "cbbtest", mod: "cbbtest" },
+  { name: "cbbrest", mod: "cbbrest" },   /* (Dec 5) the rest piece in the basketball pick: with and without, blind, by tier */
   { name: "cbbrate", mod: "cbbrate" },
   { name: "cbbrate-k10", mod: "cbbrate", env: { RATE_K: "10" } },
   { name: "cbbrate-k3", mod: "cbbrate", env: { RATE_K: "3", RATE_PULL: ".7" } },

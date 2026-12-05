@@ -649,7 +649,7 @@ for(let k=0;k<400;k++){const i=Math.floor(Math.random()*T.length),j=Math.floor(M
 return {ok:d===0&&pd===0,season:{games:Object.keys(A.g).length,teams:T.length,epTeams:Object.keys(A.ep||{}).length,at:new Date(A.at).toISOString()},week:W.week,thisWeek:{n,differ:d,maxDiff:+mx.toFixed(5),ex},pairs:{n:pn,differ:pd,maxDiff:+pmx.toFixed(5)}}})()` },
   /* ptsplit (Dec 5 — the owner, 9:41 am: "i'd like a mock … just saying how we see what each breaks down via points in our data"): this week's
      title games, the college pick taken apart piece by piece in points on the model's own scale (logit ÷ 1.702/16.7), adding up to the pick */
-  { name: "ptsplit", page: "/lab/", widths: [1280], settle: 8000, run: `return await (async()=>{await loadModel();if(typeof colPickCalc!=="function")return {ok:false,err:"no model"};
+  { name: "ptsplit", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `return await (async()=>{await loadModel();if(typeof colPickCalc!=="function")return {ok:false,err:"no model"};
 await coachLoad();const St=coachScores();await Promise.all([muElo(),colSrLoad(),cfbPicksLoad(),pickModelLoad(),typeof styleLoad==="function"?styleLoad():null]);
 const W=await h2hLoad();H2H=W;const want=["401869534","401858318","401869545","401869536","401862844","401869532"];const PK=1.702/16.7,Lg=x=>Math.log(x/(1-x)),P=v=>+(v/PK).toFixed(1),out=[];
 for(const g of W.games){if(!want.includes(String(g.id)))continue;const a=coCurrent(St,g.away),h=coCurrent(St,g.home);

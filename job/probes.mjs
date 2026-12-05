@@ -2,6 +2,27 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  { name: "tmneeds", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `var TN_G=[["QB","QB"],["RB","Running backs"],["WR","Receivers"],["TE","Tight ends"],["OL","Offensive line"],["DL","Defensive line"],["LB","Linebackers"],["DB","Secondary"]];
+var tnGrp=p=>{p=String(p||"").toUpperCase();return p==="QB"?"QB":/^(RB|FB|HB|TB)$/.test(p)?"RB":p==="WR"?"WR":p==="TE"?"TE":/^(OL|OT|OG|C|G|T|IOL)$/.test(p)?"OL":/^(DL|DT|DE|NT|EDGE)$/.test(p)?"DL":/^(LB|ILB|OLB|MLB)$/.test(p)?"LB":/^(DB|CB|S|FS|SS|SAF)$/.test(p)?"DB":null};
+async function tmNeedsFill(sch,md,pin,pout){const el=md.querySelector("#tmNeeds");if(!el)return;const Y=CURYEAR;
+ const [R,...cats]=await Promise.all([roster(Y,true).catch(()=>null),...["passing","rushing","receiving","defensive"].map(c=>api(\`/stats/player/season?year=\${Y}&seasonType=regular&category=\${c}&team=\${encodeURIComponent(sch)}\`).catch(()=>[]))]);
+ if(!R){el.remove();return}const ST={};for(const rows of cats)for(const r of rows||[]){if(r.playerId==null)continue;const o=ST[r.playerId]=ST[r.playerId]||{n:r.player,pos:r.position,s:{}};o.s[r.category+"_"+r.statType]=+r.stat||0}
+ const prod=(g,s)=>g==="QB"?(s.passing_YDS||0)+(s.rushing_YDS||0):g==="RB"?(s.rushing_YDS||0)+(s.receiving_YDS||0):g==="WR"||g==="TE"?(s.receiving_YDS||0):g==="OL"?0:(s.defensive_TOT||0)+2*(s.defensive_TFL||0)+3*(s.defensive_SACKS||0)+2*(s.defensive_PD||0)+4*(s.defensive_INT||0);
+ const nz=x=>String(x||"").toLowerCase().replace(/\\b(jr|sr|ii|iii|iv|v)\\b\\.?/g,"").replace(/[^a-z]/g,""),outN=new Set((pout[Y+1]||[]).map(r=>nz(r[0]))),inn=pin[Y+1]||[];
+ const G={};for(const [g] of TN_G)G[g]={tot:0,out:0,back:[],gone:[],sen:0,port:0,inN:inn.filter(r=>tnGrp(r[1])===g).length};
+ const nameOf={},seen=new Set();for(const id in ST)nameOf[id]=ST[id].n;
+ for(const id in R){const r=R[id];if(r.team!==sch)continue;const g=tnGrp(r.pos);if(!g)continue;seen.add(id);const st=ST[id],v=st?prod(g,st.s):0,nm=st?st.n:(r.name||nameOf[id]||"");
+  const port=outN.has(nz(nm)),sen=+r.cls>=4,goes=port||sen,X=G[g];X.tot+=v;if(goes){X.out+=v;if(sen)X.sen++;if(port)X.port++;if(v>0||g==="OL")X.gone.push([nm,v,port?"portal":"senior"])}else if(v>0)X.back.push([nm,v])}
+ for(const id in ST){if(seen.has(id))continue;const o=ST[id],g=tnGrp(o.pos);if(!g)continue;const v=prod(g,o.s);G[g].tot+=v;if(outN.has(nz(o.n))){G[g].out+=v;G[g].port++;G[g].gone.push([o.n,v,"portal"])}else if(v>0)G[g].back.push([o.n,v])}
+ const lvl=["Low","Medium","High"],rows=TN_G.map(([g,lab])=>{const X=G[g];X.back.sort((a,b)=>b[1]-a[1]);X.gone.sort((a,b)=>b[1]-a[1]);let n;
+  if(g==="OL"){n=X.sen+X.port>=3?2:X.sen+X.port>=2?1:0}else{const L=X.tot?X.out/X.tot:0,r1=X.tot&&X.back[0]?X.back[0][1]/X.tot:0;n=L>=.6||(L>=.4&&r1<.2)?2:L>=.25?1:0;X.L=L;X.r1=r1}
+  if(X.inN>=2&&n>0)n--;return {g,lab,X,n}});
+ const sh=(v,t)=>t?Math.round(100*v/t)+"%":"",who=(L,t)=>L.slice(0,2).map(([n,v])=>\`\${esc(n)}\${t&&v?\` <span class="sub">\${sh(v,t)}</span>\`:""}\`).join(", ");
+ el.innerHTML=\`<div class="sect">Next season's needs \${iBtn("tmneeds")}</div><div class="scroll"><table><thead><tr><th class="l">Group</th><th>Need</th><th class="l">Going</th><th class="l">Coming back</th></tr></thead><tbody>\${rows.map(({lab,X,n,g})=>\`<tr><td class="l">\${lab}</td><td><b style="\${n===2?"color:var(--red)":n===0?"color:var(--accL)":""}">\${lvl[n]}</b></td><td class="l sub">\${g==="OL"?\`\${X.sen} senior\${X.sen===1?"":"s"}\${X.port?\`, \${X.port} in the portal\`:""}\`:X.tot?\`\${sh(X.out,X.tot)} of the production\${X.gone.length?" · "+who(X.gone,X.tot):""}\`:"—"}</td><td class="l sub">\${g==="OL"?"—":X.back.length?who(X.back,X.tot):"nobody with stats"}\${X.inN?\` · \${X.inN} transfer\${X.inN===1?"":"s"} in\`:""}</td></tr>\`).join("")}</tbody></table></div>\`}
+
+await teamLoad();const out={};for(const sch of ["Ohio State","Georgia","Texas","Indiana","Michigan"]){const pin={},pout={};if(TM)for(const y in TM.portal)for(const r of TM.portal[y]){if(r[3]===sch)(pin[y]=pin[y]||[]).push(r);if(r[2]===sch)(pout[y]=pout[y]||[]).push(r)}
+ const md=document.createElement("div");md.innerHTML='<section id="tmNeeds"></section>';await tmNeedsFill(sch,md,pin,pout);const tb=md.querySelector("tbody");out[sch]=tb?[...tb.querySelectorAll("tr")].map(tr=>[...tr.children].map(td=>td.textContent.trim()).join(" | ")):md.innerHTML.slice(0,200)}
+return {ok:true,portalYears:TM&&TM.portal?Object.keys(TM.portal):null,out}` },
   { name: "rkval", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const [TRm,CON]=await Promise.all([trModel().catch(e=>({err:String(e)})),nflPack("contracts").catch(()=>null)]);if(!TRm||!TRm.P||!CON||!CON.p)return {ok:false,tr:!!(TRm&&TRm.P),con:!!(CON&&CON.p),err:TRm&&TRm.err};
 const ix={};CON.cols.forEach((k,i)=>ix[k]=i);const Y=CON.season,bk=p=>p<=10?0:p<=32?1:p<=64?2:p<=100?3:p<=160?4:5;const kinds={};for(const id in CON.p){const k=CON.p[id][ix.kind];kinds[k]=(kinds[k]||0)+1}
 const R=[];for(const id in TRm.P){const q=TRm.P[id],x=CON.p[id];if(!x||x[ix.kind]!=="rookie"||!(q.pick>0)||q.v==null||q.how!=="rated")continue;const c=x[ix.cap]||{};R.push({id,q,cap:c[Y]!=null?c[Y]:null,b:bk(q.pick)})}

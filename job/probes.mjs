@@ -2,6 +2,10 @@
    async function evaluated in the page (w(ms) waits, W is the width). Return {ok, ...whatever helps}. Keep results short. */
 const res = `const R=()=>performance.getEntriesByType("resource").map(e=>decodeURIComponent(e.name));`;
 export const PROBES = [
+  { name: "rosck", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const R=await roster(CURYEAR,true).catch(e=>({err:String(e)}));const isArr=Array.isArray(R),keys=Object.keys(R||{});const smp=keys.slice(0,3).map(k=>R[k]);
+const os=keys.filter(k=>R[k]&&R[k].team==="Ohio State");const cls={};for(const k of os){const c=R[k].cls;cls[c]=(cls[c]||0)+1}
+let raw=null;try{const rows=await api("/roster?year="+CURYEAR+"&team=Ohio%20State");raw=(rows||[]).slice(0,3).map(r=>({year:r.year,pos:r.position,n:r.firstName+" "+r.lastName,team:r.team}));var rc={};for(const r of rows||[])rc[r.year]=(rc[r.year]||0)+1}catch(e){raw=String(e)}
+return {ok:true,isArr,n:keys.length,smp,osN:os.length,cls,raw,rawYears:rc}` },
   { name: "tmneeds", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `var TN_G=[["QB","QB"],["RB","Running backs"],["WR","Receivers"],["TE","Tight ends"],["OL","Offensive line"],["DL","Defensive line"],["LB","Linebackers"],["DB","Secondary"]];
 var tnGrp=p=>{p=String(p||"").toUpperCase();return p==="QB"?"QB":/^(RB|FB|HB|TB)$/.test(p)?"RB":p==="WR"?"WR":p==="TE"?"TE":/^(OL|OT|OG|C|G|T|IOL)$/.test(p)?"OL":/^(DL|DT|DE|NT|EDGE)$/.test(p)?"DL":/^(LB|ILB|OLB|MLB)$/.test(p)?"LB":/^(DB|CB|S|FS|SS|SAF)$/.test(p)?"DB":null};
 async function tmNeedsFill(sch,md,pin,pout){const el=md.querySelector("#tmNeeds");if(!el)return;const Y=CURYEAR;

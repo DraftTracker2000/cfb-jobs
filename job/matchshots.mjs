@@ -52,7 +52,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
          this browser only, and one line of links to where they'd be in the Scout report */
       if (card && process.env.MOCK) {
         R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|rest & travel|officials|common opponents|style matchup|efficiency matchup)\b/i, moved = [];
-          for (const h of [...c.querySelectorAll(".sect,.hmh,.h2hsec")]) { const t = h.innerText.trim().replace(/\s+/g, " "); const m = t.match(MOVE); if (!m) continue;
+          for (const h of [...c.querySelectorAll(".sect,.hmh,.h2hsec")]) { const t = h.innerText.trim().replace(/\s+/g, " ").replace(/^[^A-Za-z]+/, ""); const m = t.match(MOVE); if (!m) continue;
             const blk = h.closest("section.psec,[data-nref],[data-crest],[data-ccom],[data-csty],[data-h2ser],[data-cav]") || h.parentElement; if (!blk || !c.contains(blk) || blk === c || blk.style.display === "none") continue;
             blk.style.display = "none"; moved.push(m[1].toLowerCase().replace(/^./, x => x.toUpperCase())) }
           /* the NBA's numbers block: the season record and head to head stay; "How they play" (ratings, shooting, pace) and the list of past
@@ -69,7 +69,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
             const rec = c.querySelector(".h2hgrid.h2hats,.h2hgrid") || ([...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Head to head$/i.test((e.innerText || "").trim())) || {}).parentElement;
             let rb = rec; while (rb && rb.parentElement && !rb.parentElement.contains(av)) rb = rb.parentElement;   /* the records box at the level where the two sit side by side */
             if (av && rb && av !== c && !av.contains(rb)) { let ab = av; while (ab.parentElement && ab.parentElement !== rb.parentElement) ab = ab.parentElement; if (ab.parentElement === rb.parentElement && ab !== rb) rb.after(ab) } }
-          { const L = c.querySelector(".lnwrap .sect, .lnwrap .hmh"), b = c.querySelector(".lnlink"); if (L && b) { L.style.display = "flex"; L.style.alignItems = "center"; b.style.cssText += ";margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12.5px;padding:0;width:auto;background:none;border:0"; L.appendChild(b) } }
+          { const L = c.querySelector(".lnwrap .sect, .lnwrap .hmh") || [...c.querySelectorAll(".sect,.hmh")].find(h => /^lines\b/i.test((h.innerText || "").trim())), b = c.querySelector(".lnlink"); if (L && b) { L.style.display = "flex"; L.style.alignItems = "center"; b.style.cssText += ";margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12.5px;padding:0;width:auto;background:none;border:0"; L.appendChild(b) } }
           const close = c.querySelector(".h2hmore.on");
           if (moved.length && close) { const d = document.createElement("div"); d.style.cssText = "margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card2)";
             d.innerHTML = `<div class="sub" style="margin-bottom:6px">More on this game in the Scout report</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px">${[...new Set(moved)].map(x => `<span style="color:var(--accL);font-weight:800;font-size:13px">${x} ›</span>`).join("")}</div>`;
@@ -79,7 +79,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
         await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });
       }
       /* that game's Scout report */
-      const opened = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta"); if (!b) return false; b.click(); return true });
+      const opened = process.env.NOSCOUT ? false : await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta"); if (!b) return false; b.click(); return true });
       if (opened) { try { await p.waitForSelector("#md .sv3tabs", { timeout: 60000 }); await wait(9000);
           const tabs = await p.$$eval("#md .sv3tabs [data-tab]", b => b.map(x => [x.dataset.tab, x.textContent.trim()])); R.scout = [];
           for (const [tab, name] of tabs) { await p.evaluate(t => document.querySelector(`#md .sv3tabs [data-tab="${t}"]`).click(), tab); await wait(1800);

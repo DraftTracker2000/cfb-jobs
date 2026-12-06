@@ -91,6 +91,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
         await wait(500); await p.locator("#mshot-open").screenshot({ path: `mshots/${tag}-mock.png` }).catch(e => R.errs.push("mock shot: " + e.message.slice(0, 100)));
         await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });
       }
+      await p.evaluate(() => { for (const e of document.querySelectorAll("body *")) if (e.style.visibility === "hidden") e.style.visibility = "" });   /* the report is a fixed overlay: show the fixed bars again */
       /* that game's Scout report */
       const opened = process.env.NOSCOUT ? false : await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && (c.querySelector(".srj") || c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta")); if (!b) return false; window.__srjT = b.dataset.srj || ""; b.click(); return true });
       if (opened) { try { await p.waitForSelector("#md .sv3tabs", { timeout: 60000, state: "attached" }); await wait(9000);

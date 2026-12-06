@@ -101,6 +101,8 @@ if FOCUS == 'db5':   # Data Busters 20–34 (Dec 5 — the owner, 2:04 am: "you 
     import busters5; step('db5', busters5.run, reg, log, D); print('db5 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt85':   # follow-ups on four college debates (Nov 28 — the owner, 11:30 pm: "1-7 good")
     import hunt85; step('hunt85', hunt85.run, reg, log, D); print('hunt85 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'db9':   # betting Data Busters, college basketball (Dec 6)
+    import busters9; step('db9', busters9.run, reg, log, D); print('db9 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db8':   # betting Data Busters, college football (Dec 6)
     import busters8; step('db8', busters8.run, reg, log, D); print('db8 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'coachdevfb':   # college football coach development, prediction first (Dec 6, idea 64)

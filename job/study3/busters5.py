@@ -405,3 +405,94 @@ def run_c(reg, log, D):
             z = z0[z0.r3q == q]; out.append(f'  28 {nm}, {lab}: {len(z)} · won {su(z.m)} covered {cov(z.cv)}')
     for l in out: log(l)
     note('db27-28tier', out)
+
+
+def run_d(reg, log, D):
+    """Settling 24, 28 and 34 (Dec 5, 9:5x pm — the owner's pick "One rerun to settle them"), one way each, by tier:
+       24 a freshman by his recruiting class (season = his high-school class year, or the year after for a redshirt), not CFBD's class-year field,
+          which the 2:40 am run found wrong in past seasons; 28 the heaviest three-point quarter in the NCAA tournament against the line AND against
+          the wins the line expected; 34 the first-quarter leader by lead size, everyone and the underdog leading, college and NFL the same way."""
+    from statistics import NormalDist
+    out = {}
+    # ---- 24 ----
+    try:
+        from cfb_box import box
+        G, T, CO, TS = cfb()
+        rc = frame('cf_recruits'); RYR = {str(i).replace('.0', ''): int(y) for i, y in zip(pick(rc, 'id'), num(pick(rc, 'year', '_year'))) if pd.notna(y)}
+        ro = frame('cf_roster', flat=False); CLS = {}
+        for pid_, L in zip(pick(ro, 'id').astype(str), pick(ro, 'recruitIds')):
+            if isinstance(L, list):
+                ys = [RYR[str(r)] for r in L if str(r) in RYR]
+                if ys: CLS[pid_.replace('.0', '')] = min(ys)
+        B = box(); q = B[(B.att >= 1) & B.conf.notna() & ~B.post].copy()
+        st = q.sort_values('att', ascending=False).drop_duplicates(['game_id', 'team'])
+        st['cy'] = [CLS.get(str(p).replace('.0', '')) for p in st.pid]; st = st[st.cy.notna() & (st.season >= 2010)]; st['yr'] = st.season - st.cy
+        R = T[T.both_fbs & T.stype.astype(str).str.startswith('reg') & T.cover.notna()][['gid', 'team', 'cover', 'margin', 'pw', 'opw']].copy(); R['gid'] = R.gid.astype(str)
+        st['gid'] = st.game_id.astype(str); st = st.merge(R, on=['gid', 'team'])
+        o = [f'24 SETTLED — FRESHMAN QBs ON THE ROAD by recruiting class (freshman = his class year or the next; 2010 on): {len(st)} starts with a line and a class year; '
+             f'by year: ' + ' '.join(f'{int(k)}:{v}' for k, v in st.yr.value_counts().sort_index().items() if 0 <= k <= 6)]
+        road = st[st.ha == 'away']
+        tiers(road, lambda z: f'freshman (true or redshirt) covered {cov(z[z.yr <= 1].cover)} won {su(z[z.yr <= 1].margin)} · 4th year or later covered {cov(z[z.yr >= 3].cover)} won {su(z[z.yr >= 3].margin)}', 'road starter', o)
+        fr = road[road.yr <= 1].drop_duplicates('pid').sort_values('season').tail(10)
+        o.append('  latest freshman road starters: ' + ', '.join(f'{n} {t} {int(s)}' for n, t, s in zip(fr.name, fr.team, fr.season)))
+        h = st[st.ha == 'home']; o.append(f'  at home: freshman covered {cov(h[h.yr <= 1].cover)} · 4th year or later {cov(h[h.yr >= 3].cover)}')
+        out['db24s'] = o
+    except Exception as e: out['db24s'] = [f'24 failed: {e!r}']
+    # ---- 28 ----
+    try:
+        g = frame('bb_games')
+        Bb = pd.DataFrame({'gid': pick(g, 'id').astype(str), 'season': num(pick(g, 'season', '_year')), 'h': pick(g, 'homeTeamId').astype(str), 'a': pick(g, 'awayTeamId').astype(str),
+                           'hc': pick(g, 'homeConference').astype(str), 'ac': pick(g, 'awayConference').astype(str), 'hp': num(pick(g, 'homePoints')), 'ap': num(pick(g, 'awayPoints')),
+                           'st': pick(g, 'seasonType').astype(str), 'tour': pick(g, 'tournament').astype(str)}).dropna(subset=['hp', 'ap']).drop_duplicates('gid')
+        l2 = frame('bb_lines', flat=False); SP = {}
+        for gid, LL in zip(pick(l2, 'gameId'), pick(l2, 'lines')):
+            if not isinstance(LL, list) or not LL: continue
+            c = [x for x in LL if 'consensus' in str(x.get('provider', '')).lower()] or LL
+            v = [x.get('spread') for x in c if x.get('spread') is not None]
+            if v: SP[str(gid)] = float(np.mean([float(a) for a in v]))
+        Bb['sp'] = Bb.gid.map(SP); HM = {'ACC', 'Big Ten', 'Big 12', 'SEC', 'Big East'}; hmj = lambda c, s: c in HM or (c == 'Pac-12' and s <= 2024)
+        Bb = Bb[Bb.tour.str.contains('NCAA', case=False, na=False) & Bb.st.str.startswith('post') & Bb.sp.notna()]
+        rows = []
+        for side in ('h', 'a'):
+            o_ = 'a' if side == 'h' else 'h'; sg = 1 if side == 'h' else -1
+            rows.append(pd.DataFrame({'season': Bb.season, 't': Bb[side], 'pw': [hmj(c, s) for c, s in zip(Bb[side + 'c'], Bb.season)], 'opw': [hmj(c, s) for c, s in zip(Bb[o_ + 'c'], Bb.season)],
+                                      'm': sg * (Bb.hp - Bb.ap), 'cv': sg * (Bb.hp - Bb.ap) + sg * Bb.sp, 'exp': [NormalDist(0, 11).cdf(-sg * x) for x in Bb.sp]}))
+        M = pd.concat(rows, ignore_index=True)
+        s = frame('bb_stats')
+        A = pd.DataFrame({'tid': pick(s, 'teamId').astype(str), 'season': num(pick(s, 'season', '_year')), 'fga': num(pick(s, 'fieldGoals.attempted')), 'tpa': num(pick(s, 'threePointFieldGoals.attempted'))})
+        TM = A.groupby(['tid', 'season']).sum(numeric_only=True).reset_index(); TM['r3'] = TM.tpa / TM.fga
+        TM['q'] = TM.groupby('season').r3.transform(lambda x: pd.qcut(x.rank(method='first'), 4, labels=False)); K = TM.set_index(['tid', 'season']).q
+        M['q'] = [K.get((t, s_), np.nan) for t, s_ in zip(M.t, M.season)]; M = M[M.q.notna()]
+        o = [f'28 SETTLED — THREE-POINT-HEAVY TEAMS IN THE NCAA TOURNAMENT (games with a line, {int(M.season.min())}–{int(M.season.max())}; expected wins from the line): {len(M)} team-games']
+        f = lambda z: f'{len(z)} · won {int((z.m > 0).sum())}, the line expected {z.exp.sum():.1f} ({int((z.m > 0).sum()) - z.exp.sum():+.1f}) · covered {cov(z.cv)}'
+        tiers(M[M.q == 3], f, 'heaviest quarter', o); tiers(M[M.q == 0], f, 'lightest quarter', o)
+        out['db28s'] = o
+    except Exception as e: out['db28s'] = [f'28 failed: {e!r}']
+    # ---- 34 ----
+    try:
+        G, T, CO, TS = cfb(); g0 = frame('cf_games')
+        ex = pd.DataFrame({'gid': pick(g0, 'id'), 'hls': pick(g0, 'homeLineScores', 'home_line_scores'), 'als': pick(g0, 'awayLineScores', 'away_line_scores')}).drop_duplicates('gid')
+        H = T[T.both_fbs & T.stype.astype(str).str.startswith('reg') & (T.ishome == 1) & T.exp.notna()].merge(ex, on='gid')
+        H = H[H.hls.apply(lambda x: isinstance(x, list) and len(x) >= 1) & H.als.apply(lambda x: isinstance(x, list) and len(x) >= 1)].copy()
+        H['q1'] = [h[0] - a[0] for h, a in zip(H.hls, H.als)]; H = H[H.q1 != 0]
+        H['lead'] = H.q1.abs(); H['won'] = np.sign(H.q1) == np.sign(H.margin); H['dog'] = np.where(H.q1 > 0, H.exp, -H.exp) < 0
+        rows = []
+        for y in range(2012, 2026):
+            try: P_ = get(NF + f'pbp/play_by_play_{y}.csv.gz', compression='gzip', usecols=['game_id', 'season_type', 'qtr', 'total_home_score', 'total_away_score', 'spread_line', 'result'])
+            except Exception: continue
+            P_ = P_[P_.season_type == 'REG']; q1 = P_[P_.qtr == 1].groupby('game_id')[['total_home_score', 'total_away_score']].max(); fin = P_.groupby('game_id')[['spread_line', 'result']].first()
+            rows.append(q1.join(fin))
+        N = pd.concat(rows); N['q1'] = N.total_home_score - N.total_away_score; N = N[(N.q1 != 0) & N.result.notna() & N.spread_line.notna()]
+        N['lead'] = N.q1.abs(); N['won'] = np.sign(N.q1) == np.sign(N.result); N['dog'] = np.where(N.q1 > 0, N.spread_line, -N.spread_line) < 0
+        o = [f'34 SETTLED — THE FIRST-QUARTER LEADER, BY LEAD (college regular season FBS vs FBS with quarter scores and a line: {len(H)}; NFL regular season 2012–2025: {len(N)})']
+        pct = lambda z: f'{100 * z.won.mean():.1f}% ({len(z)})' if len(z) else '—'
+        for lo, hi in ((1, 3), (4, 7), (8, 10), (11, 14), (15, 99)):
+            c = H[(H.lead >= lo) & (H.lead <= hi)]; n = N[(N.lead >= lo) & (N.lead <= hi)]
+            o.append(f'  up {lo}–{hi if hi < 99 else "+"}: college {pct(c)} · NFL {pct(n)} | underdog leading: college {pct(c[c.dog])} · NFL {pct(n[n.dog])} | college power vs power {pct(c[c.pw & c.opw])} · G5 vs G5 {pct(c[~c.pw & ~c.opw])}')
+        a = H[H.dog]; b = N[N.dog]
+        o.append(f'  every lead: college {pct(H)} · NFL {pct(N)} | underdog leading: college {pct(a)} · NFL {pct(b)}')
+        out['db34s'] = o
+    except Exception as e: out['db34s'] = [f'34 failed: {e!r}']
+    for k in sorted(out):
+        for l in out[k]: log(l)
+        note(k, out[k])

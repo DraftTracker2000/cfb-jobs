@@ -56,7 +56,7 @@ export async function run() {
     for (const s of series) { const a = s.L[0].t, wa = s.L.filter(g => g.m > 0).length, wb = s.L.length - wa; s.win = wa > wb ? a : s.L[0].o; s.g1home = s.L[0].home ? a : s.L[0].o; s.g1win = s.L[0].m > 0 ? a : s.L[0].o }
     out.series = series.length;
     /* n1 the zig-zag: the next game of a series after losing by 20+ */
-    const nxt = []; for (const s of series) for (const side of [0, 1]) { const L = side ? P.filter(g => g.y === s.y && g.t === s.L[0].o && g.o === s.L[0].t).sort((a, b) => a.d.localeCompare(b.d)) : s.L; for (let i = 1; i < L.length; i++) nxt.push({ g: L[i], pm: L[i - 1].m }) }
+    const nxt = []; for (const s of series) for (const side of [0, 1]) { const L = side ? P.filter(g => g.y === s.y && g.t === s.L[0].o && g.o === s.L[0].t).sort((a, b) => a.d.localeCompare(b.d)) : s.L; for (let i = 1; i < L.length; i++) nxt.push({ g: L[i], pm: L[i - 1].m, s }) }
     out.n1_zigzag = { "after a 20+ playoff loss": sum(nxt.filter(x => x.pm <= -20).map(x => x.g)), "after a 10–19 loss": sum(nxt.filter(x => x.pm <= -10 && x.pm > -20).map(x => x.g)), "after a 1–9 loss": sum(nxt.filter(x => x.pm < 0 && x.pm > -10).map(x => x.g)),
       "after a win": sum(nxt.filter(x => x.pm > 0).map(x => x.g)), "after a 20+ loss, at home": sum(nxt.filter(x => x.pm <= -20 && x.g.home).map(x => x.g)), "on the road": sum(nxt.filter(x => x.pm <= -20 && !x.g.home).map(x => x.g)),
       "after a 20+ loss, 2018 on": sum(nxt.filter(x => x.pm <= -20 && x.g.y >= 2018).map(x => x.g)) };
@@ -110,7 +110,7 @@ export async function run() {
     for (const s of series) for (const side of [0, 1]) { const L = side ? P.filter(g => g.y === s.y && g.t === s.L[0].o && g.o === s.L[0].t).sort((a, b) => a.d.localeCompare(b.d)) : s.L;
       const reg = (BY[s.y + L[0].t] || []).reduce((a, g) => [a[0] + g.tpm, a[1] + g.tpa], [0, 0]); const rp = reg[1] ? reg[0] / reg[1] : null;
       for (let i = 1; i < L.length; i++) { const p = L[i - 1], g = L[i]; if (p.tpa < 25 || g.tpa < 1) continue; const pp = p.tpm / p.tpa, x = { pp, np: g.tpm / g.tpa, rp, g };
-        (pp >= .45 ? h8 : pp <= .28 ? c8 : a8).push(x) } }
+        x.s = s; (pp >= .45 ? h8 : pp <= .28 ? c8 : a8).push(x) } }
     const d8 = L => `${L.length} · that game ${(100 * mean(L.map(x => x.pp))).toFixed(1)}% → next game ${(100 * mean(L.map(x => x.np))).toFixed(1)}% (regular season ${(100 * mean(L.map(x => x.rp).filter(v => v != null))).toFixed(1)}%) · next game ${sum(L.map(x => x.g))}`;
     out.n8_threes = { "shot 45%+ from three (25+ tries)": d8(h8), "28% or worse": d8(c8), "in between": d8(a8) };
     /* n11 late tankers the next season */
@@ -120,6 +120,14 @@ export async function run() {
     const tank = tk.filter(x => x.post - x.pre <= -3), held = tk.filter(x => x.post - x.pre > -3);
     const d11 = L => `${L.length} team-seasons · margin ${f1(mean(L.map(x => x.all)))} → next season ${f1(mean(L.map(x => x.nxt)))} (${f1(mean(L.map(x => x.nxt - x.all)))}) · next season win % ${(100 * mean(L.map(x => x.nw))).toFixed(1)}`;
     out.n11_tank = { "under .400 at the break, 3+ points worse after it": d11(tank), "under .400 at the break, held or improved": d11(held), latest: tank.sort((a, b) => b.k.localeCompare(a.k)).slice(0, 8).map(x => `${x.k} ${f1(x.pre)}→${f1(x.post)}, next ${f1(x.nxt)}`).join(" · ") };
+    /* (Dec 6, 1:26 am — the owner: "playoff and tournaments should be looked at as a whole and then by round") */
+    const RNM = ["first round", "second round", "conference finals", "Finals"];
+    out.n1_byRound = Object.fromEntries(RNM.map((nm, i) => [nm, `after a 20+ loss ${sum(nxt.filter(x => x.s.round === i + 1 && x.pm <= -20).map(x => x.g))} | after any loss ${sum(nxt.filter(x => x.s.round === i + 1 && x.pm < 0).map(x => x.g))}`]));
+    out.n8_byRound = Object.fromEntries(RNM.map((nm, i) => [nm, `after 45%+: ${d8(h8.filter(x => x.s.round === i + 1))} | after 28% or worse: ${d8(c8.filter(x => x.s.round === i + 1))}`]));
+    const g7 = series.filter(s => s.L.length === 7).map(s => { const g = s.L[6]; return { s, homeWon: g.home ? g.m > 0 : g.m < 0, y: s.y } });
+    const g16 = series.flatMap(s => s.L.slice(0, Math.min(6, s.L.length)).map(g => ({ s, homeWon: g.home ? g.m > 0 : g.m < 0 })));
+    out.n21_game7_byRound = { all: `${g7.length} Game 7s · home team won ${pc(g7.filter(x => x.homeWon).length, g7.length)} · Games 1–6 ${pc(g16.filter(x => x.homeWon).length, g16.length)}`,
+      ...Object.fromEntries(RNM.map((nm, i) => { const G = g7.filter(x => x.s.round === i + 1), H = g16.filter(x => x.s.round === i + 1); return [nm, `${G.length} Game 7s · home won ${G.filter(x => x.homeWon).length} (${pc(G.filter(x => x.homeWon).length, G.length)}) · Games 1–6 at home ${pc(H.filter(x => x.homeWon).length, H.length)}`] })) };
     return out;
   }
   /* b: n9 right after trading away a starter */

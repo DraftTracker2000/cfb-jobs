@@ -63,13 +63,16 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
           { const lab = [...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Last season$/i.test((e.innerText || "").trim()));
             if (lab) { let row = lab.closest("tr,div"); const hide = []; for (let x = row; x; x = x.nextElementSibling) { if (x !== row && /^Head to head/i.test((x.innerText || "").trim())) break; hide.push(x) }
               /* (1:47 pm — "the records should still be with the records") the record row stays in the box; the rest of last season and How they play go */
-              const keep = x => x === row || /(^|\n)\s*Record\s*(\n|$)/.test(x.innerText || "") && !/Points|rating/i.test(x.innerText || "");
-              const h2 = hide.filter(x => !keep(x)); if (h2.length) { h2.forEach(x => x.style.display = "none"); moved.push("How they play") } }
+              /* the box is a grid of cells: the Record label and the numbers on each side of it stay */
+              const ri = hide.findIndex(x => /^Record$/i.test((x.innerText || "").trim())), single = ri < 0 ? hide.findIndex(x => /(^|\n)\s*Record\s*(\n|$)/.test(x.innerText || "") && !/Points|rating/i.test(x.innerText || "")) : -1;
+              const keepI = new Set([0, ...(ri >= 0 ? [ri - 1, ri, ri + 1] : single >= 0 ? [single] : [])]);
+              const h2 = hide.filter((x, k) => !keepI.has(k)); if (h2.length) { h2.forEach(x => x.style.display = "none"); moved.push("How they play") } }
             for (const e of c.querySelectorAll("div,p")) if (!e.children.length || e.querySelectorAll("*").length < 3) { const t = (e.innerText || "").trim(); if (/^[A-Z][a-z]{2} \d{1,2}, \d{2}: /.test(t) && e.offsetHeight) { e.style.display = "none"; moved.push("Past meetings") } } }
           /* (1:49 pm — the owner: "maybe just the highlights for the coaches for them and the extensive one ends up in the scout report?" · "there has to
              be a happy medium") head coaches vs the spread: the first two rows and this game's role stay; the rest go to the report */
           for (const box of c.querySelectorAll("section.crw")) { const rows = [...box.querySelectorAll(".crr")]; let role = false, cut = 0;
-            rows.forEach((r, k) => { const isRole = /this game's role/i.test((r.querySelector(".crl") || {}).innerText || ""); if (k < 2 || (isRole && !role)) { if (isRole) role = true; return } r.style.display = "none"; cut++ });
+            const lab = r => ((r.querySelector(".crl") || {}).innerText || ""), hasRole = rows.some(r => /this game's role/i.test(lab(r)));
+            rows.forEach((r, k) => { const isRole = hasRole ? /this game's role/i.test(lab(r)) : /spread/i.test(lab(r)); if (k < 2 || (isRole && !role)) { if (isRole) role = true; return } r.style.display = "none"; cut++ });
             if (cut) moved.push("Coaches, every split") }
           for (const e of c.querySelectorAll("[data-cfg]")) if (e.offsetHeight) { e.style.display = "none"; moved.push("Defense tags") }
           /* (1:10 pm) "the availability can go below the records box" · "every books line should just be across from the Lines label" */

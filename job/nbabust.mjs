@@ -21,7 +21,8 @@ export async function run({ site, token }) {
   for (let y = 2010; y <= 2026; y++) {
     const t = await getCsv(REL("espn_nba_team_boxscores", `team_box_${y}.csv`)).catch(() => null); if (!t) continue;
     const R = rowsOf(t); if (!hdr) hdr = Object.keys(R[0] || {}).join(",");
-    for (const r of R) { if (String(r.season_type) !== "2") continue; const m = +r.team_score - +r.opponent_team_score; if (!isFinite(m)) continue;
+    const CN = {}; for (const r of R) if (String(r.season_type) === "2") CN[r.team_abbreviation] = (CN[r.team_abbreviation] || 0) + 1;   /* (Dec 6) All-Star and rookie showcase "teams" are filed as regular season: out */
+    for (const r of R) { if (String(r.season_type) !== "2" || !(CN[r.team_abbreviation] >= 40 && CN[r.opponent_team_abbreviation] >= 40)) continue; const m = +r.team_score - +r.opponent_team_score; if (!isFinite(m)) continue;
       G.push({ y, id: r.game_id, d: String(r.game_date).slice(0, 10), t: r.team_abbreviation, o: r.opponent_team_abbreviation, home: r.team_home_away === "home", m,
         fga: +r.field_goals_attempted || 0, tpa: +(r.three_point_field_goals_attempted ?? r.three_point_field_goals_made_three_point_field_goals_attempted) || 0 }) }
     const s = await getCsv(REL("espn_nba_schedules", `nba_schedule_${y}.csv`)).catch(() => null);

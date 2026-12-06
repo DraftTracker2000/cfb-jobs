@@ -1,0 +1,944 @@
+[
+ {
+  "tag": "computer-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1698,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 272,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 150,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3967,
+    "headings": [
+     "See what moves it — every factor checked",
+     "The series",
+     "KEYS TO THE GAME i",
+     "🎭 STYLE MATCHUP i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP — 2026 i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS i",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "COMMON OPPONENTS i",
+     "DEFENSE TAGS",
+     "NEW COORDINATORS i",
+     "THE OFFICIALS",
+     "WHO'S OUT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When Texas has the ball",
+    "height": 2005,
+    "headings": [
+     "Passing & catching Texas with the ball",
+     "PASS CHART i",
+     "MATCHUPS BY SIDE i",
+     "HOW TO ATTACK GEORGIA i",
+     "GEORGIA DEFENSE BY SIDE — 2026 CHARTED PLAYS i",
+     "GEORGIA DEFENDERS TO WATCH i",
+     "WHAT TO EXPECT i",
+     "HOW TEXAS CALLS IT pass calls by down and distance, 2026"
+    ]
+   },
+   {
+    "tab": "When Georgia has the ball",
+    "height": 2056,
+    "headings": [
+     "Passing & catching Georgia with the ball",
+     "PASS CHART i",
+     "MATCHUPS BY SIDE i",
+     "HOW TO ATTACK TEXAS i",
+     "TEXAS DEFENSE BY SIDE — 2026 CHARTED PLAYS i",
+     "TEXAS DEFENDERS TO WATCH i",
+     "WHAT TO EXPECT i",
+     "HOW GEORGIA CALLS IT pass calls by down and distance, 2026"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 832,
+    "headings": [
+     "SITUATIONS i",
+     "SPECIAL TEAMS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 1589,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 0:23 · DET ball · 1st & 10 at DET 44 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 244,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 282,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3534,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 1568,
+    "headings": [
+     "Passing & catching DET with the ball",
+     "PASS CHART i",
+     "DETROIT LIONS PASS CATCHERS VS ATLANTA FALCONS i",
+     "WHAT TO EXPECT i",
+     "HOW DET CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 1463,
+    "headings": [
+     "Passing & catching ATL with the ball",
+     "PASS CHART i",
+     "ATLANTA FALCONS PASS CATCHERS VS DETROIT LIONS i",
+     "WHAT TO EXPECT i",
+     "HOW ATL CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 506,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3 #22 · vs",
+  "card": {
+   "height": 1582,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3411,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "MIZ MISSOURI SEC",
+     "KU KANSAS Big 12",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 1696,
+    "headings": [
+     "Shooting Missouri with the ball",
+     "MISSOURI OFFENSE VS KANSAS DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · MISSOURI WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 1696,
+    "headings": [
+     "Shooting Kansas with the ball",
+     "KANSAS OFFENSE VS MISSOURI DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · KANSAS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1116,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 1763,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3024,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 884,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1766,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 365,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 226,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 150,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4950,
+    "headings": [
+     "See what moves it — every factor checked",
+     "The series",
+     "KEYS TO THE GAME i",
+     "🎭 STYLE MATCHUP i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP — 2026 i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS i",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "COMMON OPPONENTS i",
+     "DEFENSE TAGS",
+     "NEW COORDINATORS i",
+     "THE OFFICIALS",
+     "WHO'S OUT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When Texas has the ball",
+    "height": 2695,
+    "headings": [
+     "Passing & catching Texas with the ball",
+     "PASS CHART i",
+     "MATCHUPS BY SIDE i",
+     "HOW TO ATTACK GEORGIA i",
+     "GEORGIA DEFENSE BY SIDE — 2026 CHARTED PLAYS i",
+     "GEORGIA DEFENDERS TO WATCH i",
+     "WHAT TO EXPECT i",
+     "HOW TEXAS CALLS IT pass calls by down and distance, 2026"
+    ]
+   },
+   {
+    "tab": "When Georgia has the ball",
+    "height": 2746,
+    "headings": [
+     "Passing & catching Georgia with the ball",
+     "PASS CHART i",
+     "MATCHUPS BY SIDE i",
+     "HOW TO ATTACK TEXAS i",
+     "TEXAS DEFENSE BY SIDE — 2026 CHARTED PLAYS i",
+     "TEXAS DEFENDERS TO WATCH i",
+     "WHAT TO EXPECT i",
+     "HOW GEORGIA CALLS IT pass calls by down and distance, 2026"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 870,
+    "headings": [
+     "SITUATIONS i",
+     "SPECIAL TEAMS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 1653,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Halftime Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 238,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 372,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 225,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 5032,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 2261,
+    "headings": [
+     "Passing & catching DET with the ball",
+     "PASS CHART i",
+     "DETROIT LIONS PASS CATCHERS VS ATLANTA FALCONS i",
+     "WHAT TO EXPECT i",
+     "HOW DET CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 2142,
+    "headings": [
+     "Passing & catching ATL with the ball",
+     "PASS CHART i",
+     "ATLANTA FALCONS PASS CATCHERS VS DETROIT LIONS i",
+     "WHAT TO EXPECT i",
+     "HOW ATL CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 588,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3",
+  "card": {
+   "height": 1725,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 42,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": -8
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4757,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "MIZ MISSOURI SEC",
+     "KU KANSAS Big 12",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 3198,
+    "headings": [
+     "Shooting Missouri with the ball",
+     "MISSOURI OFFENSE VS KANSAS DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · MISSOURI WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 3196,
+    "headings": [
+     "Shooting Kansas with the ball",
+     "KANSAS OFFENSE VS MISSOURI DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · KANSAS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1727,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 1849,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 83,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3734,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1921,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1907,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1300,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ }
+]

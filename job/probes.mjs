@@ -1018,6 +1018,10 @@ return {ok:Object.values(out).some(Boolean),out}` },
 const now=Date.now(),left=D.G.filter(g=>!g.completed&&g.startDate&&Date.parse(g.startDate)<Date.parse("2026-12-07")&&!/bowl|playoff/i.test(String(g.notes||"")));
 const M=await colSimRunA(3000);const rows=Object.values(M.by).filter(o=>o.cfp>0.001).sort((a,b)=>b.cfp-a.cfp).slice(0,20).map(o=>[o.t,+o.cfp.toFixed(3),+o.bye.toFixed(3),o.sd==null?null:+o.sd.toFixed(2),+o.champ.toFixed(3)]);
 return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" "+String(g.startDate).slice(0,10)).slice(0,20),proj:M.proj,rows}` },
+  /* (Dec 6) which NBA season the game plan's play types come from now (nbaStSeason), and the seasons on hand; read-only */
+  { name: "nbaptszn", page: "/cbb/", ready: "body", widths: [1280], settle: 15000, run: `const K=await loadNbaSt();if(!K||!K.s)return {ok:false};const S=nbaStSeason(K);
+const med=y=>{const T=Object.values((K.s[y]&&K.s[y].t)||{});const n=T.map(t=>Object.values(t.o||{}).reduce((a,v)=>a+v[0],0)).sort((a,b)=>a-b);return {teams:T.length,median:n[Math.floor(n.length/2)]||0}};
+return {ok:true,used:S&&S.y,seasons:Object.fromEntries(Object.keys(K.s).map(y=>[y,med(y)])),got:K.got}` },
   { name: "nbabust2-a", mod: "nbabust2", env: { PART: "a" } },   /* (Dec 6) basketball Data Busters list 2, NBA half: playoffs, spots, tankers */
   { name: "nbabust2-b", mod: "nbabust2", env: { PART: "b" } },   /* starters traded midseason (player box scores) */
   { name: "cbbrate", mod: "cbbrate" },

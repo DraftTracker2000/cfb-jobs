@@ -1,0 +1,618 @@
+[
+ {
+  "tag": "computer-fb-col",
+  "errs": [],
+  "note": "no game with a Full matchup"
+ },
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 2064,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "DETLions 8-3 Dan Campbell CoachScore 82 vs FalconsATL 3-8 Kevin Stefan"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "lnlink",
+     "data": "data-lnlink",
+     "h": 19,
+     "what": "Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 441,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 282,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec trbox",
+     "data": "",
+     "h": 197,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nref data-na data-nh data-done",
+     "h": 205,
+     "what": "OFFICIALS i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 2990,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 1568,
+    "headings": [
+     "Passing & catching DET with the ball",
+     "PASS CHART i",
+     "DETROIT LIONS PASS CATCHERS VS ATLANTA FALCONS i",
+     "WHAT TO EXPECT i",
+     "HOW DET CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 1581,
+    "headings": [
+     "Passing & catching ATL with the ball",
+     "PASS CHART i",
+     "ATLANTA FALCONS PASS CATCHERS VS DETROIT LIONS i",
+     "WHAT TO EXPECT i",
+     "HOW ATL CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 506,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 12:00 PM ET · 📺 SEC Network · Florida −32.5 · UVMVermont · John Becker · CoachScore 68 · Adj net -5.9 #256 · vs",
+  "card": {
+   "height": 2417,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 12:00 PM ET · 📺 SEC Network Florida −32.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "-5.9"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3759,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "UVM VERMONT Am. East",
+     "FLA FLORIDA SEC",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Vermont has the ball",
+    "height": 1478,
+    "headings": [
+     "Shooting Vermont with the ball",
+     "VERMONT OFFENSE VS FLORIDA DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · VERMONT WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Florida has the ball",
+    "height": 1696,
+    "headings": [
+     "Shooting Florida with the ball",
+     "FLORIDA OFFENSE VS VERMONT DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · FLORIDA WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1094,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 2131,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 2661,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 884,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-col",
+  "errs": [],
+  "note": "no game with a Full matchup"
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 2142,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "DETLions 8-3 Dan Campbell CoachScore 82 vs FalconsATL 3-8 Kevin Stefan"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "lnlink",
+     "data": "data-lnlink",
+     "h": 19,
+     "what": "Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 225,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 435,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 372,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec trbox",
+     "data": "",
+     "h": 220,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nref data-na data-nh data-done",
+     "h": 203,
+     "what": "OFFICIALS i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4628,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 2261,
+    "headings": [
+     "Passing & catching DET with the ball",
+     "PASS CHART i",
+     "DETROIT LIONS PASS CATCHERS VS ATLANTA FALCONS i",
+     "WHAT TO EXPECT i",
+     "HOW DET CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 2261,
+    "headings": [
+     "Passing & catching ATL with the ball",
+     "PASS CHART i",
+     "ATLANTA FALCONS PASS CATCHERS VS DETROIT LIONS i",
+     "WHAT TO EXPECT i",
+     "HOW ATL CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 588,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 12:00 PM ET · 📺 SEC Network · Florida −32.5 · UVMVermont · John Becker · CoachScore 68 · Adj net -5.9",
+  "card": {
+   "height": 2488,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 12:00 PM ET · 📺 SEC Network Florida −32.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "-5.9"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 5051,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "UVM VERMONT Am. East",
+     "FLA FLORIDA SEC",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Vermont has the ball",
+    "height": 2810,
+    "headings": [
+     "Shooting Vermont with the ball",
+     "VERMONT OFFENSE VS FLORIDA DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · VERMONT WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Florida has the ball",
+    "height": 3142,
+    "headings": [
+     "Shooting Florida with the ball",
+     "FLORIDA OFFENSE VS VERMONT DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · FLORIDA WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1726,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 2077,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 83,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3312,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1921,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1907,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1300,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ }
+]

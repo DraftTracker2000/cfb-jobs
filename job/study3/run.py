@@ -77,6 +77,8 @@ if FOCUS == 'tiers3':   # tier lines, part 3 (Nov 23, rule 15): the college play
     import tiers3; step('tiers3', tiers3.run, reg, log, D); print('tiers3 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'tiers2':   # tier lines for Data Busters (Nov 23, rule 15): the play-by-play momentum tests by tier
     import tiers2; step('tiers2', tiers2.run, reg, log, D); print('tiers2 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'db6':   # basketball Data Busters, college half (Dec 5 — the owner: "All 22 (Recommended)")
+    import busters6; step('db6', busters6.run, reg, log, D); print('db6 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db5d':   # settling Data Busters 24, 28 and 34 (Dec 5, the owner's pick "One rerun to settle them")
     import busters5; step('db5d', busters5.run_d, reg, log, D); print('db5d errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db5c':   # Data Busters 27 and 28 by tier (Dec 5)

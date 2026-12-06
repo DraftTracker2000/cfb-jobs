@@ -1,6 +1,6 @@
 # Full matchup pictures (job/matchshots.mjs, Dec 6): each Scores page's first Full matchup, every block in order with its height and first words,
 # a picture of the open card at computer and phone width, and that game's Scout report tabs. Read-only. Pictures and matchups.json come back as
-# the run's artifact.
+# the match-shots branch.
 name: Full matchup pictures
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         default: "/:col,/:pro,/cbb/:col,/cbb/:pro"
         type: string
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-24.04
@@ -27,7 +27,11 @@ jobs:
           JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
           RUNS: ${{ github.event.inputs.runs }}
         run: mkdir -p mshots && (node job/matchshots.mjs | tee mshots/log.txt || true)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: match-shots
-          path: mshots/
+      # the artifact host isn't reachable from the chats' workspace: the pictures go on the match-shots branch instead (as bc-shots does)
+      - name: Save the pictures on the match-shots branch
+        run: |
+          d="$(date -u +%Y%m%d-%H%M)"
+          git config user.name "match-shots"; git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin match-shots >/dev/null; then git fetch origin match-shots; git worktree add out origin/match-shots; cd out; git checkout -B match-shots origin/match-shots
+          else git worktree add --detach out; cd out; git checkout --orphan match-shots; git rm -rqf . ; git clean -fdq; fi
+          mkdir -p "$d" && cp "$GITHUB_WORKSPACE"/mshots/* "$d"/ && git add "$d" && git commit -qm "pictures $d" && git push origin match-shots

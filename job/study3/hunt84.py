@@ -202,7 +202,7 @@ def rows_for(T, S, keep):
             if nm.startswith(GAME) and bet != 'gov': continue
             for dr in (1, 0):
                 v = d[bet] if dr else 1 - d[bet]
-                keep.append(pd.DataFrame({'rule': f'{nm} → {LAB[(bet, dr)]}', 'season': d.season.values, 'tier': d.tier.values, 'r': v.values}))
+                keep.append(pd.DataFrame({'rule': f'{nm} → {LAB[(bet, dr)]}', 'season': d.season.values, 'tier': d.tier.values, 'r': v.values, **({'rnd': d.rnd.values} if 'rnd' in d.columns else {})}))
 
 def walk(R, out, lab, be=.524, n_min=40, show=12, min_prior=4):
     R = R.dropna(subset=['r']); R = R[(R.r == 0) | (R.r == 1)]
@@ -230,6 +230,7 @@ def walk(R, out, lab, be=.524, n_min=40, show=12, min_prior=4):
         rows.append((f.r.mean(), f'{k} · forward {rec(f)}, {f.Y.nunique()} seasons, last 3 {last3} [{tiers}] · all seasons {rec(x)}'))
     for _, s in sorted(rows, reverse=True)[:show]: out.append('  ' + s)
     if len(rows) > show: out.append(f'  … {len(rows) - show} more picked in 3+ seasons, all below the ones above')
+    return F
 
 def run(reg, log, D):
     out = []
@@ -259,3 +260,28 @@ def run(reg, log, D):
     walk(KP, out, 'NBA PLAYOFFS', n_min=30, show=20)
     for o in out: log(o)
     s_ = ' ‖ '.join(out); [print(f'::notice title=hunt84 {i + 1}::{s_[i * 3900:(i + 1) * 3900]}') for i in range((len(s_) + 3899) // 3900)]
+
+
+def run_r(reg, log, D):
+    """Dec 6 — the owner: "playoff and tournaments should be looked at as a whole and then by round". The playoff spots' walk-forward picks,
+    split by series round (each team's nth series of the season)."""
+    out = []
+    T = build(D, log); T, M = mismatch_rows(T)
+    X = T[T.line.notna()].copy(); XP = X[X.post].copy()
+    XP['pair'] = [tuple(sorted((a, b))) for a, b in zip(XP.team, XP.opp)]
+    st = XP.groupby(['season', 'pair']).dt.min()
+    def rnd(s, t, pr): return 1 + sum(1 for (s2, p2), d in st.items() if s2 == s and t in p2 and p2 != pr and d < st[(s, pr)])
+    XP['rnd'] = [rnd(s, t, pr) for s, t, pr in zip(XP.season, XP.team, XP.pair)]
+    out.append('playoff team-games by round: ' + ' · '.join(f'{r} {int((XP.rnd == r).sum())}' for r in (1, 2, 3, 4)))
+    one = XP.is_home; fav, dog = XP.exp >= .5, XP.exp <= -.5
+    SP = {'post|after a playoff loss (zig-zag)': XP.p_post.fillna(False).astype(bool) & (XP.p_margin < 0), 'post|after a playoff loss by 15+': XP.p_post.fillna(False).astype(bool) & (XP.p_margin <= -15),
+          'post|after a playoff win by 15+': XP.p_post.fillna(False).astype(bool) & (XP.p_margin >= 15), 'post|home underdog': XP.is_home & dog, 'post|favorite of 7+': XP.exp >= 7,
+          'post|underdog of 7+': XP.exp <= -7, 'post|game total': one, 'post|game 1 home favorite': (XP.sgame == 1) & XP.is_home & fav, 'post|game 7 home team': (XP.sgame == 7) & XP.is_home,
+          'post|game 7 total': one & (XP.sgame == 7), 'post|first round, top seed side (favorite of 8+)': (XP.sgame <= 7) & (XP.exp >= 8)}
+    kp = []; rows_for(XP, SP, kp); KP = pd.concat(kp, ignore_index=True)
+    F = walk(KP, out, 'NBA PLAYOFFS', n_min=30, show=20)
+    rec = lambda f: f'{int(f.r.sum())}-{int((1 - f.r).sum())} ({100 * f.r.mean():.1f}%)' if len(f) else '0-0'
+    RN = {1: 'first round', 2: 'second round', 3: 'conference finals', 4: 'Finals'}
+    for r, nm in RN.items(): out.append(f'NBA PLAYOFFS forward, {nm}: {rec(F[F.rnd == r])}')
+    for o in out: log(o)
+    s_ = ' ‖ '.join(out); [print(f'::notice title=hunt84r {i + 1}::{s_[i * 3900:(i + 1) * 3900]}') for i in range((len(s_) + 3899) // 3900)]

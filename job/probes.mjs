@@ -1007,6 +1007,10 @@ out.ok=out.ok.slice(0,60).join(", ");out.blocked=out.blocked.slice(0,40).join(",
   { name: "db29", mod: "db29" },
   { name: "nbabust-a", mod: "nbabust", env: { PART: "a" } },   /* (Dec 5) basketball Data Busters, NBA half: 11–16 */
   { name: "nbabust-b", mod: "nbabust", env: { PART: "b" } },   /* 19–22 */   /* (Dec 5) Data Busters 29: NBA rookies drafted by contenders, prediction first */   /* (Dec 5) the NBA history pack's shape, for Data Busters 29 */   /* (Dec 5) the rest piece in the basketball pick: with and without, blind, by tier */
+  /* (Dec 6) idea 66 milestones: CFBD's all-time records per program against the official totals (Wikipedia's list through 2025) — read only */
+  { name: "allwins", page: "/lab/", ready: "body", widths: [1280], settle: 12000, run: `const T=["Michigan","Ohio State","Alabama","Notre Dame","Texas","Oklahoma","Penn State","Nebraska","Georgia","USC","Tennessee","LSU","Clemson","Auburn","Texas A&M","West Virginia","Washington","Virginia Tech","Pittsburgh","Georgia Tech","Florida"];
+const out={};for(const t of T){const R=await api("/records?team="+encodeURIComponent(t)).catch(()=>null);if(!R||!R.length){out[t]=null;continue}let w=0,l=0,ti=0,y0=9999,y1=0,n=0;for(const r of R){const x=r.total||{};w+=+x.wins||0;l+=+x.losses||0;ti+=+x.ties||0;y0=Math.min(y0,+r.year);y1=Math.max(y1,+r.year);n++}out[t]={w,l,t:ti,y0,y1,n}}
+return {ok:Object.values(out).some(Boolean),out}` },
   { name: "nbabust2-a", mod: "nbabust2", env: { PART: "a" } },   /* (Dec 6) basketball Data Busters list 2, NBA half: playoffs, spots, tankers */
   { name: "nbabust2-b", mod: "nbabust2", env: { PART: "b" } },   /* starters traded midseason (player box scores) */
   { name: "cbbrate", mod: "cbbrate" },

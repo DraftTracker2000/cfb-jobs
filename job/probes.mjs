@@ -1006,9 +1006,9 @@ out.ok=out.ok.slice(0,60).join(", ");out.blocked=out.blocked.slice(0,40).join(",
   { name: "nbapeek", mod: "nbapeek" },
   { name: "db29", mod: "db29" },
   { name: "nbabust-a", mod: "nbabust", env: { PART: "a" } },   /* (Dec 5) basketball Data Busters, NBA half: 11–16 */
-  { name: "nbabust-b", mod: "nbabust", env: { PART: "b" } },
+  { name: "nbabust-b", mod: "nbabust", env: { PART: "b" } },   /* 19–22 */   /* (Dec 5) Data Busters 29: NBA rookies drafted by contenders, prediction first */   /* (Dec 5) the NBA history pack's shape, for Data Busters 29 */   /* (Dec 5) the rest piece in the basketball pick: with and without, blind, by tier */
   { name: "nbabust2-a", mod: "nbabust2", env: { PART: "a" } },   /* (Dec 6) basketball Data Busters list 2, NBA half: playoffs, spots, tankers */
-  { name: "nbabust2-b", mod: "nbabust2", env: { PART: "b" } },   /* starters traded midseason (player box scores) */   /* 19–22 */   /* (Dec 5) Data Busters 29: NBA rookies drafted by contenders, prediction first */   /* (Dec 5) the NBA history pack's shape, for Data Busters 29 */   /* (Dec 5) the rest piece in the basketball pick: with and without, blind, by tier */
+  { name: "nbabust2-b", mod: "nbabust2", env: { PART: "b" } },   /* starters traded midseason (player box scores) */
   { name: "cbbrate", mod: "cbbrate" },
   { name: "cbbrate-k10", mod: "cbbrate", env: { RATE_K: "10" } },
   { name: "cbbrate-k3", mod: "cbbrate", env: { RATE_K: "3", RATE_PULL: ".7" } },

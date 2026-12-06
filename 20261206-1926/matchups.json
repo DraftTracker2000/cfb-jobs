@@ -1,0 +1,706 @@
+[
+ {
+  "tag": "computer-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1698,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 272,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 150,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 1087
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3967,
+    "headings": []
+   },
+   {
+    "tab": "When Texas has the ball",
+    "height": 2005,
+    "headings": []
+   },
+   {
+    "tab": "When Georgia has the ball",
+    "height": 2056,
+    "headings": []
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 832,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 1589,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 3:04 · DET ball · 1st & 10 at DET 43 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 244,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 282,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 103
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3534,
+    "headings": []
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 1568,
+    "headings": []
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 1463,
+    "headings": []
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 506,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3 #22 · vs",
+  "card": {
+   "height": 1582,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3411,
+    "headings": []
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 1696,
+    "headings": []
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 1696,
+    "headings": []
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1116,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 1763,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 2661,
+    "headings": []
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1288,
+    "headings": []
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1288,
+    "headings": []
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 884,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1766,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 365,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 226,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 150,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4950,
+    "headings": []
+   },
+   {
+    "tab": "When Texas has the ball",
+    "height": 2695,
+    "headings": []
+   },
+   {
+    "tab": "When Georgia has the ball",
+    "height": 2746,
+    "headings": []
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 870,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 1653,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 72°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 2:00 · DET ball · 1st & 10 at ATL 42 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 238,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 372,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 225,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More on this game in the Scout report Every coaching split › Rest & tr"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 147
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4942,
+    "headings": []
+   },
+   {
+    "tab": "When DET has the ball",
+    "height": 2261,
+    "headings": []
+   },
+   {
+    "tab": "When ATL has the ball",
+    "height": 2142,
+    "headings": []
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 588,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3",
+  "card": {
+   "height": 1725,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 42,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4757,
+    "headings": []
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 3198,
+    "headings": []
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 3196,
+    "headings": []
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1727,
+    "headings": []
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 1849,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 83,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3312,
+    "headings": []
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1921,
+    "headings": []
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1907,
+    "headings": []
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1300,
+    "headings": []
+   }
+  ]
+ }
+]

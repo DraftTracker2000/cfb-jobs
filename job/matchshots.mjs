@@ -77,7 +77,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
             d.innerHTML = `<div class="sub" style="margin-bottom:6px">More on this game in the Scout report</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px">${[...new Set(moved)].map(x => `<span style="color:var(--accL);font-weight:800;font-size:13px">${x} ›</span>`).join("")}</div>`;
             close.parentNode.insertBefore(d, close);
             /* (1:47 pm) "the availability at the bottom of the bball": on basketball it sits last, just above the links */
-            if (/^\/cbb/.test(location.pathname) && window.__mavb && window.__mavb.parentNode === close.parentNode) close.parentNode.insertBefore(window.__mavb, d) }
+            if (/^\/cbb/.test(location.pathname) && window.__mavb) d.before(window.__mavb) }
           return { moved: [...new Set(moved)], height: Math.round(c.getBoundingClientRect().height) } });
         await wait(500); await p.locator("#mshot-open").screenshot({ path: `mshots/${tag}-mock.png` }).catch(e => R.errs.push("mock shot: " + e.message.slice(0, 100)));
         await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });

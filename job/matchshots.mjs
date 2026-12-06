@@ -51,7 +51,7 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
          most part can go to the scout report … mocks of all the sports side by side"): the same open card with the in-depth blocks taken out in
          this browser only, and one line of links to where they'd be in the Scout report */
       if (card && process.env.MOCK) {
-        R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|rest & travel|officials|common opponents|style matchup|efficiency matchup|series)\b/i, moved = [];
+        R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|rest & travel|officials|common opponents|style matchup|efficiency matchup)\b/i, moved = [];
           for (const h of [...c.querySelectorAll(".sect,.hmh,.h2hsec")]) { const t = h.innerText.trim().replace(/\s+/g, " "); const m = t.match(MOVE); if (!m) continue;
             const blk = h.closest("section.psec,[data-nref],[data-crest],[data-ccom],[data-csty],[data-h2ser],[data-cav]") || h.parentElement; if (!blk || !c.contains(blk) || blk === c || blk.style.display === "none") continue;
             blk.style.display = "none"; moved.push(m[1].replace(/^./, x => x.toUpperCase()).replace(/ vs /, " vs ").replace(/^Rest & travel$/i, "Rest & travel")) }

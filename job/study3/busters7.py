@@ -213,3 +213,85 @@ def run(reg, log, D):
     for k in sorted(out, key=lambda x: int(x[1:])):
         for l in out[k]: log(l)
         note(k, out[k])
+
+
+RN = {0: 'First Four', 1: 'round of 64', 2: 'round of 32', 3: 'Sweet 16', 4: 'Elite Eight', 5: 'Final Four', 6: 'title game'}
+
+def rounds(T):
+    """each NCAA game's round: the First Four is before the first round-of-64 game (seeds adding to 17); after that, a team's nth game is round n"""
+    N = T[T.ncaa].sort_values('date').copy(); r1 = N[(N.seed + N.oseed) == 17].groupby('season').date.min()
+    N['ff'] = np.array([bool(pd.notna(r1.get(s)) and d < r1.get(s) - pd.Timedelta(hours=12)) for d, s in zip(N.date, N.season)], dtype=bool)
+    M = N[~N.ff].copy(); M['rnd'] = M.groupby(['t', 'season']).cumcount() + 1
+    R = M.groupby('gid').rnd.max().to_dict(); R.update({g: 0 for g in N[N.ff].gid}); return R
+
+def run_b(reg, log, D):
+    """Dec 6, 1:26 am — the owner: "playoff and tournaments should be looked at as a whole and then by round". Every NCAA test of Dec 5–6, by round."""
+    import bbyears
+    B, T = games(); out = {}
+    f = lambda z: f'covered {cov(z.cv)} · {xw(z)}'
+    R = rounds(T); T['rnd'] = T.gid.map(R); N = T[T.ncaa].copy()
+    log('NCAA games by round: ' + ' · '.join(f'{RN[r]} {int((N.rnd == r).sum() / 2)}' for r in range(7)) + f' · no round {int(N.rnd.isna().sum())}')
+    def by_round(Z, fn, lab, o, groups=((1,), (2,), (3,), (4,), (5, 6))):
+        for g in groups:
+            z = Z[Z.rnd.isin(g)]; o.append(f'  {lab} · {" + ".join(RN[r] for r in g)}: {len(z)} · {fn(z)}')
+        z = Z[Z.rnd >= 3]; o.append(f'  {lab} · Sweet 16 on: {len(z)} · {fn(z)}')
+    # C5 under by round
+    try:
+        OU = totals(); B['ou'] = B.gid.map(OU); B['tot'] = B.hp + B.ap; B['rnd'] = B.gid.map(R)
+        Z = B[B.rnd.notna() & B.ou.notna()].copy(); Z['d'] = Z.tot - Z.ou
+        un = lambda x: f'{int((x.d < 0).sum())} unders – {int((x.d > 0).sum())} overs ({100 * (x.d < 0).sum() / max(1, (x.d != 0).sum()):.1f}% under, {x.d.mean():+.1f} points)'
+        o = [f'C5R NCAA GAMES AND THE TOTAL, BY ROUND: {len(Z)} games · all {un(Z)}']
+        for r in range(7): o.append(f'  {RN[r]}: {int((Z.rnd == r).sum())} · {un(Z[Z.rnd == r])}')
+        o.append(f'  Sweet 16 on: {un(Z[Z.rnd >= 3])}')
+        for lab, m in (('2014–2019', Z.season <= 2019), ('2021–2026', Z.season >= 2021)):
+            o.append(f'  {lab} · round of 64 {un(Z[m & (Z.rnd == 1)])} · round of 32 {un(Z[m & (Z.rnd == 2)])} · Sweet 16 on {un(Z[m & (Z.rnd >= 3)])}')
+        out['c5'] = o
+    except Exception as e: out['c5'] = [f'c5r failed: {e!r}']
+    # C6 home state, C8 glass dogs, C11 mid-majors
+    try:
+        g = frame('bb_games'); VS = dict(zip(pick(g, 'id').astype(str), g['state'].astype(str)))
+        T['vs'] = T.gid.map(VS); H = T[T.home & ~T.st.str.startswith('post') & T.vs.notna() & (T.vs != 'nan')]; hs = H.groupby('t').vs.agg(lambda x: x.value_counts().index[0])
+        N = T[T.ncaa].copy(); N['ins'] = np.array([(v == hs.get(t)) for v, t in zip(N.vs, N.t)], bool); N['oins'] = np.array([(v == hs.get(o_)) for v, o_ in zip(N.vs, N.o)], bool)
+        Z = N[N.ins & ~N.oins]; o = [f'C6R NCAA TEAMS IN THEIR HOME STATE, BY ROUND: all {len(Z)} · {f(Z)}']; by_round(Z, f, 'in its home state', o, ((0, 1), (2,), (3, 4, 5, 6))); out['c6'] = o
+    except Exception as e: out['c6'] = [f'c6r failed: {e!r}']
+    try:
+        rows = []
+        for path, Lb in answers('bb_tgames'):
+            for r in Lb or []:
+                if isinstance(r, dict): rows.append(pd.json_normalize(r).iloc[0].to_dict())
+        TB = pd.DataFrame(rows); col = lambda *ks: next((c for c in TB.columns if all(k.lower() in c.lower() for k in ks)), None)
+        poss = next((c for c in TB.columns if c.startswith('teamStats') and 'possessions' in c.lower()), None) or next((c for c in TB.columns if 'pace' in c.lower()), None)
+        tov = next((c for c in TB.columns if c.startswith('teamStats.turnovers') and c.endswith('total')), None) or next((c for c in TB.columns if c.startswith('teamStats.turnovers')), None)
+        TB['t'] = TB['teamId'].astype(str); TB['season'] = num(TB['season'])
+        TB['p'] = num(TB[poss]); TB['to'] = num(TB[tov]); TB['orb'] = num(TB[col('teamStats', 'rebounds', 'offensive')]); TB['odrb'] = num(TB[col('opponentStats', 'rebounds', 'defensive')])
+        S = TB.groupby(['t', 'season']).agg(p=('p', 'mean'), to=('to', 'sum'), pp=('p', 'sum'), orb=('orb', 'sum'), odrb=('odrb', 'sum')).reset_index()
+        S['tor'] = S.to / S.pp; S['orp'] = S.orb / (S.orb + S.odrb)
+        for k, c in (('pq', 'p'), ('tq', 'tor'), ('oq', 'orp')): S[k] = S.groupby('season')[c].transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False))
+        K = S.set_index(['t', 'season']); U = N[N.line > 0].copy()
+        for k in ('pq', 'tq', 'oq'): U[k] = [K[k].get((t, s), np.nan) for t, s in zip(U.t, U.season)]
+        for key, q, lab, nm in (('bb3', ('pq', 0), 'slowest third', '3R SLOW-TEMPO UNDERDOGS'), ('bb4', ('tq', 0), 'fewest turnovers', '4R CAREFUL UNDERDOGS'), ('c8', ('oq', 2), 'best on the glass', 'C8R GLASS-CRASHING UNDERDOGS')):
+            Z = U[U[q[0]] == q[1]]; o = [f'{nm} IN THE NCAA, BY ROUND ({lab}): all {len(Z)} · {f(Z)}']
+            by_round(Z, f, 'all', o, ((0, 1), (2,), (3, 4, 5, 6))); Zh = Z[Z.pw]; o.append(f'  high-majors: all {len(Zh)} · {f(Zh)}'); by_round(Zh, f, 'high-majors', o, ((0, 1), (2,), (3, 4, 5, 6)))
+            out[key] = o
+    except Exception as e: out['bb3'] = [f'3/4/8 by round failed: {e!r}']
+    try:
+        RW = T[~T.st.str.startswith('post') & ~T.pw & T.opw & ~T.home & ~T.neutral & (T.m > 0) & ~T.cg]; had = set(zip(RW.t, RW.season))
+        Z = N[~N.pw & np.array([(t, s) in had for t, s in zip(N.t, N.season)], bool)]; Zn = N[~N.pw & ~np.array([(t, s) in had for t, s in zip(N.t, N.season)], bool)]
+        o = [f'C11R MID-MAJORS WITH A ROAD WIN AT A HIGH-MAJOR, BY ROUND: all {len(Z)} · {f(Z)}']; by_round(Z, f, 'had it', o, ((0, 1), (2,), (3, 4, 5, 6))); by_round(Zn, f, 'didn\'t', o, ((0, 1), (2,), (3, 4, 5, 6))); out['c11'] = o
+    except Exception as e: out['c11'] = [f'c11r failed: {e!r}']
+    try:
+        s = frame('bb_stats')
+        A = pd.DataFrame({'pid': pick(s, 'athleteId').astype(str), 'season': num(pick(s, 'season', '_year')), 'tid': pick(s, 'teamId').astype(str), 'team': pick(s, 'team'), 'name': pick(s, 'name'), 'min': num(pick(s, 'minutes'))})
+        A = A[A['min'] > 0].sort_values('min', ascending=False).drop_duplicates(['pid', 'season'])
+        RO = bbyears.roster_rows(); RC = bbyears.recruits(); Fs = bbyears.first_season(A.pid, A.season, RO, RC); RC, rc = bbyears.link(A, Fs, RC, log)
+        RC = RC.sort_values(['stars', 'rating'], ascending=False).drop_duplicates('pid').set_index('pid')
+        A['f'] = A.pid.map(Fs); A['yr'] = A.season - A.f + 1; A['stars'] = A.pid.map(RC.stars); A['fr5'] = (A.yr == 1) & (A.stars >= 5)
+        sh = (A[A.fr5].groupby(['tid', 'season'])['min'].sum() / A.groupby(['tid', 'season'])['min'].sum()).fillna(0)
+        N['oad'] = [sh.get((t, s_), 0) for t, s_ in zip(N.t, N.season)]
+        Z = N[(N.oad >= .1) & (N.seed <= 4)]; Zn = N[(N.oad == 0) & (N.seed <= 4)]
+        o = [f'7R ONE-AND-DONE 1–4 SEEDS (five-star freshmen 10%+ of minutes), BY ROUND: all {len(Z)} · {f(Z)}']
+        by_round(Z, f, 'freshman-led', o, ((1,), (2,), (3,), (4, 5, 6))); by_round(Zn, f, 'no five-star freshmen', o, ((1,), (2,), (3,), (4, 5, 6))); out['bb7'] = o
+    except Exception as e: out['bb7'] = [f'7 by round failed: {e!r}']
+    for k in out:
+        for l in out[k]: log(l)
+        note(k + 'r', out[k])

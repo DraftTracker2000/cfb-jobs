@@ -79,6 +79,8 @@ if FOCUS == 'tiers2':   # tier lines for Data Busters (Nov 23, rule 15): the pla
     import tiers2; step('tiers2', tiers2.run, reg, log, D); print('tiers2 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db5e':   # bowls and each CFP round (Dec 6 — the owner: "as a whole and then by round")
     import busters5; step('db5e', busters5.run_e, reg, log, D); print('db5e errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'db7c2':   # tournament coaches by round again (Dec 6)
+    import busters7; step('db7c2', busters7.run_c2, reg, log, D); print('db7c2 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db7c':   # the older March boards by round (Dec 6 — the owner: "it should apply to all the data busters that it would cover")
     import busters7; step('db7c', busters7.run_c, reg, log, D); print('db7c errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db7b':   # list 2 and Dec 5 NCAA tests by round (Dec 6 — the owner, 1:26 am: "playoff and tournaments should be looked at as a whole and then by round")

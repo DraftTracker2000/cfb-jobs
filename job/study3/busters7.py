@@ -378,3 +378,34 @@ def run_c(reg, log, D):
     for k in out:
         for l in out[k]: log(l)
         note('c_' + k, out[k])
+
+
+def run_c2(reg, log, D):
+    """Tournament coaches by round again (Dec 6): the first run matched no coaches; log the coaches file's shape, match by team id or name."""
+    B, T = games(); f = lambda z: f'covered {cov(z.cv)} · {xw(z)}'
+    R = rounds(T); T['rnd'] = T.gid.map(R); N = T[T.ncaa & T.rnd.notna()].copy()
+    co = frame('bb_coaches', flat=False)
+    log('coaches columns: ' + ', '.join(map(str, co.columns))[:300])
+    r0 = co.iloc[0].to_dict() if len(co) else {}; s0 = (r0.get('seasons') or [None])[0]
+    log(f'first coach: {str({k: v for k, v in r0.items() if k != "seasons"})[:200]} · first season entry: {str(s0)[:300]}')
+    CO = {}
+    for _, r in co.iterrows():
+        nm = f"{r.get('firstName', '')} {r.get('lastName', '')}".strip() or str(r.get('name', ''))
+        for x in (r.get('seasons') or []):
+            if not isinstance(x, dict): continue
+            yr = x.get('season', x.get('year'))
+            if yr is None: continue
+            for key in (x.get('teamId'), x.get('team'), x.get('school')):
+                if key is not None: CO[(str(key), int(yr))] = nm
+    N['coach'] = [CO.get((t, int(s))) or CO.get((n, int(s))) for t, n, s in zip(N.t, N.tn, N.season)]
+    log(f'NCAA team-games with a coach: {int(N.coach.notna().sum())} of {len(N)}')
+    E = N[(N.season <= 2020) & N.cv.notna() & N.coach.notna()].groupby('coach').cv.agg(['mean', 'size']); E = E[E['size'] >= 4].sort_values('mean')
+    top, bot = list(E.tail(10).index), list(E.head(10).index)
+    L2 = N[(N.season >= 2021) & N.coach.notna()]
+    o = [f'TOURNAMENT COACHES, BY ROUND (tagged on 2015–20 NCAA games against the line, 4+ games: {len(E)} coaches; scored 2021–26)', f'  top 10: {", ".join(top)}', f'  bottom 10: {", ".join(bot)}']
+    for lab, S_ in (('top 10', set(top)), ('bottom 10', set(bot))):
+        Z = L2[L2.coach.isin(S_)]; o.append(f'  {lab} · all: {len(Z)} · {f(Z)}')
+        for g in ((0, 1), (2,), (3,), (4, 5, 6)):
+            z = Z[Z.rnd.isin(g)]; o.append(f'  {lab} · {" + ".join(RN[r] for r in g)}: {len(z)} · {f(z)}')
+    for l in o: log(l)
+    note('c_coach2', o)

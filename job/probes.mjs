@@ -1024,9 +1024,9 @@ return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" 
   /* (Dec 6, 6:02 pm — the owner's screenshot of Dolphins–Broncos mid-game: "vs", Lines "Spread · now DEN −16.5 · no opening line"): does each of
      today's NFL cards find its live game, and what line does the card read? Read-only. */
   { name: "nflcardlv", page: "/", ready: "body", widths: [1280], settle: 8000, run: `const G=await nflGames(),L=await nflLive();if(!G)return {ok:false};
-const day=new Date().toISOString().slice(0,10),WK=nflWeekGames(G);
+const pend=G.filter(g=>g.season===CURYEAR&&g.homeScore==null&&!(g.week>0&&false)).slice(0,40);
 return {ok:true,liveKeys:Object.entries(L.by||{}).map(([k,x])=>k+" "+x.st+" q"+x.q+" "+x.clock+" line "+JSON.stringify(x.line)+" open "+JSON.stringify(x.open)+" close "+JSON.stringify(x.close)),
- cards:WK.filter(g=>g.homeScore==null||String(g.gameday||g.date||"").slice(0,10)===day).slice(0,20).map(g=>{const x=nflLiveX(g,L),NL=nflLines(g,x);return {g:g.away+"@"+g.home,id:g.id,found:!!x,st:x&&x.st,center:nflCenterHTML(g,L).replace(/<[^>]*>/g," ").slice(0,40),spread:g.spread,total:g.total,ml:[g.awayML,g.homeML],NL}})}` },
+ cards:pend.filter(g=>nflLiveX(g,L)||g.home==="DEN"||g.away==="DEN"||g.home==="MIA"||g.away==="MIA").map(g=>{const x=nflLiveX(g,L),NL=nflLines(g,x);return {g:g.away+"@"+g.home,id:g.id,found:!!x,st:x&&x.st,center:nflCenterHTML(g,L).replace(/<[^>]*>/g," ").slice(0,40),spread:g.spread,total:g.total,ml:[g.awayML,g.homeML],NL}})}` },
   { name: "cbbatsck", mod: "cbbatsck" },   /* (Dec 6) college hoops: last season against the spread → this season, on our own lines, by tier */
   { name: "nbaptszn", page: "/cbb/", ready: "body", widths: [1280], settle: 15000, run: `const K=await loadNbaSt();if(!K||!K.s)return {ok:false};const S=nbaStSeason(K);
 const med=y=>{const T=Object.values((K.s[y]&&K.s[y].t)||{});const n=T.map(t=>Object.values(t.o||{}).reduce((a,v)=>a+v[0],0)).sort((a,b)=>a-b);return {teams:T.length,median:n[Math.floor(n.length/2)]||0}};

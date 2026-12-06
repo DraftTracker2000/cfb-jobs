@@ -295,3 +295,86 @@ def run_b(reg, log, D):
     for k in out:
         for l in out[k]: log(l)
         note(k + 'r', out[k])
+
+
+def run_c(reg, log, D):
+    """Dec 6 — the older March boards by round: three-point-heavy teams, free-throw underdogs, March chaos, experience, last year's tournament
+    minutes, tournament coaches. Against the closing line (2014 on) and the wins it expected; seeds from the brackets."""
+    import bbyears
+    B, T = games(); out = {}
+    f = lambda z: f'covered {cov(z.cv)} · {xw(z)}'
+    R = rounds(T); T['rnd'] = T.gid.map(R); N = T[T.ncaa & T.rnd.notna()].copy()
+    RG = ((0, 1), (2,), (3,), (4, 5, 6))
+    def by_round(Z, fn, lab, o):
+        for g in RG:
+            z = Z[Z.rnd.isin(g)]; o.append(f'  {lab} · {" + ".join(RN[r] for r in g)}: {len(z)} · {fn(z)}')
+    # chaos: the worse seed's win rate, each round
+    try:
+        Z = N[N.seed.notna() & N.oseed.notna() & (N.seed > N.oseed)]
+        o = [f'CHAOS BY ROUND (the worse seed, games between different seeds): {len(Z)}']
+        for r in range(1, 7):
+            z = Z[Z.rnd == r]; o.append(f'  {RN[r]}: worse seed won {int((z.m > 0).sum())} of {len(z)} ({100 * (z.m > 0).mean():.1f}%) · {xw(z)}')
+        out['chaos'] = o
+    except Exception as e: out['chaos'] = [f'chaos failed: {e!r}']
+    # three-point share and free-throw % from the team box scores
+    try:
+        rows = []
+        for path, Lb in answers('bb_tgames'):
+            for r in Lb or []:
+                if isinstance(r, dict): rows.append(pd.json_normalize(r).iloc[0].to_dict())
+        TB = pd.DataFrame(rows); col = lambda *ks: next((c for c in TB.columns if all(k.lower() in c.lower() for k in ks)), None)
+        ex_ = lambda c: c if c in TB.columns else None
+        c3a, cfa, cftm, cfta = ex_('teamStats.threePointFieldGoals.attempted'), ex_('teamStats.fieldGoals.attempted'), ex_('teamStats.freeThrows.made'), ex_('teamStats.freeThrows.attempted')
+        log(f'box: 3pa={c3a} fga={cfa} ftm={cftm} fta={cfta}')
+        TB['t'] = TB['teamId'].astype(str); TB['season'] = num(TB['season'])
+        for k, c in (('a3', c3a), ('fa', cfa), ('ftm', cftm), ('fta', cfta)): TB[k] = num(TB[c]) if c else np.nan
+        S = TB.groupby(['t', 'season']).agg(a3=('a3', 'sum'), fa=('fa', 'sum'), ftm=('ftm', 'sum'), fta=('fta', 'sum')).reset_index()
+        S['r3'] = S.a3 / S.fa; S['ft'] = S.ftm / S.fta; S['q3'] = S.groupby('season').r3.transform(lambda x: pd.qcut(x.rank(method='first'), 4, labels=False)); K = S.set_index(['t', 'season'])
+        N['q3'] = [K.q3.get((t, s), np.nan) for t, s in zip(N.t, N.season)]
+        Z = N[N.q3 == 3]; o = [f'THREE-HEAVY TEAMS IN THE NCAA, BY ROUND (heaviest quarter): all {len(Z)} · {f(Z)}']; by_round(Z, f, 'all', o); by_round(Z[Z.pw], f, 'high-majors', o)
+        z = N[N.q3 == 0]; o.append(f'  lightest quarter · all: {f(z)}'); by_round(z, f, 'lightest', o); out['three'] = o
+        N['ft'] = [K.ft.get((t, s), np.nan) for t, s in zip(N.t, N.season)]; N['oft'] = [K.ft.get((t, s), np.nan) for t, s in zip(N.o, N.season)]
+        U = N[(N.seed - N.oseed >= 3) & (N.ft - N.oft >= .03)]
+        o = [f'FREE-THROW UNDERDOGS, BY ROUND (seeded 3+ lines worse, 3+ points better at the line): {len(U)} · upsets {int((U.m > 0).sum())} · {f(U)}']; by_round(U, f, 'all', o); by_round(U[U.pw & U.opw], f, 'high-major vs high-major', o); out['ft'] = o
+    except Exception as e: out['three'] = [f'three/ft failed: {e!r}']
+    # experience and last year's tournament minutes
+    try:
+        s = frame('bb_stats')
+        A = pd.DataFrame({'pid': pick(s, 'athleteId').astype(str), 'season': num(pick(s, 'season', '_year')), 'tid': pick(s, 'teamId').astype(str), 'team': pick(s, 'team'), 'name': pick(s, 'name'), 'min': num(pick(s, 'minutes'))})
+        A = A[A['min'] > 0].sort_values('min', ascending=False).drop_duplicates(['pid', 'season'])
+        RO = bbyears.roster_rows(); RC = bbyears.recruits(); Fs = bbyears.first_season(A.pid, A.season, RO, RC)
+        A['f'] = A.pid.map(Fs); A['prior'] = (A.season - A.f).clip(lower=0)
+        ex = A.dropna(subset=['prior']).groupby(['tid', 'season']).apply(lambda d: np.average(d.prior, weights=d['min']))
+        ncaa_ts = set(zip(N.t, N.season))
+        # a player's team last season
+        last = A.set_index(['pid', 'season']).tid; A['ltid'] = [last.get((p, s - 1)) for p, s in zip(A.pid, A.season)]
+        A['lastncaa'] = np.array([(lt, s - 1) in ncaa_ts if isinstance(lt, str) else False for lt, s in zip(A.ltid, A.season)], dtype=bool)
+        tm = A[A.lastncaa].groupby(['tid', 'season'])['min'].sum(); tot = A.groupby(['tid', 'season'])['min'].sum(); tshare = (tm / tot).fillna(0)
+        N['ex'] = [ex.get((t, s), np.nan) for t, s in zip(N.t, N.season)]
+        N['xq'] = N.groupby('season').ex.transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False) if x.notna().sum() >= 3 else np.nan)
+        o = [f'EXPERIENCE, BY ROUND (minutes-weighted prior seasons, thirds within each tournament)']
+        for q, lab in ((2, 'most experienced'), (0, 'least experienced')):
+            Z = N[N.xq == q]; o.append(f'  {lab} · all: {len(Z)} · {f(Z)}'); by_round(Z, f, lab, o)
+        out['exp'] = o
+        N['ts'] = [tshare.get((t, s), 0) for t, s in zip(N.t, N.season)]; N['ots'] = [tshare.get((t, s), 0) for t, s in zip(N.o, N.season)]
+        Z = N[(N.ts - N.ots) >= .25]
+        o = [f'LAST YEAR\'S TOURNAMENT MINUTES, BY ROUND (the side with 25+ points more of its minutes from players on last year\'s NCAA teams): {len(Z)} · {f(Z)}']; by_round(Z, f, 'more experienced side', o); by_round(Z[Z.pw], f, 'high-majors', o); out['tmin'] = o
+    except Exception as e:
+        import traceback; out['exp'] = [f'experience failed: {e!r} ' + ' | '.join(traceback.format_exc().splitlines()[-9:])[:1500]]
+    # tournament coaches: tagged on 2015–20 NCAA games against the line (4+ games), scored on 2021–26 by round
+    try:
+        co = frame('bb_coaches', flat=False); CO = {}
+        for _, r in co.iterrows():
+            for x in (r.get('seasons') or []): CO[(str(x.get('teamId')), int(x.get('season')))] = f"{r.get('firstName', '')} {r.get('lastName', '')}".strip()
+        N['coach'] = [CO.get((t, int(s))) for t, s in zip(N.t, N.season)]
+        E = N[(N.season <= 2020) & N.cv.notna() & N.coach.notna()].groupby('coach').cv.agg(['mean', 'size']); E = E[E['size'] >= 4].sort_values('mean')
+        top, bot = set(E.tail(10).index), set(E.head(10).index)
+        L2 = N[(N.season >= 2021) & N.coach.notna()]
+        o = [f'TOURNAMENT COACHES, BY ROUND (tagged on 2015–20, 4+ games: {len(E)} coaches; scored 2021–26). top: {", ".join(sorted(top))}']
+        for lab, S_ in (('top 10', top), ('bottom 10', bot)):
+            Z = L2[L2.coach.isin(S_)]; o.append(f'  {lab} · all: {len(Z)} · {f(Z)}'); by_round(Z, f, lab, o)
+        out['coach'] = o
+    except Exception as e: out['coach'] = [f'coaches failed: {e!r}']
+    for k in out:
+        for l in out[k]: log(l)
+        note('c_' + k, out[k])

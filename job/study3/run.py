@@ -77,6 +77,8 @@ if FOCUS == 'tiers3':   # tier lines, part 3 (Nov 23, rule 15): the college play
     import tiers3; step('tiers3', tiers3.run, reg, log, D); print('tiers3 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'tiers2':   # tier lines for Data Busters (Nov 23, rule 15): the play-by-play momentum tests by tier
     import tiers2; step('tiers2', tiers2.run, reg, log, D); print('tiers2 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'db7c':   # the older March boards by round (Dec 6 — the owner: "it should apply to all the data busters that it would cover")
+    import busters7; step('db7c', busters7.run_c, reg, log, D); print('db7c errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db7b':   # list 2 and Dec 5 NCAA tests by round (Dec 6 — the owner, 1:26 am: "playoff and tournaments should be looked at as a whole and then by round")
     import busters7; step('db7b', busters7.run_b, reg, log, D); print('db7b errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db7':   # basketball Data Busters list 2, college half (Dec 6 — the owner, 1:02 am: "run the data busters you listed")

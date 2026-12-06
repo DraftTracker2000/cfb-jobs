@@ -13,7 +13,10 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
     const p = await ctx.newPage(); const errs = [];
     /* the phone pass runs on a typical 4G connection (9 Mbit/s down, 150 ms round trip), so the first-visit times mean something */
     if (W < 800) { try { const cdp = await ctx.newCDPSession(p); await cdp.send("Network.enable"); await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 }) } catch (e) { } }
-    p.on("pageerror", e => errs.push(e.message));
+    /* Dec 6 (the owner, 10:14 am: "i keep getting look failed alerts" — "insertAdjacentHTML … has no parent" with nothing saying where): each script
+       error now carries the view it happened on and where in the code */
+    let cur = "first load";
+    p.on("pageerror", e => errs.push(`${e.message} [on ${cur}] at ${String(e.stack || "").split("\n").slice(1, 3).map(x => x.trim()).join(" ← ").slice(0, 240)}`));
     /* the page cookie the sign-in page would trade the token for, so the first visit lands on the page asked for (Oct 11) */
     await ctx.addCookies([{ name: "cfbs", value: token, url: site }]);
     await ctx.addInitScript(t => {
@@ -45,6 +48,7 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
       const n2 = await p.evaluate(() => typeof NAV !== "undefined" && typeof navGo === "function" && !!document.getElementById("n2nav"));
       const steps = n2 ? await p.evaluate(() => { const o = []; for (const lg of ["col", "pro"]) { o.push([lg, "HOME", "", (lg === "pro" ? "Pros" : "College") + " · Home"]); for (const sec in NAV[lg] || {}) for (const [c, l] of NAV[lg][sec]) o.push([lg, sec, c, (lg === "pro" ? "Pros" : "College") + " · " + String(l).replace(/<[^>]+>/g, "").replace(/&amp;/g, "&")]) } return o }) : VIEWS;
       for (const st of steps) {
+        cur = n2 ? st[3] : `tab ${st[0]} view ${st[1]}`;
         const r = await p.evaluate(async ([t, s, n2]) => {
           const w = ms => new Promise(r => setTimeout(r, ms));
           let tb, seg = [];
@@ -65,7 +69,7 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
         for (const o of r.out) problems.push(`${W}px · ${r.name}: ${o}`);
       }
     } catch (e) { problems.push(`${W}px: couldn't finish (${e.message.slice(0, 600)})`) }
-    for (const e of [...new Set(errs)].slice(0, 5)) problems.push(`${W}px · script error: ${e.slice(0, 160)}`);
+    for (const e of [...new Set(errs)].slice(0, 5)) problems.push(`${W}px · script error: ${e.slice(0, 480)}`);
     await ctx.close();
   }
   log(`look check: ${views} views, ${problems.length} problem${problems.length === 1 ? "" : "s"}`);

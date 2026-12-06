@@ -1027,6 +1027,15 @@ return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" 
 const pend=G.filter(g=>g.season===CURYEAR&&g.homeScore==null&&!(g.week>0&&false)).slice(0,40);
 return {ok:true,liveKeys:Object.entries(L.by||{}).map(([k,x])=>k+" "+x.st+" q"+x.q+" "+x.clock+" line "+JSON.stringify(x.line)+" open "+JSON.stringify(x.open)+" close "+JSON.stringify(x.close)),
  cards:pend.filter(g=>nflLiveX(g,L)||g.home==="DEN"||g.away==="DEN"||g.home==="MIA"||g.away==="MIA").map(g=>{const x=nflLiveX(g,L),NL=nflLines(g,x);return {g:g.away+"@"+g.home,id:g.id,found:!!x,st:x&&x.st,center:nflCenterHTML(g,L).replace(/<[^>]*>/g," ").slice(0,40),spread:g.spread,total:g.total,ml:[g.awayML,g.homeML],NL}})}` },
+  /* (Dec 6, 6:48 pm — the owner: "chargers are now eliminated. first team. can you see that?") the standings' marks, worked out as the page does. Read-only. */
+  { name: "nfleliml", page: "/", ready: "body", widths: [1280], settle: 8000, run: `const G=await nflGames();const X={};for(const g of G)if(g.season===CURYEAR&&g.type==="REG"&&g.homeScore!=null){for(const [t,f,a] of [[g.home,g.homeScore,g.awayScore],[g.away,g.awayScore,g.homeScore]]){const o=X[t]=X[t]||{w:0,l:0,t:0};f>a?o.w++:f<a?o.l++:o.t++}}
+const L={};for(const g of G)if(g.season===CURYEAR&&g.type==="REG"&&g.homeScore==null)for(const t of [g.home,g.away])L[t]=(L[t]||0)+1;
+const T=Object.keys(X),mn=t=>X[t].w+.5*X[t].t,mx=t=>mn(t)+(L[t]||0),cf=t=>NFL_DIV_OF[t].slice(0,3),dv=t=>NFL_DIV_OF[t];
+const winsAlone=t=>{const conf=T.filter(u=>u!==t&&cf(u)===cf(t)),riv=conf.filter(u=>dv(u)===dv(t));return {noDiv:riv.some(u=>mn(u)>mx(t)),ahead:conf.filter(u=>mn(u)>mx(t)).length}};
+const r=await fetch("/api/pack/p2000_nflclinch",{headers:{Authorization:"Bearer "+TOKEN}});const CP=r.ok?await r.json():null;
+const fin=(h,a)=>G.find(g=>g.season===CURYEAR&&g.type==="REG"&&CP&&g.week===CP.week&&g.home===h&&g.away===a);
+const lac=["LAC"].map(t=>({t,rec:X[t],left:L[t],winsAlone:winsAlone(t),done:CP&&CP.done&&CP.done[t],lines:CP&&(CP.lines||[]).filter(x=>x[0]===t).map(([t,k,sets])=>({k,sets:sets.map(S=>S.map(([h,a,w])=>{const g=fin(h,a);return [h,a,w,g?g.awayScore+"-"+g.homeScore:"not final"]}))}))}));
+return {ok:true,pack:CP&&{at:new Date(CP.at).toISOString(),season:CP.season,week:CP.week,nLines:(CP.lines||[]).length,eDone:Object.entries(CP.done||{}).filter(([k,v])=>/e/.test(v)).map(x=>x[0]),eLines:(CP.lines||[]).filter(x=>x[1]==="e").map(x=>x[0])},lac,afcWest:["DEN","KC","LV","LAC"].map(t=>[t,X[t],L[t]])}` },
   { name: "cbbatsck", mod: "cbbatsck" },   /* (Dec 6) college hoops: last season against the spread → this season, on our own lines, by tier */
   { name: "nbaptszn", page: "/cbb/", ready: "body", widths: [1280], settle: 15000, run: `const K=await loadNbaSt();if(!K||!K.s)return {ok:false};const S=nbaStSeason(K);
 const med=y=>{const T=Object.values((K.s[y]&&K.s[y].t)||{});const n=T.map(t=>Object.values(t.o||{}).reduce((a,v)=>a+v[0],0)).sort((a,b)=>a-b);return {teams:T.length,median:n[Math.floor(n.length/2)]||0}};

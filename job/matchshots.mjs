@@ -61,19 +61,23 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
              report") the NBA keeps Head coaches; Last season and How they play go */
           { const lab = [...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Last season$/i.test((e.innerText || "").trim()));
             if (lab) { let row = lab.closest("tr,div"); const hide = []; for (let x = row; x; x = x.nextElementSibling) { if (x !== row && /^Head to head/i.test((x.innerText || "").trim())) break; hide.push(x) }
-              if (hide.length > 1) { hide.forEach(x => x.style.display = "none"); moved.push("Last season", "How they play") } }
+              /* (1:47 pm — "the records should still be with the records") the record row stays in the box; the rest of last season and How they play go */
+              const keep = x => x === row || /(^|\n)\s*Record\s*(\n|$)/.test(x.innerText || "") && !/Points|rating/i.test(x.innerText || "");
+              const h2 = hide.filter(x => !keep(x)); if (h2.length) { h2.forEach(x => x.style.display = "none"); moved.push("How they play") } }
             for (const e of c.querySelectorAll("div,p")) if (!e.children.length || e.querySelectorAll("*").length < 3) { const t = (e.innerText || "").trim(); if (/^[A-Z][a-z]{2} \d{1,2}, \d{2}: /.test(t) && e.offsetHeight) { e.style.display = "none"; moved.push("Past meetings") } } }
           for (const e of c.querySelectorAll("[data-cfg]")) if (e.offsetHeight) { e.style.display = "none"; moved.push("Defense tags") }
           /* (1:10 pm) "the availability can go below the records box" · "every books line should just be across from the Lines label" */
           { const ah = [...c.querySelectorAll(".sect,.hmh")].find(h => /availability/i.test(h.innerText || "")), av = ah && (ah.closest("[data-cav]") || ah.parentElement);
             const rec = c.querySelector(".h2hgrid.h2hats,.h2hgrid") || ([...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Head to head$/i.test((e.innerText || "").trim())) || {}).parentElement;
             let rb = rec; while (rb && rb.parentElement && !rb.parentElement.contains(av)) rb = rb.parentElement;   /* the records box at the level where the two sit side by side */
-            if (av && rb && av !== c && !av.contains(rb)) { let ab = av; while (ab.parentElement && ab.parentElement !== rb.parentElement) ab = ab.parentElement; if (ab.parentElement === rb.parentElement && ab !== rb) rb.after(ab) } }
+            if (av && rb && av !== c && !av.contains(rb)) { let ab = av; while (ab.parentElement && ab.parentElement !== rb.parentElement) ab = ab.parentElement; if (ab.parentElement === rb.parentElement && ab !== rb) { rb.after(ab); window.__mavb = ab } } }
           { const L = c.querySelector(".lnwrap .sect, .lnwrap .hmh") || [...c.querySelectorAll(".sect,.hmh")].find(h => /^lines\b/i.test((h.innerText || "").trim())), b = c.querySelector(".lnlink"); if (L && b) { L.style.display = "flex"; L.style.alignItems = "center"; b.style.cssText += ";margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12.5px;padding:0;width:auto;background:none;border:0"; L.appendChild(b) } }
           const close = c.querySelector(".h2hmore.on");
           if (moved.length && close) { const d = document.createElement("div"); d.style.cssText = "margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card2)";
             d.innerHTML = `<div class="sub" style="margin-bottom:6px">More on this game in the Scout report</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px">${[...new Set(moved)].map(x => `<span style="color:var(--accL);font-weight:800;font-size:13px">${x} ›</span>`).join("")}</div>`;
-            close.parentNode.insertBefore(d, close) }
+            close.parentNode.insertBefore(d, close);
+            /* (1:47 pm) "the availability at the bottom of the bball": on basketball it sits last, just above the links */
+            if (/^\/cbb/.test(location.pathname) && window.__mavb && window.__mavb.parentNode === close.parentNode) close.parentNode.insertBefore(window.__mavb, d) }
           return { moved: [...new Set(moved)], height: Math.round(c.getBoundingClientRect().height) } });
         await wait(500); await p.locator("#mshot-open").screenshot({ path: `mshots/${tag}-mock.png` }).catch(e => R.errs.push("mock shot: " + e.message.slice(0, 100)));
         await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });

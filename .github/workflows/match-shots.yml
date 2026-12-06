@@ -8,6 +8,9 @@ on:
       runs:
         default: "/:col,/:pro,/cbb/:col,/cbb/:pro"
         type: string
+      mock:
+        default: ""
+        type: string
 permissions:
   contents: write
 jobs:
@@ -26,6 +29,7 @@ jobs:
       - env:
           JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
           RUNS: ${{ github.event.inputs.runs }}
+          MOCK: ${{ github.event.inputs.mock }}
         run: mkdir -p mshots && (node job/matchshots.mjs | tee mshots/log.txt || true)
       # the artifact host isn't reachable from the chats' workspace: the pictures go on the match-shots branch instead (as bc-shots does)
       - name: Save the pictures on the match-shots branch

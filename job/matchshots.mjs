@@ -27,7 +27,12 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
       await p.evaluate(lg => navGo(lg, "H2H", "games"), lg);
       for (let i = 0; i < 60; i++) { if (await p.evaluate(() => !!document.querySelector(".h2hlist>.h2hg .h2hmore")).catch(() => false)) break; await wait(1000) }
       /* the first game not yet played that has a Full matchup; else the first one */
-      const pick = await p.evaluate(() => { const C = [...document.querySelectorAll(".h2hlist>.h2hg")].filter(c => c.querySelector(".h2hmore")); const c = C.find(c => !/Final/i.test(c.textContent)) || C[0]; if (!c) return null; c.id = c.id || "mshot-card"; c.querySelector(".h2hmore").click(); return { id: c.id, head: c.innerText.split("\n").slice(0, 6).join(" · ").slice(0, 160) } });
+      let pick = await p.evaluate(() => { const C = [...document.querySelectorAll(".h2hlist>.h2hg")].filter(c => c.querySelector(".h2hmore")); const c = C.find(c => !/Final/i.test(c.textContent)) || C[0]; if (!c) return null; c.id = c.id || "mshot-card"; c.querySelector(".h2hmore").click(); return { id: c.id, head: c.innerText.split("\n").slice(0, 6).join(" · ").slice(0, 160) } });
+      for (let back = 1; !pick && back <= 3; back++) {   /* Dec 6: no college football game had one this week — go back a week at a time */
+        const went = await p.evaluate(back => { const w = document.getElementById("h2hwk"); if (!w) return false; const i = w.selectedIndex - back; if (i < 0) return false; w.selectedIndex = i; w.dispatchEvent(new Event("change", { bubbles: true })); return w.value }, back);
+        if (!went) break; R.week = went;
+        for (let i = 0; i < 40; i++) { await wait(1000); if (await p.evaluate(() => !!document.querySelector(".h2hlist>.h2hg .h2hmore")).catch(() => false)) break }
+        pick = await p.evaluate(() => { const C = [...document.querySelectorAll(".h2hlist>.h2hg")].filter(c => c.querySelector(".h2hmore")); const c = C[0]; if (!c) return null; c.id = c.id || "mshot-card"; c.querySelector(".h2hmore").click(); return { id: c.id, head: c.innerText.split("\n").slice(0, 6).join(" · ").slice(0, 160) } }) }
       if (!pick) { R.note = "no game with a Full matchup"; OUT.push(R); await p.close(); continue }
       R.game = pick.head; await wait(15000);   /* the blocks fill in after the frame */
       const card = await p.evaluate(() => { const c = document.querySelector(".h2hlist>.h2hg.open") || document.getElementById("mshot-card"); if (!c) return null;
@@ -40,7 +45,25 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
         walk(c, 0);
         return { height: Math.round(b.height), blocks } });
       R.card = card;
+      await p.evaluate(() => { for (const e of document.querySelectorAll("body *")) { const c = getComputedStyle(e).position; if ((c === "fixed" || c === "sticky") && !e.closest("#mshot-open")) e.style.visibility = "hidden" } });
       if (card) await p.locator("#mshot-open").screenshot({ path: `mshots/${tag}-full.png` }).catch(e => R.errs.push("shot: " + e.message.slice(0, 100)));
+      /* MOCK (Dec 6, 12:30 pm — the owner: "i want the things that are surface level and the keys to the game to stay but the in-depth stuff for the
+         most part can go to the scout report … mocks of all the sports side by side"): the same open card with the in-depth blocks taken out in
+         this browser only, and one line of links to where they'd be in the Scout report */
+      if (card && process.env.MOCK) {
+        R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|rest & travel|officials|common opponents|style matchup|efficiency matchup|series)\b/i, moved = [];
+          for (const h of [...c.querySelectorAll(".sect,.hmh,.h2hsec")]) { const t = h.innerText.trim().replace(/\s+/g, " "); const m = t.match(MOVE); if (!m) continue;
+            const blk = h.closest("section.psec,[data-nref],[data-crest],[data-ccom],[data-csty],[data-h2ser],[data-cav]") || h.parentElement; if (!blk || !c.contains(blk) || blk === c || blk.style.display === "none") continue;
+            blk.style.display = "none"; moved.push(m[1].replace(/^./, x => x.toUpperCase()).replace(/ vs /, " vs ").replace(/^Rest & travel$/i, "Rest & travel")) }
+          for (const e of c.querySelectorAll("[data-cfg]")) if (e.offsetHeight) { e.style.display = "none"; moved.push("Defense tags") }
+          const close = c.querySelector(".h2hmore.on");
+          if (moved.length && close) { const d = document.createElement("div"); d.style.cssText = "margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card2)";
+            d.innerHTML = `<div class="sub" style="margin-bottom:6px">More on this game in the Scout report</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px">${[...new Set(moved)].map(x => `<span style="color:var(--accL);font-weight:800;font-size:13px">${x} ›</span>`).join("")}</div>`;
+            close.parentNode.insertBefore(d, close) }
+          return { moved: [...new Set(moved)], height: Math.round(c.getBoundingClientRect().height) } });
+        await wait(500); await p.locator("#mshot-open").screenshot({ path: `mshots/${tag}-mock.png` }).catch(e => R.errs.push("mock shot: " + e.message.slice(0, 100)));
+        await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });
+      }
       /* that game's Scout report */
       const opened = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta"); if (!b) return false; b.click(); return true });
       if (opened) { try { await p.waitForSelector("#md .sv3tabs", { timeout: 60000 }); await wait(9000);

@@ -62,9 +62,11 @@ export async function run() {
       "after a 20+ loss, 2018 on": sum(nxt.filter(x => x.pm <= -20 && x.g.y >= 2018).map(x => x.g)) };
     /* n2 Game 1 road winners */
     const po0 = {}; for (const g of P) if (!po0[g.y] || g.d < po0[g.y]) po0[g.y] = g.d; for (const s of series) s.r1 = day(s.L[0].d) - day(po0[s.y]) < 9;
+    for (const s of series) { const t = s.L[0].t; s.round = 1 + series.filter(x => x.y === s.y && x !== s && (x.L[0].t === t || x.L[0].o === t) && x.L[0].d < s.L[0].d).length }
     const rw = series.filter(s => s.g1win !== s.g1home), hw = series.filter(s => s.g1win === s.g1home);
     out.n2_game1 = { "road team won Game 1": `${rw.length} series · went on to win ${pc(rw.filter(s => s.win === s.g1win).length, rw.length)}`, "home team won Game 1": `${hw.length} · won the series ${pc(hw.filter(s => s.win === s.g1home).length, hw.length)}`,
       "home team overall (higher seed)": `won ${pc(series.filter(s => s.win === s.g1home).length, series.length)} of series`, "road Game 1 winners, first round": `${pc(rw.filter(s => s.r1 && s.win === s.g1win).length, rw.filter(s => s.r1).length)} of ${rw.filter(s => s.r1).length}`, "later rounds": `${pc(rw.filter(s => !s.r1 && s.win === s.g1win).length, rw.filter(s => !s.r1).length)} of ${rw.filter(s => !s.r1).length}`,
+      "by round": Object.fromEntries([1, 2, 3, 4].map(r => { const R = rw.filter(s => s.round === r), H = hw.filter(s => s.round === r); return [["first round", "second round", "conference finals", "Finals"][r - 1], `road won Game 1 in ${R.length} of ${R.length + H.length} · went on to win ${R.filter(s => s.win === s.g1win).length} (${pc(R.filter(s => s.win === s.g1win).length, R.length)}) · home teams that won Game 1 won ${pc(H.filter(s => s.win === s.g1home).length, H.length)} · ${R.sort((a, b) => b.y - a.y).map(s => `${s.y} ${s.g1win} ${s.win === s.g1win ? "won" : "lost"}`).join(", ")}`] })),
       "road Game 1 winners since 2015": `${pc(rw.filter(s => s.y >= 2015 && s.win === s.g1win).length, rw.filter(s => s.y >= 2015).length)} of ${rw.filter(s => s.y >= 2015).length}`,
       latest: rw.sort((a, b) => b.y - a.y).slice(0, 8).map(s => `${s.y} ${s.g1win} ${s.win === s.g1win ? "won" : "lost"} the series`).join(" · ") };
     /* n3 the first home game after a road trip */

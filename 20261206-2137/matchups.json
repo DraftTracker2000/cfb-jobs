@@ -1,0 +1,224 @@
+[
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97",
+  "card": {
+   "height": 1007,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ PHI −3.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q1 2:12 · ARI ball · 1st & 10 at PHI 30 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "ldd",
+     "data": "data-nldd data-g data-h data-a data-sp data-ou data-done",
+     "h": 631,
+     "what": "WIN CHANCE i"
+    },
+    {
+     "d": 0,
+     "cls": "fold pregf",
+     "data": "",
+     "h": 56,
+     "what": "Before the game ▾ our call, keys, records, coaches"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3585,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "🔥 REVENGE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When PHI has the ball",
+    "height": 1581,
+    "headings": [
+     "Passing & catching PHI with the ball",
+     "PASS CHART i",
+     "PHILADELPHIA EAGLES PASS CATCHERS VS ARIZONA CARDINALS i",
+     "WHAT TO EXPECT i",
+     "HOW PHI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ARI has the ball",
+    "height": 1463,
+    "headings": [
+     "Passing & catching ARI with the ball",
+     "PASS CHART i",
+     "ARIZONA CARDINALS PASS CATCHERS VS PHILADELPHIA EAGLES i",
+     "WHAT TO EXPECT i",
+     "HOW ARI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 506,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97",
+  "card": {
+   "height": 987,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ PHI −3.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q1 2:12 · ARI ball · 2nd & 9 at PHI 29 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "ldd",
+     "data": "data-nldd data-g data-h data-a data-sp data-ou data-done",
+     "h": 618,
+     "what": "WIN CHANCE i"
+    },
+    {
+     "d": 0,
+     "cls": "fold pregf",
+     "data": "",
+     "h": 57,
+     "what": "Before the game ▾ our call, keys, records, coaches"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 5132,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "🔥 REVENGE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When PHI has the ball",
+    "height": 2261,
+    "headings": [
+     "Passing & catching PHI with the ball",
+     "PASS CHART i",
+     "PHILADELPHIA EAGLES PASS CATCHERS VS ARIZONA CARDINALS i",
+     "WHAT TO EXPECT i",
+     "HOW PHI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ARI has the ball",
+    "height": 2142,
+    "headings": [
+     "Passing & catching ARI with the ball",
+     "PASS CHART i",
+     "ARIZONA CARDINALS PASS CATCHERS VS PHILADELPHIA EAGLES i",
+     "WHAT TO EXPECT i",
+     "HOW ARI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 588,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ }
+]

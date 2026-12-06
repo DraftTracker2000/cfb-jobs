@@ -1,0 +1,8 @@
+computer-fb-col: Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia · 2773 px, 15 blocks · scout tabs no Scout report button in the card
+computer-fb-pro: Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82 · 2101 px, 13 blocks · scout tabs no Scout report button in the card
+computer-bb-col: Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3 #22 · vs · 2035 px, 3 blocks · scout tabs no Scout report button in the card
+computer-bb-pro: Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @ · 2131 px, 3 blocks · scout tabs no Scout report button in the card
+phone-fb-col: Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia · 2926 px, 15 blocks · scout tabs no Scout report button in the card
+phone-fb-pro: Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82 · 2179 px, 13 blocks · scout tabs no Scout report button in the card
+phone-bb-col: Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3 · 2156 px, 3 blocks · scout tabs no Scout report button in the card
+phone-bb-pro: Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @ · 2077 px, 3 blocks · scout tabs no Scout report button in the card

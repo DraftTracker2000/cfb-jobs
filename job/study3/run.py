@@ -103,6 +103,8 @@ if FOCUS == 'hunt85':   # follow-ups on four college debates (Nov 28 — the own
     import hunt85; step('hunt85', hunt85.run, reg, log, D); print('hunt85 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db8b':   # interim bowl coaches with the postseason lines (Dec 6)
     import busters8; step('db8b', busters8.run_b, reg, log, D); print('db8b errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'db8c':   # the college betting leads split by years (Dec 6)
+    import busters8; step('db8c', busters8.run_c, reg, log, D); print('db8c errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db9':   # betting Data Busters, college basketball (Dec 6)
     import busters9; step('db9', busters9.run, reg, log, D); print('db9 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'db8':   # betting Data Busters, college football (Dec 6)

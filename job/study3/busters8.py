@@ -144,3 +144,31 @@ def run_b(reg, log, D):
     I = T[T.interim].sort_values('season').tail(12); out.append('latest: ' + ', '.join(f"{t} {y} ({'W' if m > 0 else 'L'}, {'covered' if cv == 1 else 'no'})" for t, y, m, cv in zip(I.team, I.season, I.margin, I.cv)))
     for o in out: log('[DB8B] ' + o)
     s = ' ‖‖ '.join(out); [print(f'::notice title=db8b {i + 1}::{s[i * 3900:(i + 1) * 3900]}') for i in range((len(s) + 3899) // 3900)]
+
+def run_c(reg, log, D):
+    """the first run's leads split by years (2004-2014 vs 2015 on) — week 1 totals, line moves at power programs, rivalry totals"""
+    import io, contextlib
+    G, T, CO, TS = cfb_base.build()
+    T = T[T.both_fbs].dropna(subset=['exp']).copy(); T['season'] = T.season.astype(int)
+    T['pw'] = [power(c, t, y) for c, t, y in zip(T.conf, T.team, T.season)]; T['opw'] = [power(c, t, y) for c, t, y in zip(T.oconf, T.opp, T.season)]
+    l = frame('cf_lines', flat=False); X = {}
+    for gid, L in zip(pick(l, 'id'), pick(l, 'lines')):
+        if not isinstance(L, list) or not L: continue
+        def av(k):
+            v = [x.get(k) for x in L if x.get('provider') in ('consensus', 'Consensus') and x.get(k) not in (None, '')] or [x.get(k) for x in L if x.get(k) not in (None, '')]
+            try: return float(np.mean([float(a) for a in v])) if v else None
+            except Exception: return None
+        X[gid] = (av('spreadOpen'), av('overUnder'))
+    hm = G.set_index('gid').home.to_dict()
+    T['open'] = [None if not X.get(gd) or X[gd][0] is None else (-X[gd][0] if hm.get(gd) == t else X[gd][0]) for gd, t in zip(T.gid, T.team)]
+    T['ou'] = [(X.get(gd) or (None, None))[1] for gd in T.gid]; T['over'] = T.pf + T.pa - T.ou; T['cv'] = np.where(T.cover > 0, 1.0, np.where(T.cover < 0, 0.0, np.nan))
+    ats = lambda Z: (lambda z: f"{int(z.cv.sum())}-{int((1 - z.cv).sum())} ({100 * z.cv.mean():.1f}%) n {len(Z)}" if len(z) else '—')(Z.dropna(subset=['cv']))
+    ovr = lambda Z: (lambda z: f"over {int((z.over > 0).sum())}-{int((z.over < 0).sum())} ({100 * (z.over > 0).mean():.1f}%) n {len(Z)}" if len(z) else '—')(Z.dropna(subset=['over'])[lambda q: q.over != 0])
+    half = lambda Z, f: f"2004-14 {f(Z[Z.season <= 2014])} · 2015 on {f(Z[Z.season >= 2015])}"
+    one = lambda Z: Z.drop_duplicates('gid'); out = []
+    w1 = one(T[(T.week == 1) & T.stype.astype(str).str.startswith('reg')]); w2 = one(T[(T.week == 2) & T.stype.astype(str).str.startswith('reg')]); wl = one(T[(T.week >= 3) & T.stype.astype(str).str.startswith('reg')])
+    out.append(f"WEEK 1 TOTALS · {half(w1, ovr)} ‖ P vs P {half(w1[w1.pw & w1.opw], ovr)} ‖ G vs G {half(w1[~w1.pw & ~w1.opw], ovr)} ‖ P vs G {half(w1[w1.pw != w1.opw], ovr)} ‖ week 2 {half(w2, ovr)} ‖ week 3 on {half(wl, ovr)}")
+    M = T.dropna(subset=['open']).copy(); M['mv'] = M.exp - M.open; m = M[M.mv >= 1.5]
+    out.append(f"LINE MOVED TOWARD (1.5+) · power {half(m[m.pw], ats)} ‖ the rest {half(m[~m.pw], ats)} ‖ P vs P {half(m[m.pw & m.opw], ats)} ‖ seasons with open lines {sorted(M.season.unique().tolist())[:3]}…{M.season.max()}")
+    for o in out: log('[DB8C] ' + o)
+    s = ' ‖‖ '.join(out); [print(f'::notice title=db8c {i + 1}::{s[i * 3900:(i + 1) * 3900]}') for i in range((len(s) + 3899) // 3900)]

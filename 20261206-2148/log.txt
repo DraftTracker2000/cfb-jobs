@@ -1,0 +1,6 @@
+computer-fb-pro: Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97 · 1176 px, 10 blocks · scout tabs 4
+computer-bb-col: Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −5.5 · MIZMissouri · Dennis Gates · CoachScore 73 · Adj net +19.3 #24 · vs · 1502 px, 3 blocks · scout tabs 4
+computer-bb-pro: Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · PHXSuns · 10-11 · 51 · – · 72 · 476 px, 6 blocks · scout tabs 4
+phone-fb-pro: Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97 · 1172 px, 10 blocks · scout tabs 4
+phone-bb-col: Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −5.5 · MIZMissouri · Dennis Gates · CoachScore 73 · Adj net +19.3 · 1600 px, 3 blocks · scout tabs 4
+phone-bb-pro: Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · PHXSuns · 10-11 · 51 · – · 72 · 476 px, 6 blocks · scout tabs 4

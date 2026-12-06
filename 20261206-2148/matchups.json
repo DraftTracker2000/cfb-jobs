@@ -1,0 +1,658 @@
+[
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97",
+  "card": {
+   "height": 1176,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ PHI −3.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q1 0:33 · PHI ball · 1st & 10 at 50 Live stats ↗"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 281,
+     "what": "WIN CHANCE i"
+    },
+    {
+     "d": 1,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 142,
+     "what": "RIGHT NOW Every book's line ›"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 157,
+     "what": "THIS SPOT i"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 183,
+     "what": "WHO'S HOT"
+    },
+    {
+     "d": 0,
+     "cls": "fold pregf",
+     "data": "",
+     "h": 56,
+     "what": "Before the game ▾ our call, keys, records, coaches"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3585,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "🔥 REVENGE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When PHI has the ball",
+    "height": 1581,
+    "headings": [
+     "Passing & catching PHI with the ball",
+     "PASS CHART i",
+     "PHILADELPHIA EAGLES PASS CATCHERS VS ARIZONA CARDINALS i",
+     "WHAT TO EXPECT i",
+     "HOW PHI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ARI has the ball",
+    "height": 1463,
+    "headings": [
+     "Passing & catching ARI with the ball",
+     "PASS CHART i",
+     "ARIZONA CARDINALS PASS CATCHERS VS PHILADELPHIA EAGLES i",
+     "WHAT TO EXPECT i",
+     "HOW ARI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 506,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −5.5 · MIZMissouri · Dennis Gates · CoachScore 73 · Adj net +19.3 #24 · vs",
+  "card": {
+   "height": 1502,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −5.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "+19.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3411,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "MIZ MISSOURI SEC",
+     "KU KANSAS Big 12",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 1696,
+    "headings": [
+     "Shooting Missouri with the ball",
+     "MISSOURI OFFENSE VS KANSAS DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · MISSOURI WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 1696,
+    "headings": [
+     "Shooting Kansas with the ball",
+     "KANSAS OFFENSE VS MISSOURI DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · KANSAS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1116,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · PHXSuns · 10-11 · 51 · – · 72",
+  "card": {
+   "height": 476,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 26,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 45,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "bbsb live",
+     "data": "",
+     "h": 29,
+     "what": "● Halftime"
+    },
+    {
+     "d": 0,
+     "cls": "lvx",
+     "data": "",
+     "h": 117,
+     "what": "51"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "",
+     "h": 24,
+     "what": "📊 Live box score"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3024,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1288,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 884,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ · PHI −3.5 · PHIEagles · 4-7 · Nick Sirianni · CoachScore 97",
+  "card": {
+   "height": 1172,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 4:05 PM ET · ☀️ 63°F · 💨 5 mph 🏟️ PHI −3.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 15:00 · PHI ball · 2nd & 6 at ARI 46 Live stats ↗"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 279,
+     "what": "WIN CHANCE i"
+    },
+    {
+     "d": 1,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 137,
+     "what": "RIGHT NOW Every book's line ›"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 175,
+     "what": "THIS SPOT i"
+    },
+    {
+     "d": 1,
+     "cls": "psec",
+     "data": "",
+     "h": 181,
+     "what": "WHO'S HOT"
+    },
+    {
+     "d": 0,
+     "cls": "fold pregf",
+     "data": "",
+     "h": 57,
+     "what": "Before the game ▾ our call, keys, records, coaches"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 5132,
+    "headings": [
+     "See what moves it — every factor checked",
+     "KEYS TO THE GAME i",
+     "🔥 REVENGE GAME i",
+     "THE GAME IN FOUR NUMBERS",
+     "EFFICIENCY MATCHUP i",
+     "THE CONDITIONS — HEAD COACHES' RECORDS",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i",
+     "WHO'S HURT — AND WHO STEPS IN i"
+    ]
+   },
+   {
+    "tab": "When PHI has the ball",
+    "height": 2261,
+    "headings": [
+     "Passing & catching PHI with the ball",
+     "PASS CHART i",
+     "PHILADELPHIA EAGLES PASS CATCHERS VS ARIZONA CARDINALS i",
+     "WHAT TO EXPECT i",
+     "HOW PHI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "When ARI has the ball",
+    "height": 2142,
+    "headings": [
+     "Passing & catching ARI with the ball",
+     "PASS CHART i",
+     "ARIZONA CARDINALS PASS CATCHERS VS PHILADELPHIA EAGLES i",
+     "WHAT TO EXPECT i",
+     "HOW ARI CALLS IT i"
+    ]
+   },
+   {
+    "tab": "Situations & special teams",
+    "height": 588,
+    "headings": [
+     "SITUATIONS i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −5.5 · MIZMissouri · Dennis Gates · CoachScore 73 · Adj net +19.3",
+  "card": {
+   "height": 1600,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 42,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −5.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "+19.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches vs the spread",
+   "found": true,
+   "top": -8
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 4757,
+    "headings": [
+     "See what moves it — every factor checked",
+     "LINES",
+     "KEYS TO THE GAME i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE i",
+     "EACH TEAM · EFFICIENCY, TEMPO AND FORM",
+     "MIZ MISSOURI SEC",
+     "KU KANSAS Big 12",
+     "RECORDS & ATS · TEAM SPLITS · 2026–27",
+     "HEAD TO HEAD",
+     "HEAD COACHES VS THE SPREAD i",
+     "REST & TRAVEL i",
+     "OFFICIALS i All college referees ›",
+     "🚑 AVAILABILITY i"
+    ]
+   },
+   {
+    "tab": "When Missouri has the ball",
+    "height": 3198,
+    "headings": [
+     "Shooting Missouri with the ball",
+     "MISSOURI OFFENSE VS KANSAS DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · MISSOURI WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When Kansas has the ball",
+    "height": 3196,
+    "headings": [
+     "Shooting Kansas with the ball",
+     "KANSAS OFFENSE VS MISSOURI DEFENSE",
+     "SHOT DIET",
+     "BOTH CHARTS, WHOLE SEASON",
+     "GAME PLAN · KANSAS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1727,
+    "headings": [
+     "LATE AND CLOSE i",
+     "CLOSERS · CLUTCH, 2026–27 i",
+     "BY HALF · THE SEASON",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · PHXSuns · 10-11 · 51 · – · 72",
+  "card": {
+   "height": 476,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 26,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 45,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "bbsb live",
+     "data": "",
+     "h": 29,
+     "what": "● Halftime"
+    },
+    {
+     "d": 0,
+     "cls": "lvx",
+     "data": "",
+     "h": 119,
+     "what": "51"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "",
+     "h": 25,
+     "what": "📊 Live box score"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "jump": {
+   "target": "Head coaches",
+   "found": true,
+   "top": 0
+  },
+  "scout": [
+   {
+    "tab": "At a glance",
+    "height": 3721,
+    "headings": [
+     "See what moves it",
+     "LINES i",
+     "THE GAME IN FOUR NUMBERS i",
+     "STARTING FIVES VS THIS DEFENSE · THIS SEASON i",
+     "THE NUMBERS · SUNS VS ROCKETS",
+     "HEAD COACHES",
+     "REST & TRAVEL i",
+     "OFFICIALS i All NBA referees ›",
+     "🚑 AVAILABILITY i",
+     "WHAT'S AT STAKE"
+    ]
+   },
+   {
+    "tab": "When the Suns have the ball",
+    "height": 1921,
+    "headings": [
+     "Shooting Suns with the ball",
+     "PHOENIX SUNS OFFENSE VS HOUSTON ROCKETS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · SUNS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "When the Rockets have the ball",
+    "height": 1907,
+    "headings": [
+     "Shooting Rockets with the ball",
+     "HOUSTON ROCKETS OFFENSE VS PHOENIX SUNS DEFENSE",
+     "SHOOTING PROFILE · LAST SEASON",
+     "GAME PLAN · ROCKETS WITH THE BALL i"
+    ]
+   },
+   {
+    "tab": "Situations & rotation",
+    "height": 1300,
+    "headings": [
+     "LATE AND CLOSE · LAST SEASON",
+     "HIS MAN i",
+     "MOST-USED FIVE",
+     "HUSTLE",
+     "SIZE AND THE ROTATION FOR THIS GAME i"
+    ]
+   }
+  ]
+ }
+]

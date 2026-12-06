@@ -51,17 +51,25 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
          most part can go to the scout report … mocks of all the sports side by side"): the same open card with the in-depth blocks taken out in
          this browser only, and one line of links to where they'd be in the Scout report */
       if (card && process.env.MOCK) {
-        R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|head coaches|rest & travel|officials|common opponents|style matchup|efficiency matchup)\b/i, moved = [];
+        R.mock = await p.evaluate(() => { const c = document.getElementById("mshot-open"); const MOVE = /^(head coaches vs the spread|rest & travel|officials|common opponents|style matchup|efficiency matchup)\b/i, moved = [];
           for (const h of [...c.querySelectorAll(".sect,.hmh,.h2hsec")]) { const t = h.innerText.trim().replace(/\s+/g, " "); const m = t.match(MOVE); if (!m) continue;
             const blk = h.closest("section.psec,[data-nref],[data-crest],[data-ccom],[data-csty],[data-h2ser],[data-cav]") || h.parentElement; if (!blk || !c.contains(blk) || blk === c || blk.style.display === "none") continue;
             blk.style.display = "none"; moved.push(m[1].toLowerCase().replace(/^./, x => x.toUpperCase())) }
           /* the NBA's numbers block: the season record and head to head stay; "How they play" (ratings, shooting, pace) and the list of past
              meetings go to the report's "The numbers" */
-          { const lab = [...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^How they play$/i.test((e.innerText || "").trim()));
+          /* (1:10 pm — the owner: "current coaching stats are better than the last season stats, but the how they play for sure goes to the scout
+             report") the NBA keeps Head coaches; Last season and How they play go */
+          { const lab = [...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Last season$/i.test((e.innerText || "").trim()));
             if (lab) { let row = lab.closest("tr,div"); const hide = []; for (let x = row; x; x = x.nextElementSibling) { if (x !== row && /^Head to head/i.test((x.innerText || "").trim())) break; hide.push(x) }
-              if (hide.length > 1) { hide.forEach(x => x.style.display = "none"); moved.push("How they play") } }
+              if (hide.length > 1) { hide.forEach(x => x.style.display = "none"); moved.push("Last season", "How they play") } }
             for (const e of c.querySelectorAll("div,p")) if (!e.children.length || e.querySelectorAll("*").length < 3) { const t = (e.innerText || "").trim(); if (/^[A-Z][a-z]{2} \d{1,2}, \d{2}: /.test(t) && e.offsetHeight) { e.style.display = "none"; moved.push("Past meetings") } } }
           for (const e of c.querySelectorAll("[data-cfg]")) if (e.offsetHeight) { e.style.display = "none"; moved.push("Defense tags") }
+          /* (1:10 pm) "the availability can go below the records box" · "every books line should just be across from the Lines label" */
+          { const ah = [...c.querySelectorAll(".sect,.hmh")].find(h => /availability/i.test(h.innerText || "")), av = ah && (ah.closest("[data-cav]") || ah.parentElement);
+            const rec = c.querySelector(".h2hgrid.h2hats,.h2hgrid") || ([...c.querySelectorAll("*")].find(e => e.children.length === 0 && /^Head to head$/i.test((e.innerText || "").trim())) || {}).parentElement;
+            let rb = rec; while (rb && rb.parentElement && !rb.parentElement.contains(av)) rb = rb.parentElement;   /* the records box at the level where the two sit side by side */
+            if (av && rb && av !== c && !av.contains(rb)) { let ab = av; while (ab.parentElement && ab.parentElement !== rb.parentElement) ab = ab.parentElement; if (ab.parentElement === rb.parentElement && ab !== rb) rb.after(ab) } }
+          { const L = c.querySelector(".lnwrap .sect, .lnwrap .hmh"), b = c.querySelector(".lnlink"); if (L && b) { L.style.display = "flex"; L.style.alignItems = "center"; b.style.cssText += ";margin:0 0 0 auto;text-transform:none;letter-spacing:0;font-size:12.5px;padding:0;width:auto;background:none;border:0"; L.appendChild(b) } }
           const close = c.querySelector(".h2hmore.on");
           if (moved.length && close) { const d = document.createElement("div"); d.style.cssText = "margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card2)";
             d.innerHTML = `<div class="sub" style="margin-bottom:6px">More on this game in the Scout report</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px">${[...new Set(moved)].map(x => `<span style="color:var(--accL);font-weight:800;font-size:13px">${x} ›</span>`).join("")}</div>`;

@@ -496,3 +496,57 @@ def run_d(reg, log, D):
     for k in sorted(out):
         for l in out[k]: log(l)
         note(k, out[k])
+
+
+def run_e(reg, log, D):
+    """Dec 6 — the owner, 1:26 am: "playoff and tournaments should be looked at as a whole and then by round". Bowls vs each College Football
+    Playoff round, for the bowl layoff (22), late-season form (23) and title game losers in the playoff (25). CFP rounds by date within each
+    season: the National Championship last, the two games before it the semifinals, then four quarterfinals and four first-round games (2024 on)."""
+    G, T, CO, TS = cfb()
+    g0 = frame('cf_games'); extra = pd.DataFrame({'gid': pick(g0, 'id'), 'notes': pick(g0, 'notes').astype(str)}).drop_duplicates('gid'); T = T.merge(extra, on='gid', how='left')
+    et = T.dt.dt.tz_convert('America/New_York')
+    T['ccg'] = T.stype.astype(str).str.startswith('reg') & ((T.notes.str.contains('Championship', case=False, na=False)) | (T.conf_game & (et.dt.month == 12) & np.where(T.season == 2020, (et.dt.day >= 18) & (et.dt.day <= 20), et.dt.day <= 10)))
+    ccg = T[T.ccg]; lost = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m < 0}; won = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m > 0}
+    R = T[T.both_fbs & T.stype.astype(str).str.startswith('reg')]
+    PL = postlines(); hm = dict(zip(G.gid, G.home))
+    P = T[T.both_fbs & T.stype.astype(str).str.startswith('post')].copy()
+    P['cover'] = P.margin - pd.Series([(PL.get(g) if hm.get(g) == t else (-PL[g] if g in PL else np.nan)) for g, t in zip(P.gid, P.team)], index=P.index)
+    nt = P[P.notes.str.contains('National Championship', case=False, na=False)]; ntt = {(t, s) for t, s in zip(nt.team, nt.season)}
+    semi = set(P[np.array([(t, s) in ntt for t, s in zip(P.team, P.season)], dtype=bool) & ~P.notes.str.contains('National Championship', case=False, na=False) & (P.season <= 2023)].gid)
+    P['cfp'] = (P.notes.str.contains('Playoff|National Championship', case=False, na=False) | P.gid.isin(semi)) & (P.season >= 2014)
+    RD = {}
+    for s, d in P[P.cfp].drop_duplicates('gid').sort_values('dt').groupby('season'):
+        ids = list(d.gid)[::-1]   # latest first
+        for i, g in enumerate(ids): RD[g] = 'title game' if i == 0 else 'semifinal' if i <= 2 else 'quarterfinal' if i <= 6 else 'first round'
+    P['rd'] = [RD.get(g, 'bowl') if c else 'bowl' for g, c in zip(P.gid, P.cfp)]
+    RO = ['bowl', 'first round', 'quarterfinal', 'semifinal', 'title game']
+    log('CFP games by round: ' + ' · '.join(f'{r} {P[P.rd == r].gid.nunique()}' for r in RO))
+    f = lambda z: f'{len(z)} · covered {cov(z.cover)} won {su(z.margin)}'
+    # 22 layoff
+    AL = T.sort_values('dt'); last = {}; prev = []
+    for g, t, s, d, st in zip(AL.gid, AL.team, AL.season, AL.dt, AL.stype.astype(str)):
+        if st.startswith('post'): prev.append((g, t, last.get((t, s)))); last[(t, s)] = d
+        else: last[(t, s)] = d
+    LD = {(g, t): d for g, t, d in prev}
+    P['rest'] = [((dd - LD[(g, t)]).days if LD.get((g, t)) is not None and pd.notna(dd) else np.nan) for g, t, dd in zip(P.gid, P.team, P.dt)]
+    op = P[['gid', 'team', 'rest']].rename(columns={'team': 'opp', 'rest': 'orest'}); P = P.merge(op, on=['gid', 'opp'], how='left'); P['gap'] = P.rest - P.orest
+    Z = P[P.cover.notna() & P.rest.notna()]
+    o = [f'22R BOWL LAYOFF BY ROUND (the team with 7+ more days off than its opponent; days since its last game, playoff games included)']
+    for r in RO: o.append(f'  {r}: 7+ more days off {f(Z[(Z.rd == r) & (Z.gap >= 7)])} · 7+ fewer {f(Z[(Z.rd == r) & (Z.gap <= -7)])}')
+    tiers(Z[(Z.rd == 'bowl') & (Z.gap >= 7)], lambda z: f'covered {cov(z.cover)} won {su(z.margin)}', 'bowls, 7+ more days off', o)
+    # 23 late form
+    RS = R[R.cover.notna()].sort_values('dt'); form = {}
+    for (t, s), d in RS.groupby(['team', 'season']):
+        if len(d) >= 8: form[(t, s)] = (d.cover.tail(4).mean(), d.cover.mean())
+    Z = P[P.cover.notna()].copy(); Z['l4'] = [form.get((t, s), (np.nan,) * 2)[0] for t, s in zip(Z.team, Z.season)]; Z['all'] = [form.get((t, s), (np.nan,) * 2)[1] for t, s in zip(Z.team, Z.season)]
+    oz = Z[['gid', 'team', 'l4', 'all']].rename(columns={'team': 'opp', 'l4': 'ol4', 'all': 'oall'}); Z = Z.merge(oz, on=['gid', 'opp'], how='left').dropna(subset=['l4', 'ol4']); Z['hot'] = (Z.l4 - Z.ol4) >= 7
+    o2 = [f'23R LATE-SEASON FORM BY ROUND (last 4 games beat the line by 7+ more a game than the opponent\'s)']
+    for r in RO: o2.append(f'  {r}: hotter finish {f(Z[(Z.rd == r) & Z.hot])}')
+    # 25 title game losers by round
+    C = P[P.cfp].copy(); C['grp'] = ['lost its title game' if (t, s) in lost else ('won its title game' if (t, s) in won else 'no title game') for t, s in zip(C.team, C.season)]
+    o3 = [f'25R TITLE GAME LOSERS IN THE PLAYOFF, BY ROUND ({C.gid.nunique()} CFP games)']
+    for r in RO[1:]:
+        z = C[C.rd == r]; o3.append(f'  {r}: ' + ' · '.join(f'{k} {f(zz)}' for k, zz in z.groupby('grp')))
+    for k, L in (('db22r', o), ('db23r', o2), ('db25r', o3)):
+        for l in L: log(l)
+        note(k, L)

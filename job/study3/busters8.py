@@ -117,3 +117,30 @@ def run(reg, log, D):
     four('B9 week 1 favorites', w1[w1.exp > 0]); four('B9 week 1 underdogs', w1[w1.exp < 0]); four('B9 week 1 totals', one(w1), ovr, False)
     for o in out: log('[DB8] ' + o)
     s = ' ‖‖ '.join(out); [print(f'::notice title=db8 {i + 1}::{s[i * 3900:(i + 1) * 3900]}') for i in range((len(s) + 3899) // 3900)]
+
+def run_b(reg, log, D):
+    """B1 again with the postseason lines (cf_plines): the first run read regular-season lines only, so bowls had no spread"""
+    from busters5 import postlines
+    G, T, CO, TS = cfb_base.build(); sp = postlines(); hm = G.set_index('gid').home.to_dict()
+    T = T[T.both_fbs & T.stype.astype(str).str.startswith('post')].copy(); T['season'] = T.season.astype(int)
+    T['exp'] = [None if gd not in sp else (sp[gd] if hm.get(gd) == t else -sp[gd]) for gd, t in zip(T.gid, T.team)]
+    T = T.dropna(subset=['exp']).copy()
+    if not len(T): log('[DB8B] no bowl games with a postseason line'); return
+    T['cover'] = T.margin - T.exp; T['cv'] = np.where(T.cover > 0, 1.0, np.where(T.cover < 0, 0.0, np.nan))
+    T['pw'] = [power(c, t, y) for c, t, y in zip(T.conf, T.team, T.season)]; T['opw'] = [power(c, t, y) for c, t, y in zip(T.oconf, T.opp, T.season)]
+    T['mu'] = np.where(T.pw & T.opw, 'P vs P', np.where(~T.pw & ~T.opw, 'G vs G', 'P vs G'))
+    c = frame('cf_info', flat=False); rows = []
+    for _, x in c.iterrows():
+        nm = f"{x.get('firstName', '')} {x.get('lastName', '')}".strip()
+        for s in x['seasons'] if isinstance(x.get('seasons'), list) else []: rows.append((s.get('school'), s.get('year'), nm, s.get('games') or 0))
+    C = pd.DataFrame(rows, columns=['team', 'season', 'coach', 'cg']); C = C[C.cg > 0]
+    many = C.groupby(['team', 'season']).size(); inter = {k for k in many[many >= 2].index if C[(C.team == k[0]) & (C.season == k[1])].cg.min() <= 2}
+    T['interim'] = np.array([(t, y) in inter for t, y in zip(T.team, T.season)], dtype=bool)
+    ats = lambda Z: (lambda z: f"{int(z.cv.sum())}-{int((1 - z.cv).sum())} ({100 * z.cv.mean():.1f}%), {Z.cover.mean():+.2f} beyond the line, won {int((Z.margin > 0).sum())}-{int((Z.margin < 0).sum())}, n {len(Z)}" if len(z) else '—')(Z.dropna(subset=['cv']))
+    out = [f'bowl and playoff games with a line: {len(T) // 2} · interim-coached team-games {int(T.interim.sum())}']
+    for lab, Z in (('interim coach', T[T.interim]), ('every other bowl team', T[~T.interim]), ('interim coach as the underdog', T[T.interim & (T.exp < 0)]), ('interim coach as the favorite', T[T.interim & (T.exp > 0)])):
+        n = len(Z) or 1
+        out.append(f"{lab}: everyone {ats(Z)} ‖ power {ats(Z[Z.pw])} [{100 * Z.pw.sum() / n:.0f}%] ‖ the rest {ats(Z[~Z.pw])} ‖ " + ' · '.join(f"{m} {ats(Z[Z.mu == m])}" for m in ['P vs P', 'G vs G', 'P vs G']))
+    I = T[T.interim].sort_values('season').tail(12); out.append('latest: ' + ', '.join(f"{t} {y} ({'W' if m > 0 else 'L'}, {'covered' if cv == 1 else 'no'})" for t, y, m, cv in zip(I.team, I.season, I.margin, I.cv)))
+    for o in out: log('[DB8B] ' + o)
+    s = ' ‖‖ '.join(out); [print(f'::notice title=db8b {i + 1}::{s[i * 3900:(i + 1) * 3900]}') for i in range((len(s) + 3899) // 3900)]

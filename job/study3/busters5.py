@@ -341,16 +341,20 @@ def run_b(reg, log, D):
     PL = postlines(); hm = dict(zip(G.gid, G.home))
     P = T[T.both_fbs & T.stype.astype(str).str.startswith('post')].copy()
     P['cover'] = P.margin - pd.Series([(PL.get(g) if hm.get(g) == t else (-PL[g] if g in PL else np.nan)) for g, t in zip(P.gid, P.team)], index=P.index)
-    cfp = P[P.notes.str.contains('Playoff|National Championship', case=False, na=False) & (P.season >= 2014)].copy()
+    # the four-team years' semifinals carry a bowl's name in CFBD's notes, not "Playoff": a semifinal is the title game teams' other bowl game that season
+    nt = P[P.notes.str.contains('National Championship', case=False, na=False)]; ntt = {(t, s) for t, s in zip(nt.team, nt.season)}
+    semi = set(P[[(t, s) in ntt for t, s in zip(P.team, P.season)] & ~P.notes.str.contains('National Championship', case=False, na=False) & (P.season <= 2023)].gid)
+    P['cfp'] = P.notes.str.contains('Playoff|National Championship', case=False, na=False) | P.gid.isin(semi)
+    cfp = P[P.cfp & (P.season >= 2014)].copy()
     cfp['grp'] = ['lost its title game' if (t, s) in lost else ('won its title game' if (t, s) in won else 'no title game') for t, s in zip(cfp.team, cfp.season)]
-    o3 = [f'25 TITLE GAME LOSERS IN THE PLAYOFF (CFP games 2014 on: {cfp.gid.nunique()} games)']
+    o3 = [f'25 TITLE GAME LOSERS IN THE PLAYOFF (CFP games 2014 on: {cfp.gid.nunique()} games, {len(semi)} of them four-team-era semifinals found through the title game teams)']
     for k, z in cfp.groupby('grp'):
         tm = z[['team', 'season']].drop_duplicates().sort_values('season')
         o3.append(f'  {k}: {len(z)} games, {len(tm)} teams · won {su(z.margin)} · covered {cov(z.cover)} · ' + ', '.join(f'{t} {s}' for t, s in tm.values))
     pw = cfp[cfp.season <= 2023]; o3.append(f'  the four-team years only (2014–2023): ' + ' · '.join(f'{k} won {su(z.margin)} covered {cov(z.cover)}' for k, z in pw.groupby('grp')))
     rt = frame('cf_rteams'); RK = {(t, int(y)): r for t, y, r in zip(pick(rt, 'team'), num(pick(rt, 'year', '_year')), num(pick(rt, 'rank'))) if pd.notna(y) and pd.notna(r)}
     nat = T[T.notes.str.contains('National Championship', case=False, na=False) & (T.margin > 0)]; natl = {(t, s) for t, s in zip(nat.team, nat.season)}
-    pl = T[T.notes.str.contains('Playoff|National Championship', case=False, na=False) & T.stype.astype(str).str.startswith('post')]; po = {(t, s) for t, s in zip(pl.team, pl.season)}
+    po = {(t, s) for t, s in zip(P[P.cfp].team, P[P.cfp].season)}
     S = TS.copy(); S['pw'] = [power(c, t, int(s)) for c, t, s in zip(S.conf, S.team, S.season)]
     S['cls'] = [RK.get((t, int(s) - 3)) for t, s in zip(S.team, S.season)]
     S = S[S.cls.notna() & (S.season >= 2007) & (S.season <= 2025)]

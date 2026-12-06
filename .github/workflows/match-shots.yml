@@ -1,0 +1,33 @@
+# Full matchup pictures (job/matchshots.mjs, Dec 6): each Scores page's first Full matchup, every block in order with its height and first words,
+# a picture of the open card at computer and phone width, and that game's Scout report tabs. Read-only. Pictures and matchups.json come back as
+# the run's artifact.
+name: Full matchup pictures
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        default: "/:col,/:pro,/cbb/:col,/cbb/:pro"
+        type: string
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm install --no-save "playwright@>=1.0 <1.65"
+          ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps chromium; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sleep 20; done
+          [ "$ok" = 1 ] || npx playwright install chromium
+      - env:
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          RUNS: ${{ github.event.inputs.runs }}
+        run: mkdir -p mshots && (node job/matchshots.mjs | tee mshots/log.txt || true)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: match-shots
+          path: mshots/

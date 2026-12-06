@@ -101,6 +101,8 @@ if FOCUS == 'db5':   # Data Busters 20–34 (Dec 5 — the owner, 2:04 am: "you 
     import busters5; step('db5', busters5.run, reg, log, D); print('db5 errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt85':   # follow-ups on four college debates (Nov 28 — the owner, 11:30 pm: "1-7 good")
     import hunt85; step('hunt85', hunt85.run, reg, log, D); print('hunt85 errors:', errors); sys.exit(1 if errors else 0)
+if FOCUS == 'needbt':   # the college football team-needs rule against what teams added next (Dec 6, idea 53)
+    import needbt; step('needbt', needbt.run, reg, log, D); print('needbt errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt84r':   # the NBA playoff angles by round (Dec 6)
     import hunt84; step('hunt84r', hunt84.run_r, reg, log, D); print('hunt84r errors:', errors); sys.exit(1 if errors else 0)
 if FOCUS == 'hunt84':   # NBA angles, every area, walk-forward and by tier (Nov 28 — the owner, 9:02 pm: "you should give nba the same treatment")

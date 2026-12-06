@@ -1019,6 +1019,14 @@ const now=Date.now(),left=D.G.filter(g=>!g.completed&&g.startDate&&Date.parse(g.
 const M=await colSimRunA(3000);const rows=Object.values(M.by).filter(o=>o.cfp>0.001).sort((a,b)=>b.cfp-a.cfp).slice(0,20).map(o=>[o.t,+o.cfp.toFixed(3),+o.bye.toFixed(3),o.sd==null?null:+o.sd.toFixed(2),+o.champ.toFixed(3)]);
 return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" "+String(g.startDate).slice(0,10)).slice(0,20),proj:M.proj,rows}` },
   /* (Dec 6) which NBA season the game plan's play types come from now (nbaStSeason), and the seasons on hand; read-only */
+  /* (Dec 6) the live drop-down's new rows (the owner, 5:30 pm: "i want all those"): what ESPN sends for timeouts and the drive in progress */
+  { name: "espnsit", page: "/", ready: "body", widths: [1280], settle: 3000, run: `const B="https://site.api.espn.com/apis/site/v2/sports/football/nfl/";const sb=await fetch(B+"scoreboard").then(r=>r.json());
+const ev=(sb.events||[]).filter(e=>e.status&&e.status.type&&e.status.type.state==="in");const g=ev[0];if(!g)return {ok:false,live:0};
+const c=g.competitions[0];const j=await fetch(B+"summary?event="+g.id).then(r=>r.json());const cur=j.drives&&j.drives.current;
+const cut=o=>o?Object.fromEntries(Object.entries(o).filter(([k,v])=>typeof v!=="object"||v===null)):null;
+return {ok:true,live:ev.length,game:g.shortName,sbSit:cut(c.situation),sumSit:cut(j.situation),hdrSit:cut(j.header&&j.header.competitions&&j.header.competitions[0].situation),
+ curKeys:cur?Object.keys(cur):null,cur:cur?{...cut(cur),team:cur.team&&cur.team.abbreviation,start:cut(cur.start),end:cut(cur.end),timeElapsed:cut(cur.timeElapsed),plays:(cur.plays||[]).length,last:cur.plays&&cur.plays.length?cut(cur.plays[cur.plays.length-1]):null}:null,
+ comp:c.competitors.map(x=>({ab:x.team.abbreviation,keys:Object.keys(x).join(","),to:x.timeouts}))}` },
   { name: "nbaptszn", page: "/cbb/", ready: "body", widths: [1280], settle: 15000, run: `const K=await loadNbaSt();if(!K||!K.s)return {ok:false};const S=nbaStSeason(K);
 const med=y=>{const T=Object.values((K.s[y]&&K.s[y].t)||{});const n=T.map(t=>Object.values(t.o||{}).reduce((a,v)=>a+v[0],0)).sort((a,b)=>a-b);return {teams:T.length,median:n[Math.floor(n.length/2)]||0}};
 return {ok:true,used:S&&S.y,seasons:Object.fromEntries(Object.keys(K.s).map(y=>[y,med(y)])),got:K.got}` },

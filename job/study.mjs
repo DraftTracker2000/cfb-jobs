@@ -50,6 +50,8 @@ export function batches(cur) {
     C("cf_teams", R(2004, cur).map(y => `/teams/fbs?year=${y}`)),
     C("cf_games", R(2004, cur).map(y => `/games?year=${y}&seasonType=both`)),
     C("cf_lines", R(2004, cur).map(y => `/lines?year=${y}&seasonType=regular`)),
+    /* Dec 5 (Data Busters 22, 23, 25): bowl and playoff lines, named runs only */
+    C("cf_plines", R(2004, cur).map(y => `/lines?year=${y}&seasonType=postseason`), { optIn: true }),
     C("cf_records", R(2004, cur).map(y => `/records?year=${y}`)),
     C("cf_srs", R(2004, cur).map(y => `/ratings/srs?year=${y}`)),
     C("cf_sp", R(2004, cur).map(y => `/ratings/sp?year=${y}`)),

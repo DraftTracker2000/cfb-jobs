@@ -92,8 +92,11 @@ for (const [dev, opts] of [["computer", { viewport: { width: 1280, height: 900 }
         await p.evaluate(() => { for (const e of document.querySelectorAll("#mshot-open [style*='display: none']")) e.style.display = ""; const x = [...document.querySelectorAll("#mshot-open div")].find(d => /^More on this game in the Scout report/.test(d.innerText || "")); if (x) x.remove() });
       }
       /* that game's Scout report */
-      const opened = process.env.NOSCOUT ? false : await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta"); if (!b) return false; b.click(); return true });
-      if (opened) { try { await p.waitForSelector("#md .sv3tabs", { timeout: 60000 }); await wait(9000);
+      const opened = process.env.NOSCOUT ? false : await p.evaluate(() => { const c = document.getElementById("mshot-open"); const b = c && (c.querySelector(".srj") || c.querySelector("[data-srg],[data-nsrg],.srcta button,.srcta")); if (!b) return false; window.__srjT = b.dataset.srj || ""; b.click(); return true });
+      if (opened) { try { await p.waitForSelector("#md .sv3tabs", { timeout: 60000, state: "attached" }); await wait(9000);
+          /* Dec 6: the links box opens the report at its section — where that heading sits on screen now */
+          R.jump = await p.evaluate(() => { const nz = x => String(x || "").toLowerCase().replace(/[^a-z]+/g, " ").trim(), k = nz(window.__srjT); const h = k && [...document.querySelectorAll("#md .sect,#md .sv3h,#md .hmh")].find(e => e.offsetParent && nz(e.textContent).startsWith(k)); return { target: window.__srjT, found: !!h, top: h ? Math.round(h.getBoundingClientRect().top) : null } });
+          if (dev === "phone") await p.screenshot({ path: `mshots/${tag}-jump.png` }).catch(() => { });
           const tabs = await p.$$eval("#md .sv3tabs [data-tab]", b => b.map(x => [x.dataset.tab, x.textContent.trim()])); R.scout = [];
           for (const [tab, name] of tabs) { await p.evaluate(t => document.querySelector(`#md .sv3tabs [data-tab="${t}"]`).click(), tab); await wait(1800);
             R.scout.push(await p.evaluate(name => { const pan = [...document.querySelectorAll("#md .sv3pan")].find(x => !x.hidden); if (!pan) return { tab: name };

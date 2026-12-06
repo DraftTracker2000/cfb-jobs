@@ -194,3 +194,54 @@ def run(reg, log, D):
     for k in sorted(out, key=lambda x: int(x[2:])):
         for l in out[k]: log(l)
         note(k, out[k])
+
+
+def run_b(reg, log, D):
+    """2, 5, 7 and 18 again (Dec 5, 10:3x pm): CBBD lists conference tournament games as regular-season conference games with no tournament
+    name, so they're the neutral-site conference games in March before a team's first NCAA game; one-and-done freshmen through the recruiting
+    links (bbyears); the rivalries file is {"r": [...]}."""
+    import bbyears
+    B, T = games(); out = {}
+    f = lambda z: f'covered {cov(z.cv)} · {xw(z)}'
+    N = T[T.ncaa].copy(); first = N.groupby(['t', 'season']).date.min()
+    try:
+        CT = T[T.cg & T.neutral & (T.mon == 3) & ~T.st.str.startswith('post')].copy()
+        CT['f0'] = [first.get((t, s)) for t, s in zip(CT.t, CT.season)]; CT = CT[CT.f0.notna() & (CT.date < CT.f0) & (CT.date > CT.f0 - pd.Timedelta(days=14))]
+        g = CT.groupby(['t', 'season']); cnt = g.size(); lastm = g.m.last(); firstm = g.m.first()
+        F = N[N.date == N.groupby(['t', 'season']).date.transform('min')].copy(); k = list(zip(F.t, F.season))
+        F['ct'] = [cnt.get(x, 0) for x in k]; F['early'] = [cnt.get(x, 0) == 1 and firstm.get(x, 1) < 0 for x in k]; F['champ'] = [cnt.get(x, 0) >= 2 and lastm.get(x, -1) > 0 for x in k]
+        o = [f'2 A LONG CONFERENCE TOURNAMENT RUN (first NCAA game, by neutral-site conference games in the 14 days before): {len(F)} team-games; {len(CT)} conference tournament games found']
+        for lab, m in (('none', F.ct == 0), ('1–2 games', F.ct.between(1, 2)), ('3 games', F.ct == 3), ('4+ games', F.ct >= 4)): o.append(f'  {lab}: {int(m.sum())} · {f(F[m])}')
+        tiers(F[F.ct >= 3], f, '3+ conference tournament games', o); out['bb2'] = o
+        o = [f'5 EARLY CONFERENCE TOURNAMENT LOSERS IN THE NCAA (lost their only conference tournament game; first NCAA game)']
+        for lab, m in (('lost its first conference tournament game', F.early), ('won its conference tournament', F.champ), ('everyone else', ~F.early & ~F.champ)): o.append(f'  {lab}: {int(m.sum())} · {f(F[m])}')
+        tiers(F[F.early], f, 'early losers', o)
+        ex = F[F.early].sort_values('season').tail(8); o.append('  latest: ' + ', '.join(f'{n} {int(s)}' for n, s in zip(ex.tn, ex.season))); out['bb5'] = o
+    except Exception as e: out['bb2'] = [f'2/5 failed: {e!r}']
+    try:
+        s = frame('bb_stats')
+        A = pd.DataFrame({'pid': pick(s, 'athleteId').astype(str), 'season': num(pick(s, 'season', '_year')), 'tid': pick(s, 'teamId').astype(str), 'team': pick(s, 'team'), 'name': pick(s, 'name'), 'min': num(pick(s, 'minutes'))})
+        A = A[A['min'] > 0].sort_values('min', ascending=False).drop_duplicates(['pid', 'season'])
+        RO = bbyears.roster_rows(); R = bbyears.recruits(); Fs = bbyears.first_season(A.pid, A.season, RO, R); R, rc = bbyears.link(A, Fs, R, log)
+        R = R.sort_values(['stars', 'rating'], ascending=False).drop_duplicates('pid').set_index('pid')
+        A['f'] = A.pid.map(Fs); A['yr'] = A.season - A.f + 1; A['stars'] = A.pid.map(R.stars); A['fr5'] = (A.yr == 1) & (A.stars >= 5)
+        tot = A.groupby(['tid', 'season'])['min'].sum(); fr = A[A.fr5].groupby(['tid', 'season'])['min'].sum(); sh = (fr / tot).fillna(0)
+        N['oad'] = [sh.get((t, s_), 0) for t, s_ in zip(N.t, N.season)]
+        o = [f'7 ONE-AND-DONE TEAMS IN MARCH (NCAA games; five-star freshmen\'s share of the team\'s minutes): five-star freshman seasons found {int(A.fr5.sum())}']
+        for lab, m in (('25%+', N.oad >= .25), ('10–25%', N.oad.between(.1, .25, inclusive='left')), ('under 10% but some', (N.oad > 0) & (N.oad < .1)), ('none', N.oad == 0)): o.append(f'  {lab}: {int(m.sum())} · {f(N[m])}')
+        big = N[N.oad >= .1]; same = N[(N.oad == 0) & N.seed.isin(big.seed.unique())]
+        o.append(f'  10%+ by seed 1–4: {f(big[big.seed <= 4])} · no five-star freshmen, seeds 1–4: {f(N[(N.oad == 0) & (N.seed <= 4)])}')
+        ex = big.drop_duplicates(['t', 'season']).sort_values('season').tail(10); o.append('  e.g. ' + ', '.join(f'{n} {int(s_)}' for n, s_ in zip(ex.tn, ex.season)))
+        out['bb7'] = o
+    except Exception as e: out['bb7'] = [f'7 failed: {e!r}']
+    try:
+        RV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cbb-rivalries.json')))['r']
+        pairs = {frozenset((str(r.get('aId')), str(r.get('bId')))) for r in RV if r.get('aId') and r.get('bId')}
+        L = T[T.cv.notna()]; Z = L[[frozenset((t, o_)) in pairs for t, o_ in zip(L.t, L.o)] & (L.line > 0)]
+        o = [f'18 RIVALRY UNDERDOGS ({len(pairs)} rivalries from the site\'s list; the underdog, with a line): {len(Z)}',
+             f'  every other underdog: covered {cov(L[(L.line > 0)].cv)}', f'  rivalry underdogs at home: {cov(Z[Z.home].cv)} · on the road: {cov(Z[~Z.home & ~Z.neutral].cv)} · 7+ point dogs: {cov(Z[Z.line >= 7].cv)}']
+        tiers(Z, lambda d: f'covered {cov(d.cv)}', 'rivalry underdogs', o); out['bb18'] = o
+    except Exception as e: out['bb18'] = [f'18 failed: {e!r}']
+    for k in sorted(out, key=lambda x: int(x[2:])):
+        for l in out[k]: log(l)
+        note(k, out[k])

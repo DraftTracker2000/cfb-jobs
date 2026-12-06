@@ -1,0 +1,632 @@
+[
+ {
+  "tag": "computer-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 2773,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-csty data-ca data-ch data-cstyd",
+     "h": 72,
+     "what": "🎭 STYLE MATCHUP i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 272,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 697,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-crest data-ca data-ch data-done",
+     "h": 167,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-ccom data-ca data-ch data-done",
+     "h": 260,
+     "what": "COMMON OPPONENTS i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-cfg data-full",
+     "h": 300,
+     "what": "Arch Manning vs a QB killer:"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Style matchup",
+    "Rest & travel",
+    "Common opponents",
+    "Defense tags"
+   ],
+   "height": 2039
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 2101,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 13:14 · ATL ball · 3rd & 7 at ATL 23 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "lnlink",
+     "data": "data-lnlink",
+     "h": 19,
+     "what": "Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 441,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 282,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec trbox",
+     "data": "",
+     "h": 197,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nref data-na data-nh data-done",
+     "h": 205,
+     "what": "OFFICIALS i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials"
+   ],
+   "height": 1736
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3 #22 · vs",
+  "card": {
+   "height": 2035,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials"
+   ],
+   "height": 1800
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 2131,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials",
+    "How they play",
+    "Past meetings"
+   ],
+   "height": 1550
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 2926,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-csty data-ca data-ch data-cstyd",
+     "h": 122,
+     "what": "🎭 STYLE MATCHUP i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 226,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 365,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 686,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-crest data-ca data-ch data-done",
+     "h": 190,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-ccom data-ca data-ch data-done",
+     "h": 254,
+     "what": "COMMON OPPONENTS i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-cfg data-full",
+     "h": 329,
+     "what": "Arch Manning vs a QB killer:"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Style matchup",
+    "Rest & travel",
+    "Common opponents",
+    "Defense tags"
+   ],
+   "height": 2100
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ · DET −6.5 · DETLions · 8-3 · Dan Campbell · CoachScore 82",
+  "card": {
+   "height": 2179,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 · 1:00 PM ET · ⛈️ 73°F · 💨 15 mph 🏟️ DET −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "7"
+    },
+    {
+     "d": 0,
+     "cls": "nlbox",
+     "data": "data-nlbox",
+     "h": 29,
+     "what": "Q2 13:02 · DET ball · 1st & 10 at DET 29 Live stats ↗"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "DET"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "lnlink",
+     "data": "data-lnlink",
+     "h": 19,
+     "what": "Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 225,
+     "what": "Team records 8-3 2026 record 3-8 9-8 2025 record 8-9 2-2 Road · Home 1"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 435,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 372,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "psec trbox",
+     "data": "",
+     "h": 220,
+     "what": "REST & TRAVEL i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nref data-na data-nh data-done",
+     "h": 203,
+     "what": "OFFICIALS i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials"
+   ],
+   "height": 1797
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN · Kansas −6 · MIZMissouri · Dennis Gates · CoachScore 74 · Adj net +17.3",
+  "card": {
+   "height": 2156,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 42,
+     "what": "Sun, Dec 6 5:00 PM ET · neutral site · 📺 ESPN Kansas −6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "+17.3"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials"
+   ],
+   "height": 1915
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV · HOU −9.5 · PHXSuns · 10-11 · Net +1.5 · pace 100.5 (last season) · @",
+  "card": {
+   "height": 2077,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sun, Dec 6 3:30 PM ET · 📺 Arizona's Family 3TV HOU −9.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 83,
+     "what": "Suns"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [
+    "Rest & travel",
+    "Officials",
+    "How they play",
+    "Past meetings"
+   ],
+   "height": 1526
+  },
+  "scoutErr": "no Scout report button in the card"
+ }
+]

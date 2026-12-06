@@ -1021,6 +1021,7 @@ return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" 
   /* (Dec 6) which NBA season the game plan's play types come from now (nbaStSeason), and the seasons on hand; read-only */
   /* (Dec 6) the live drop-down's new rows (the owner, 5:30 pm: "i want all those"): what ESPN sends for timeouts and the drive in progress */
   { name: "espnsit", mod: "espnsit" },
+  { name: "cbbatsck", mod: "cbbatsck" },   /* (Dec 6) college hoops: last season against the spread → this season, on our own lines, by tier */
   { name: "nbaptszn", page: "/cbb/", ready: "body", widths: [1280], settle: 15000, run: `const K=await loadNbaSt();if(!K||!K.s)return {ok:false};const S=nbaStSeason(K);
 const med=y=>{const T=Object.values((K.s[y]&&K.s[y].t)||{});const n=T.map(t=>Object.values(t.o||{}).reduce((a,v)=>a+v[0],0)).sort((a,b)=>a-b);return {teams:T.length,median:n[Math.floor(n.length/2)]||0}};
 return {ok:true,used:S&&S.y,seasons:Object.fromEntries(Object.keys(K.s).map(y=>[y,med(y)])),got:K.got}` },

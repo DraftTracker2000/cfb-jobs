@@ -334,7 +334,7 @@ def run_b(reg, log, D):
     extra = pd.DataFrame({'gid': pick(g0, 'id'), 'notes': pick(g0, 'notes').astype(str)}).drop_duplicates('gid')
     T = T.merge(extra, on='gid', how='left')
     et = T.dt.dt.tz_convert('America/New_York')
-    T['ccg'] = T.stype.astype(str).str.startswith('reg') & ((T.notes.str.contains('Championship', case=False, na=False)) | (T.conf_game & (et.dt.month == 12) & (et.dt.day <= 10)))
+    T['ccg'] = T.stype.astype(str).str.startswith('reg') & ((T.notes.str.contains('Championship', case=False, na=False)) | (T.conf_game & (et.dt.month == 12) & np.where(T.season == 2020, (et.dt.day >= 18) & (et.dt.day <= 20), et.dt.day <= 10)))   # 2020's title games were Dec 18–19
     ccg = T[T.ccg]
     log(f'title games found by season: ' + ' '.join(f'{int(s)}:{n}' for s, n in ccg.groupby('season').gid.nunique().items()))
     won = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m > 0}; lost = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m < 0}

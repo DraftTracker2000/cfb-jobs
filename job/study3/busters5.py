@@ -324,3 +324,41 @@ def run(reg, log, D):
     for k in sorted(sections):
         for l in sections[k]: log(l)
         note(k, sections[k])
+
+
+def run_b(reg, log, D):
+    """25 and 32 again (Dec 5, 8:5x pm): CFBD's notes name few conference title games before the last few seasons, so a title game is now also
+    a conference game played Dec 1–10 (as well as any game whose notes say Championship)."""
+    G, T, CO, TS = cfb()
+    g0 = frame('cf_games')
+    extra = pd.DataFrame({'gid': pick(g0, 'id'), 'notes': pick(g0, 'notes').astype(str)}).drop_duplicates('gid')
+    T = T.merge(extra, on='gid', how='left')
+    et = T.dt.dt.tz_convert('America/New_York')
+    T['ccg'] = T.stype.astype(str).str.startswith('reg') & ((T.notes.str.contains('Championship', case=False, na=False)) | (T.conf_game & (et.dt.month == 12) & (et.dt.day <= 10)))
+    ccg = T[T.ccg]
+    log(f'title games found by season: ' + ' '.join(f'{int(s)}:{n}' for s, n in ccg.groupby('season').gid.nunique().items()))
+    won = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m > 0}; lost = {(t, s) for t, s, m in zip(ccg.team, ccg.season, ccg.margin) if m < 0}
+    PL = postlines(); hm = dict(zip(G.gid, G.home))
+    P = T[T.both_fbs & T.stype.astype(str).str.startswith('post')].copy()
+    P['cover'] = P.margin - pd.Series([(PL.get(g) if hm.get(g) == t else (-PL[g] if g in PL else np.nan)) for g, t in zip(P.gid, P.team)], index=P.index)
+    cfp = P[P.notes.str.contains('Playoff|National Championship', case=False, na=False) & (P.season >= 2014)].copy()
+    cfp['grp'] = ['lost its title game' if (t, s) in lost else ('won its title game' if (t, s) in won else 'no title game') for t, s in zip(cfp.team, cfp.season)]
+    o3 = [f'25 TITLE GAME LOSERS IN THE PLAYOFF (CFP games 2014 on: {cfp.gid.nunique()} games)']
+    for k, z in cfp.groupby('grp'):
+        tm = z[['team', 'season']].drop_duplicates().sort_values('season')
+        o3.append(f'  {k}: {len(z)} games, {len(tm)} teams · won {su(z.margin)} · covered {cov(z.cover)} · ' + ', '.join(f'{t} {s}' for t, s in tm.values))
+    pw = cfp[cfp.season <= 2023]; o3.append(f'  the four-team years only (2014–2023): ' + ' · '.join(f'{k} won {su(z.margin)} covered {cov(z.cover)}' for k, z in pw.groupby('grp')))
+    rt = frame('cf_rteams'); RK = {(t, int(y)): r for t, y, r in zip(pick(rt, 'team'), num(pick(rt, 'year', '_year')), num(pick(rt, 'rank'))) if pd.notna(y) and pd.notna(r)}
+    nat = T[T.notes.str.contains('National Championship', case=False, na=False) & (T.margin > 0)]; natl = {(t, s) for t, s in zip(nat.team, nat.season)}
+    pl = T[T.notes.str.contains('Playoff|National Championship', case=False, na=False) & T.stype.astype(str).str.startswith('post')]; po = {(t, s) for t, s in zip(pl.team, pl.season)}
+    S = TS.copy(); S['pw'] = [power(c, t, int(s)) for c, t, s in zip(S.conf, S.team, S.season)]
+    S['cls'] = [RK.get((t, int(s) - 3)) for t, s in zip(S.team, S.season)]
+    S = S[S.cls.notna() & (S.season >= 2007) & (S.season <= 2025)]
+    o = [f'32 RECRUITING CLASS RANK → TITLES THREE YEARS LATER (class year Y → season Y+3, 2004–2022 classes): {len(S)} team-seasons']
+    for nm, z0 in (('power', S[S.pw]), ('the rest', S[~S.pw])):
+        for lo, hi in ((1, 5), (6, 10), (11, 25), (26, 50), (51, 200)):
+            z = z0[(z0.cls >= lo) & (z0.cls <= hi)]
+            if len(z): o.append(f'  {nm}, class #{lo}–{hi}: {len(z)} · won its conference title game {100 * np.mean([(t, s) in won for t, s in zip(z.team, z.season)]):.1f}% · '
+                                f'played in the playoff or the title game {100 * np.mean([(t, s) in po for t, s in zip(z.team, z.season)]):.1f}% · national titles {sum((t, s) in natl for t, s in zip(z.team, z.season))}')
+    for l in o3 + o: log(l)
+    note('db25', o3); note('db32', o)

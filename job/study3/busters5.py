@@ -366,3 +366,42 @@ def run_b(reg, log, D):
                                 f'played in the playoff or the title game {100 * np.mean([(t, s) in po for t, s in zip(z.team, z.season)]):.1f}% · national titles {sum((t, s) in natl for t, s in zip(z.team, z.season))}')
     for l in o3 + o: log(l)
     note('db25', o3); note('db32', o)
+
+
+def run_c(reg, log, D):
+    """27 and 28 by tier (Dec 5, 9:4x pm, rule 15): the team's own conference that season, high-major or not."""
+    g = frame('bb_games')
+    B = pd.DataFrame({'gid': pick(g, 'id').astype(str), 'season': num(pick(g, 'season', '_year')), 'h': pick(g, 'homeTeamId').astype(str), 'a': pick(g, 'awayTeamId').astype(str),
+                      'hc': pick(g, 'homeConference').astype(str), 'ac': pick(g, 'awayConference').astype(str), 'hp': num(pick(g, 'homePoints')), 'ap': num(pick(g, 'awayPoints')),
+                      'st': pick(g, 'seasonType').astype(str), 'tour': pick(g, 'tournament').astype(str), 'hs': num(pick(g, 'homeSeed')), 'as': num(pick(g, 'awaySeed'))}).dropna(subset=['hp', 'ap']).drop_duplicates('gid')
+    l2 = frame('bb_lines', flat=False); SP = {}
+    for gid, LL in zip(pick(l2, 'gameId'), pick(l2, 'lines')):
+        if not isinstance(LL, list) or not LL: continue
+        c = [x for x in LL if 'consensus' in str(x.get('provider', '')).lower()] or LL
+        v = [x.get('spread') for x in c if x.get('spread') is not None]
+        if v: SP[str(gid)] = float(np.mean([float(a) for a in v]))
+    B['sp'] = B.gid.map(SP); HM = {'ACC', 'Big Ten', 'Big 12', 'SEC', 'Big East'}; hmj = lambda c, s: c in HM or (c == 'Pac-12' and s <= 2024)
+    rows = []
+    for side in ('h', 'a'):
+        o = 'a' if side == 'h' else 'h'; sg = 1 if side == 'h' else -1
+        rows.append(pd.DataFrame({'gid': B.gid, 'season': B.season, 't': B[side], 'pw': [hmj(c, s) for c, s in zip(B[side + 'c'], B.season)], 'opw': [hmj(c, s) for c, s in zip(B[o + 'c'], B.season)],
+                                  'm': sg * (B.hp - B.ap), 'cv': sg * (B.hp - B.ap) + sg * B.sp, 'st': B.st, 'tour': B.tour, 'seed': B[side + 's'], 'oseed': B[o + 's']}))
+    TG = pd.concat(rows, ignore_index=True)
+    s = frame('bb_stats')
+    A = pd.DataFrame({'tid': pick(s, 'teamId').astype(str), 'season': num(pick(s, 'season', '_year')), 'fta': num(pick(s, 'freeThrows.attempted')), 'ftm': num(pick(s, 'freeThrows.made')),
+                      'fga': num(pick(s, 'fieldGoals.attempted')), 'tpa': num(pick(s, 'threePointFieldGoals.attempted')), 'tpm': num(pick(s, 'threePointFieldGoals.made'))})
+    TM = A.groupby(['tid', 'season']).sum(numeric_only=True).reset_index(); TM['ft'] = TM.ftm / TM.fta; TM['r3'] = TM.tpa / TM.fga
+    TM['ftq'] = TM.groupby('season').ft.transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False)); TM['r3q'] = TM.groupby('season').r3.transform(lambda x: pd.qcut(x.rank(method='first'), 4, labels=False))
+    K = TM.set_index(['tid', 'season'])
+    M = TG[TG.tour.str.contains('NCAA', case=False, na=False) & TG.st.str.startswith('post') & TG.seed.notna() & TG.oseed.notna()].copy()
+    for c in ('ftq', 'r3q'): M[c] = [K[c].get((t, s), np.nan) for t, s in zip(M.t, M.season)]
+    M['dog'] = M.seed > M.oseed; M['big'] = (M.seed - M.oseed) >= 4
+    out = [f'27/28 BY TIER: NCAA tournament team-games {len(M)}, high-major {int(M.pw.sum())} ({100 * M.pw.mean():.0f}%)']
+    for nm, z0 in (('high-major', M[M.pw]), ('the rest', M[~M.pw]), ('high-major vs high-major', M[M.pw & M.opw]), ('the rest vs a high-major', M[~M.pw & M.opw])):
+        for q, lab in ((2, 'top third FT%'), (0, 'bottom third FT%')):
+            z = z0[z0.dog & (z0.ftq == q)]; zb = z[z.big]
+            out.append(f'  27 {nm}, worse seed, {lab}: {len(z)} · won {su(z.m)} covered {cov(z.cv)} · 4+ seeds worse won {su(zb.m)} covered {cov(zb.cv)}')
+        for q, lab in ((3, 'heaviest three-point quarter'), (0, 'lightest quarter')):
+            z = z0[z0.r3q == q]; out.append(f'  28 {nm}, {lab}: {len(z)} · won {su(z.m)} covered {cov(z.cv)}')
+    for l in out: log(l)
+    note('db27-28tier', out)

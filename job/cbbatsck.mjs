@@ -23,9 +23,13 @@ export async function run({ log = console.log }) {
   for (const g of G) g.pd = pr(g.h, g.y) - pr(g.a, g.y);
   const tr = G.filter(g => g.y >= 2017 && g.y <= 2021), te = G.filter(g => g.y >= 2022);
   let sxy = 0, sxx = 0; for (const g of tr) { sxy += g.pd * g.cm; sxx += g.pd * g.pd } const k = sxy / sxx;
+  /* the side with the better cover record last season: how often it covered, where the two records differ by a lot (top third of the gap) */
+  const gap = te.map(g => Math.abs(g.pd)).sort((x, y) => x - y), cut3 = gap[Math.floor(gap.length * 2 / 3)] || 0;
+  const side = A => { const b = A.filter(g => Math.abs(g.pd) >= cut3 && g.cm !== 0); const w = b.filter(g => Math.sign(g.pd) === Math.sign(g.cm)).length; return { games: b.length, betterSideCovered: +(100 * w / Math.max(1, b.length)).toFixed(1) } };
   const score = A => { const b = A.filter(g => Math.abs(k * g.pd) >= 1 && g.cm !== 0); const w = b.filter(g => Math.sign(k * g.pd) === Math.sign(g.cm)).length; return { games: b.length, rightSide: +(100 * w / Math.max(1, b.length)).toFixed(1), of: A.length } };
   const seasons = {}; for (const g of G) seasons[g.y] = (seasons[g.y] || 0) + 1;
   const res = { ok: true, linesBySeason: seasons, earlyProviders: prov, gameSeasons: Object.keys(GH.seasons), weight: +k.toFixed(2),
+    bigGap: { everyone: side(te), highVsHigh: side(te.filter(g => g.hh && g.ah)), highVsRest: side(te.filter(g => g.hh !== g.ah)), restVsRest: side(te.filter(g => !g.hh && !g.ah)) },
     everyone: score(te), highVsHigh: score(te.filter(g => g.hh && g.ah)), highVsRest: score(te.filter(g => g.hh !== g.ah)), restVsRest: score(te.filter(g => !g.hh && !g.ah)),
     bySeason: Object.fromEntries([2022, 2023, 2024, 2025, 2026].map(y => [y, score(te.filter(g => g.y === y))])) };
   log(JSON.stringify(res)); return res;

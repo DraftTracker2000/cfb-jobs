@@ -51,7 +51,7 @@ export async function run({ site, token }) {
   out.q13_streaks = { "won the last 5–7": sum(ALL.filter(g => g.ws >= 5 && g.ws <= 7)), "8+": sum(ALL.filter(g => g.ws >= 8)), "0–4": sum(ALL.filter(g => g.ws < 5)) };
   /* 14: bad teams after the trade deadline (Feb 8 as the line; it moves a few days year to year) */
   const tk = { bad: [[], []], rest: [[], []] };
-  for (const k in BY) { const L = BY[k], pre = L.filter(g => g.d.slice(5) < "02-08" && g.d.slice(5) > "09-01"), post = L.filter(g => g.d.slice(5) >= "02-08" && g.d.slice(5) < "06-01"); if (pre.length < 30 || post.length < 15) continue;
+  for (const k in BY) { const L = BY[k], pre = L.filter(g => g.d.slice(5) < "02-08" || g.d.slice(5) > "09-01"), post = L.filter(g => g.d.slice(5) >= "02-08" && g.d.slice(5) < "06-01"); if (pre.length < 30 || post.length < 15) continue;
     const wp = pre.filter(g => g.m > 0).length / pre.length, b = wp < .4 ? tk.bad : tk.rest; b[0].push(mean(pre.map(g => g.m))); b[1].push(mean(post.map(g => g.m))) }
   out.q14_deadline = { "under .400 at the deadline": `${tk.bad[0].length} team-seasons · margin a game ${f1(mean(tk.bad[0]))} before → ${f1(mean(tk.bad[1]))} after (${f1(mean(tk.bad[1]) - mean(tk.bad[0]))})`,
     "everyone else": `${tk.rest[0].length} · ${f1(mean(tk.rest[0]))} → ${f1(mean(tk.rest[1]))} (${f1(mean(tk.rest[1]) - mean(tk.rest[0]))})` };

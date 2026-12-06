@@ -1011,6 +1011,13 @@ out.ok=out.ok.slice(0,60).join(", ");out.blocked=out.blocked.slice(0,40).join(",
   { name: "allwins", page: "/lab/", ready: "body", widths: [1280], settle: 12000, run: `const T=["Michigan","Ohio State","Alabama","Notre Dame","Texas","Oklahoma","Penn State","Nebraska","Georgia","USC","Tennessee","LSU","Clemson","Auburn","Texas A&M","West Virginia","Washington","Virginia Tech","Pittsburgh","Georgia Tech","Florida"];
 const out={};for(const t of T){const R=await api("/records?team="+encodeURIComponent(t)).catch(()=>null);if(!R||!R.length){out[t]=null;continue}let w=0,l=0,ti=0,y0=9999,y1=0,n=0;for(const r of R){const x=r.total||{};w+=+x.wins||0;l+=+x.losses||0;ti+=+x.ties||0;y0=Math.min(y0,+r.year);y1=Math.max(y1,+r.year);n++}out[t]={w,l,t:ti,y0,y1,n}}
 return {ok:Object.values(out).some(Boolean),out}` },
+  /* (Dec 6, 12:42 pm — the owner, on the real CFP bracket: "and were we close" · "and are we comparing to what would be our final bracket after
+     yesterdays games") our projected 12-team field and seeds as the Standings page works them out now, with every game through the
+     championship weekend in: the same 3,000-run season play-out; read-only */
+  { name: "cfpfinal", page: "/lab/", ready: "body", widths: [1280], settle: 15000, run: `const D=await colSimData();if(!D||!D.G)return {ok:false,why:"no sim data"};
+const now=Date.now(),left=D.G.filter(g=>!g.completed&&g.startDate&&Date.parse(g.startDate)<Date.parse("2026-12-07")&&!/bowl|playoff/i.test(String(g.notes||"")));
+const M=await colSimRunA(3000);const rows=Object.values(M.by).filter(o=>o.cfp>0.001).sort((a,b)=>b.cfp-a.cfp).slice(0,20).map(o=>[o.t,+o.cfp.toFixed(3),+o.bye.toFixed(3),o.sd==null?null:+o.sd.toFixed(2),+o.champ.toFixed(3)]);
+return {ok:true,unplayed:left.map(g=>(g.awayTeam||"")+" at "+(g.homeTeam||"")+" "+String(g.startDate).slice(0,10)).slice(0,20),proj:M.proj,rows}` },
   { name: "nbabust2-a", mod: "nbabust2", env: { PART: "a" } },   /* (Dec 6) basketball Data Busters list 2, NBA half: playoffs, spots, tankers */
   { name: "nbabust2-b", mod: "nbabust2", env: { PART: "b" } },   /* starters traded midseason (player box scores) */
   { name: "cbbrate", mod: "cbbrate" },

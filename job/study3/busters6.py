@@ -232,6 +232,8 @@ def run_b(reg, log, D):
         big = N[N.oad >= .1]; same = N[(N.oad == 0) & N.seed.isin(big.seed.unique())]
         o.append(f'  10%+ by seed 1–4: {f(big[big.seed <= 4])} · no five-star freshmen, seeds 1–4: {f(N[(N.oad == 0) & (N.seed <= 4)])}')
         ex = big.drop_duplicates(['t', 'season']).sort_values('season').tail(10); o.append('  e.g. ' + ', '.join(f'{n} {int(s_)}' for n, s_ in zip(ex.tn, ex.season)))
+        # Dec 7 (the owner, 6:2x pm: "Run them by tier"): rule 15's four ways
+        tiers(big, f, '10%+ of minutes to five-star freshmen', o); tiers(big[big.seed <= 4], f, '1–4 seeds, 10%+', o); tiers(N[(N.oad == 0) & (N.seed <= 4)], f, '1–4 seeds, none', o)
         out['bb7'] = o
     except Exception as e: out['bb7'] = [f'7 failed: {e!r}']
     try:

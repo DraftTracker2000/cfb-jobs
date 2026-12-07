@@ -222,6 +222,13 @@ async function main() {
     PFS.idx = idx; PFS.list = list }
   CFTOK = sess.token; CF0 = await cfbdLeft(); if (CF0 != null) console.log(`::notice title=CFBD::calls left at the start of this ${MODE} run: ${CF0.toLocaleString()}`);
   /* this week's college football betting angles (Nov 19, job/colangles.mjs): MODE=colang on its own, and inside the weekly run; never fails the weekly run */
+  /* every FBS team's needs by group (Dec 7 — the owner, 3:22 pm: portal fits, "Yes, add it"): job/colneeds.mjs, the team page's rule for all teams */
+  if (MODE === "colneeds" || MODE === "weekly") { try { const { buildColNeeds, uploadColNeeds } = await import("./colneeds.mjs"), { pageSeason } = await import("./prefetch.mjs"), season = pageSeason();
+      const cf = async p => { for (let k = 0; k < 3; k++) { try { const r = await fetch(SITE + "/api/cfbd?path=" + encodeURIComponent(p), { headers: { Authorization: "Bearer " + sess.token } });
+          if (r.ok) return r.json(); if (r.status >= 400 && r.status < 500 && r.status !== 429) return null; if (r.status === 429) await new Promise(z => setTimeout(z, 20000)) } catch (e) { } await new Promise(z => setTimeout(z, 2000 * (k + 1))) } throw new Error("CFBD " + p + " failed 3 times") };
+      const data = await buildColNeeds({ cf, season, log: x => console.log(x) }), u = await uploadColNeeds({ api, season, data });
+      console.log(`::notice title=college needs::${Object.keys(data.t).length} teams · ${u.name} ${(u.bytes / 1024).toFixed(0)} KB`);
+      if (MODE === "colneeds") { await report(true, `college needs · ${Object.keys(data.t).length} teams`); return } } catch (e) { console.log("college needs: " + e.message); if (MODE === "colneeds") { await report(false, "college needs: " + e.message); return } } }
   if (MODE === "colang" || MODE === "weekly") { try { const { buildColAngles, uploadColAngles } = await import("./colangles.mjs"), { pageSeason } = await import("./prefetch.mjs"), season = pageSeason();
       const cf = async p => { for (let k = 0; k < 3; k++) { try { const r = await fetch(SITE + "/api/cfbd?path=" + encodeURIComponent(p), { headers: { Authorization: "Bearer " + sess.token } });
           if (r.ok) return r.json(); if (r.status >= 400 && r.status < 500 && r.status !== 429) return null; if (r.status === 429) await new Promise(z => setTimeout(z, 20000)) } catch (e) { } await new Promise(z => setTimeout(z, 2000 * (k + 1))) } throw new Error("CFBD " + p + " failed 3 times") };

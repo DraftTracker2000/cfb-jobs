@@ -16,6 +16,11 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
     /* Dec 6 (the owner, 10:14 am: "i keep getting look failed alerts" — "insertAdjacentHTML … has no parent" with nothing saying where): each script
        error now carries the view it happened on and where in the code */
     let cur = "first load";
+    /* (Dec 7 — the owner: college pages sat on "Loading" for 50 s while every look said all clear) time every data call the visit makes, and
+       say which one took over 10 s, on which page, and whether it came from a shared copy (hit / global / stale) or straight from the source (miss) */
+    const slowCalls = [];
+    p.on("requestfinished", rq => { try { const u = rq.url(); if (!/\/(\.netlify\/functions\/cfbd|api\/)/.test(u)) return; const t = rq.timing(), ms = t.responseEnd > 0 ? t.responseEnd : 0;
+      if (ms > 10000) rq.response().then(r => { const q = new URL(u), path = decodeURIComponent(q.searchParams.get("path") || q.pathname); slowCalls.push(`${path.slice(0, 90)} ${(ms / 1000).toFixed(1)} s (${(r && r.headers()["x-live-cache"]) || "no copy"}) on ${cur}`) }).catch(() => {}) } catch (e) {} });
     p.on("pageerror", e => errs.push(`${e.message} [on ${cur}] at ${String(e.stack || "").split("\n").slice(1, 3).map(x => x.trim()).join(" ← ").slice(0, 240)}`));
     /* the page cookie the sign-in page would trade the token for, so the first visit lands on the page asked for (Oct 11) */
     await ctx.addCookies([{ name: "cfbs", value: token, url: site }]);
@@ -52,7 +57,11 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
         const r = await p.evaluate(async ([t, s, n2]) => {
           const w = ms => new Promise(r => setTimeout(r, ms));
           let tb, seg = [];
-          if (n2) { try { navGo(t[0], t[1], t[2]) } catch (e) { return { name: t[3], out: ["couldn't open: " + String(e.message || e).slice(0, 100)] } } await w(2500); tb = { textContent: t[3] } }
+          if (n2) { try { navGo(t[0], t[1], t[2]) } catch (e) { return { name: t[3], out: ["couldn't open: " + String(e.message || e).slice(0, 100)] } } await w(2500); tb = { textContent: t[3] }
+            /* (Dec 7) a page still on its loading line: give it 20 s more, then say so */
+            const ld = () => { const E = document.getElementById("empty"), L = document.getElementById("load"), v = e => e && e.offsetParent !== null && e.style.display !== "none";
+              return (v(L) && /loading/i.test(L.innerText || "")) || (v(E) && /^\s*loading/i.test(E.innerText || "") && (E.innerText || "").length < 200) };
+            if (ld()) { const t1 = Date.now(); while (ld() && Date.now() - t1 < 20000) await w(500); if (ld()) return { name: t[3], out: [`still loading after ${((Date.now() - t1) / 1000 + 2.5).toFixed(0)} s`] } } }
           else { tb = document.querySelectorAll(".tabs button")[t]; if (!tb) return null; tb.click(); await w(900);
             seg = [...document.querySelectorAll("#vseg button")].filter(b => b.offsetParent); if (seg.length && s < seg.length) { seg[s].click(); await w(2500) } else if (s) return null }
           document.querySelectorAll(".tourx").forEach(x => x.remove());
@@ -70,6 +79,7 @@ export async function lookCheck({ browser, site, token, page = "/", log = consol
       }
     } catch (e) { problems.push(`${W}px: couldn't finish (${e.message.slice(0, 600)})`) }
     for (const e of [...new Set(errs)].slice(0, 5)) problems.push(`${W}px · script error: ${e.slice(0, 480)}`);
+    for (const c of [...new Set(slowCalls)].slice(0, 5)) problems.push(`${W}px · slow data call: ${c}`);
     await ctx.close();
   }
   log(`look check: ${views} views, ${problems.length} problem${problems.length === 1 ? "" : "s"}`);

@@ -176,7 +176,16 @@ export function weekLines(fixed, wk, future, nSeed, opt = {}) {
   /* (Dec 4 — the owner, 9:37 am: "clinching should be known when it happens") every already-settled question is asked first, for every club,
      and one that runs out gets the bigger searches (opt.escNow) every week, before any time goes to the "clinches with" lines */
   const NOW = {}, settNow = (t, kind) => { let v = settled(t, kind, fixed, all, nSeed, B); for (const b of opt.escNow || []) { if (v !== null || !(Date.now() < (opt.deadline || 0))) break; v = settled(t, kind, fixed, all, nSeed, b) } return v };
-  for (const t of T) { NOW[t + "e"] = settNow(t, "e"); if (NOW[t + "e"]) continue; for (const kind of ["z", "y", "x"]) NOW[t + kind] = kind === "x" && NOW[t + "y"] || kind !== "z" && NOW[t + "z"] ? true : settNow(t, kind) }
+  /* (Dec 6 — the owner, 6:59 pm, on the Chargers going out with no "eliminated with …" line that week: "yeah that's an interesting leave out"):
+     "is it settled already?" could run out of room (the Chargers on Dec 4: still open after a million positions), and a team whose answer
+     was open got no lines at all. Before giving up, split on this week's games one at a time: if one result of a game leaves it open the
+     other way (a counterexample exists there), it isn't settled now; if both results of one game settle it, it's settled now. Each branch
+     is a smaller search, and both answers are exact. Within the run's time cap (opt.deadline), so the daily quick run stays at its 10 minutes. */
+  const split = (t, kind) => { for (const g of wk) { if (!(Date.now() < (opt.deadline || 0))) return null; const rest = [...wk.filter(x => x !== g), ...future]; let both = true;
+      for (const w of g) { const v = settled(t, kind, [...fixed, { h: g[0], a: g[1], r: w === g[0] ? 1 : 0 }], rest, nSeed, B); if (v === false) return false; if (v !== true) both = false }
+      if (both) return true } return null };
+  const settNow2 = (t, kind) => { const v = settNow(t, kind); return v === null ? split(t, kind) : v };
+  for (const t of T) { NOW[t + "e"] = settNow2(t, "e"); if (NOW[t + "e"]) continue; for (const kind of ["z", "y", "x"]) NOW[t + kind] = kind === "x" && NOW[t + "y"] || kind !== "z" && NOW[t + "z"] ? true : settNow2(t, kind) }
   const elim = {}; for (const t of T) elim[t] = NOW[t + "e"];
   for (const t of T) for (const kind of ["z", "y", "x", "e"]) {
     if (kind !== "e" && elim[t]) continue;

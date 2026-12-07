@@ -1,0 +1,530 @@
+[
+ {
+  "tag": "computer-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1529,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 241,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 189,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Opponents › Style › "
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1529
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-fb-pro",
+  "errs": [],
+  "game": "Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph · SEA −6.5 · DALCowboys · 5-7 · Brian Schottenheimer · CoachScore 30*",
+  "card": {
+   "height": 1586,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph SEA −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "DALCowboys 5-7 Brian Schottenheimer CoachScore 30* vs SeahawksSEA 6-5 "
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "SEA"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 228,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 163,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 238,
+     "what": "Team records 5-7 2026 record 6-5 7-9-1 2025 record 14-3 3-2 Road · Hom"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nqk data-full",
+     "h": 162,
+     "what": "Seahawks' defense: WR killer holds receivers below their own level — −"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 294,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1586
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-bb-col",
+  "errs": [],
+  "game": "Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 · Iowa −2.5 · #19 IUIndiana · Darian DeVries · CoachScore 84 · Adj net +20.6 #22 · vs",
+  "card": {
+   "height": 1617,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 Iowa −2.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 77,
+     "what": "+20.6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1617
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "computer-bb-pro",
+  "errs": [],
+  "game": "Mon, Dec 7 7:00 PM ET · 📺 NBCSN · IND −1.5 · MIAHeat · 14-7 · Net +2.2 · pace 106.1 (last season) · @",
+  "card": {
+   "height": 1661,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 7:00 PM ET · 📺 NBCSN IND −1.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "Heat"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1661
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-fb-col",
+  "errs": [],
+  "week": "regular|14",
+  "game": "Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia",
+  "card": {
+   "height": 1576,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Sat 9:00 PM · neutral Georgia −7.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 57,
+     "what": "17"
+    },
+    {
+     "d": 0,
+     "cls": "sbline",
+     "data": "",
+     "h": 29,
+     "what": "Georgia covered"
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 111,
+     "what": "Georgia"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-srg",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 236,
+     "what": "LINES"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 226,
+     "what": "Team records 10-3 2026 record 12-1 9-3 2025 record 12-1 1-4 Series sin"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hzone",
+     "data": "data-hz",
+     "h": 261,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-h2ser data-done",
+     "h": 33,
+     "what": "Series"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Opponents › Style › "
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1576
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-fb-pro",
+  "errs": [],
+  "game": "Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph · SEA −6.5 · DALCowboys · 5-7 · Brian Schottenheimer · CoachScore 30*",
+  "card": {
+   "height": 1652,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph SEA −6.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 81,
+     "what": "DALCowboys 5-7 Brian Schottenheimer CoachScore 30* vs SeahawksSEA 6-5 "
+    },
+    {
+     "d": 0,
+     "cls": "pvro",
+     "data": "",
+     "h": 91,
+     "what": "SEA"
+    },
+    {
+     "d": 0,
+     "cls": "srcta",
+     "data": "data-nsr",
+     "h": 81,
+     "what": "Scout report"
+    },
+    {
+     "d": 0,
+     "cls": "psec lnwrap",
+     "data": "",
+     "h": 238,
+     "what": "LINES Every book's line ›"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nkeys data-done",
+     "h": 234,
+     "what": "KEYS TO THE GAME i"
+    },
+    {
+     "d": 0,
+     "cls": "h2hgrid h2hats",
+     "data": "",
+     "h": 225,
+     "what": "Team records 5-7 2026 record 6-5 7-9-1 2025 record 14-3 3-2 Road · Hom"
+    },
+    {
+     "d": 0,
+     "cls": "DIV",
+     "data": "data-nqk data-full",
+     "h": 167,
+     "what": "Seahawks' defense: WR killer holds receivers below their own level — −"
+    },
+    {
+     "d": 0,
+     "cls": "psec crw",
+     "data": "",
+     "h": 291,
+     "what": "HEAD COACHES VS THE SPREAD i"
+    },
+    {
+     "d": 0,
+     "cls": "srmore",
+     "data": "",
+     "h": 64,
+     "what": "More in the Scout report Coaching splits › Rest › Officials ›"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1652
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-bb-col",
+  "errs": [],
+  "game": "Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 · Iowa −2.5 · #19 IUIndiana · Darian DeVries · CoachScore 84 · Adj net +20.6",
+  "card": {
+   "height": 1702,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 Iowa −2.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 96,
+     "what": "+20.6"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-hv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1702
+  },
+  "scoutErr": "no Scout report button in the card"
+ },
+ {
+  "tag": "phone-bb-pro",
+  "errs": [],
+  "game": "Mon, Dec 7 7:00 PM ET · 📺 NBCSN · IND −1.5 · MIAHeat · 14-7 · Net +2.2 · pace 106.1 (last season) · @",
+  "card": {
+   "height": 1749,
+   "blocks": [
+    {
+     "d": 0,
+     "cls": "h2hmeta sub",
+     "data": "",
+     "h": 29,
+     "what": "Mon, Dec 7 7:00 PM ET · 📺 NBCSN IND −1.5"
+    },
+    {
+     "d": 0,
+     "cls": "h2hrow",
+     "data": "",
+     "h": 83,
+     "what": "Heat"
+    },
+    {
+     "d": 0,
+     "cls": "h2hmore on",
+     "data": "data-nv",
+     "h": 32,
+     "what": "Close ▴"
+    }
+   ]
+  },
+  "mock": {
+   "moved": [],
+   "height": 1749
+  },
+  "scoutErr": "no Scout report button in the card"
+ }
+]

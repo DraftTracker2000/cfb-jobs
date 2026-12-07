@@ -1,0 +1,8 @@
+computer-fb-col: Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia · 1529 px, 12 blocks · scout tabs no Scout report button in the card
+computer-fb-pro: Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph · SEA −6.5 · DALCowboys · 5-7 · Brian Schottenheimer · CoachScore 30* · 1586 px, 11 blocks · scout tabs no Scout report button in the card
+computer-bb-col: Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 · Iowa −2.5 · #19 IUIndiana · Darian DeVries · CoachScore 84 · Adj net +20.6 #22 · vs · 1617 px, 3 blocks · scout tabs no Scout report button in the card
+computer-bb-pro: Mon, Dec 7 7:00 PM ET · 📺 NBCSN · IND −1.5 · MIAHeat · 14-7 · Net +2.2 · pace 106.1 (last season) · @ · 1661 px, 3 blocks · scout tabs no Scout report button in the card
+phone-fb-col: Sat 9:00 PM · neutralGeorgia −7.5 ·     #5 Texas ·   Steve Sarkisian · CoachScore 7017–34Final#1 Georgia ·   WKirby Smart · CoachScore 94Georgia by 17 · Georgia · 1576 px, 12 blocks · scout tabs no Scout report button in the card
+phone-fb-pro: Mon, Dec 7 · 8:15 PM ET · 🌦️ 51°F · 💨 13 mph · SEA −6.5 · DALCowboys · 5-7 · Brian Schottenheimer · CoachScore 30* · 1652 px, 11 blocks · scout tabs no Scout report button in the card
+phone-bb-col: Mon, Dec 7 7:00 PM ET · Big Ten · 📺 FS1 · Iowa −2.5 · #19 IUIndiana · Darian DeVries · CoachScore 84 · Adj net +20.6 · 1702 px, 3 blocks · scout tabs no Scout report button in the card
+phone-bb-pro: Mon, Dec 7 7:00 PM ET · 📺 NBCSN · IND −1.5 · MIAHeat · 14-7 · Net +2.2 · pace 106.1 (last season) · @ · 1749 px, 3 blocks · scout tabs no Scout report button in the card

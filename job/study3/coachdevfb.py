@@ -64,5 +64,14 @@ def run(reg, log, D):
     allc = j[j.y + 1 >= 2014].groupby('coach').res.agg(['mean', 'size']); allc = allc[allc['size'] >= 80].sort_values('mean', ascending=False)
     out.append('all 2014-2025, 80+ pairs, top 15: ' + ', '.join(f'{c} {r["mean"]:+.2f} ({int(r["size"])})' for c, r in allc.head(15).iterrows()))
     out.append('bottom 10: ' + ', '.join(f'{c} {r["mean"]:+.2f} ({int(r["size"])})' for c, r in allc.tail(10).iterrows()))
+    # (Dec 7 — the owner, 3:22 pm, on coach development: "Show it") every coach with 80+ returning-player pairs 2014-2025, for the coach page:
+    # [his number, pairs, rank, of], and by group where he has 25+ pairs; the share of his pairs at power programs
+    G = j[j.y + 1 >= 2014]; allc = allc.copy(); allc['rk'] = range(1, len(allc) + 1)
+    js = {'at': int(j.y.max() + 1), 'of': len(allc), 'c': {}}
+    for c, r in allc.iterrows():
+        g = G[G.coach == c]; by = g.groupby('grp').res.agg(['mean', 'size']); by = {k: round(float(v['mean']), 2) for k, v in by.iterrows() if v['size'] >= 25}
+        js['c'][c] = [round(float(r['mean']), 2), int(r['size']), int(r['rk']), by, round(float((g.tier == 'power').mean()), 2)]
+    import json as _j; s2 = _j.dumps(js, separators=(',', ':'))
+    for i in range((len(s2) + 3899) // 3900): print(f'::notice title=coachdevjson {i + 1}::{s2[i * 3900:(i + 1) * 3900]}')
     for o in out: log('[CDFB] ' + o)
     s_ = ' ‖ '.join(out); [print(f'::notice title=coachdevfb {i + 1}::{s_[i * 3900:(i + 1) * 3900]}') for i in range((len(s_) + 3899) // 3900)]

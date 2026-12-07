@@ -26,14 +26,14 @@ export function needsOf({ R, ST, yrs, outN, inn }) {
 export async function buildColNeeds({ cf, season: Y, log = console.log }) {
   const rost = []; for (let k = 0; k <= 4; k++) { const r = await cf(`/roster?year=${Y - k}`); if (!Array.isArray(r) || r.length < 300) throw new Error(`roster ${Y - k} short`); rost.push(r) }
   const past = rost.slice(1).map(L => new Set(L.map(r => String(r.id)))), yrs = id => 1 + past.filter(S => S.has(String(id))).length;
-  const ST = {}; for (const c of ["passing", "rushing", "receiving", "defensive"]) { const rows = await cf(`/stats/player/season?year=${Y}&seasonType=regular&category=${c}`) || [];
-    for (const r of rows) { if (r.playerId == null) continue; const t = r.team; const T = ST[t] = ST[t] || {}; const o = T[r.playerId] = T[r.playerId] || { n: r.player, pos: r.position, s: {} }; o.s[r.category + "_" + r.statType] = +r.stat || 0 } }
+  const ST = {}, CONF = {}; for (const c of ["passing", "rushing", "receiving", "defensive"]) { const rows = await cf(`/stats/player/season?year=${Y}&seasonType=regular&category=${c}`) || [];
+    for (const r of rows) { if (r.playerId == null) continue; const t = r.team; if (r.conference) CONF[t] = r.conference; const T = ST[t] = ST[t] || {}; const o = T[r.playerId] = T[r.playerId] || { n: r.player, pos: r.position, s: {} }; o.s[r.category + "_" + r.statType] = +r.stat || 0 } }
   const P = await cf(`/player/portal?year=${Y + 1}`) || [], pin = {}, pout = {};
   for (const r of P) { const nm = `${r.firstName || ""} ${r.lastName || ""}`.trim(); if (r.origin) (pout[r.origin] = pout[r.origin] || new Set()).add(nz(nm)); if (r.destination) (pin[r.destination] = pin[r.destination] || []).push(r) }
   const byT = {}; for (const r of rost[0]) (byT[r.team] = byT[r.team] || []).push(r);
   const t = {}; for (const team of Object.keys(byT)) { if (byT[team].length < 40) continue; t[team] = needsOf({ R: byT[team], ST: ST[team] || {}, yrs, outN: pout[team] || new Set(), inn: pin[team] || [] }) }
   log(`college needs ${Y}: ${Object.keys(t).length} teams · high needs ${Object.values(t).reduce((a, x) => a + Object.values(x).filter(v => v[0] === 2).length, 0)} · portal ${P.length} rows`);
-  return { at: Date.now(), season: Y, cols: ["need", "out", "in"], t };
+  return { at: Date.now(), season: Y, cols: ["need", "out", "in"], t, conf: CONF };
 }
 export async function uploadColNeeds({ api, season, data }) {
   const name = `p${season}_colneeds`, gz = gzipSync(Buffer.from(JSON.stringify(data)));

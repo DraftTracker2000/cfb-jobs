@@ -211,8 +211,10 @@ export function weekLines(fixed, wk, future, nSeed, opt = {}) {
       if (sets.some(Q => Q.every(([g, w]) => best.some(([g2, w2]) => g2 === g && w2 === w)))) continue;   // already covered by a shorter set
       for (const x of [...best].reverse()) { const S2 = S.filter(y => y !== x); if (suff(S2)) S = S2 }
       const key = Q => Q.map(([g, w]) => g.join('-') + '>' + w).sort().join(' '); if (S.length <= (opt.maxSet || 6) && !sets.some(Q => key(Q) === key(S))) sets.push(S) }
-    if (unk) { out.push({ t, kind, unk: "lines" }); continue }   // a result we couldn't settle in time: the line might be missing a way, so say nothing
-    if (sets.length) out.push({ t, kind, sets: sets.map(S => S.map(([g, w]) => ({ g, win: w }))) }) }
+    /* a result we couldn't settle in time: the line might be missing a way. With nothing proven, say nothing; with ways proven, show them,
+       marked part (the owner, 12:09 am Dec 7, on "show the ways it has proved, even when some checks didn't finish?": "yes") */
+    if (unk && !sets.length) { out.push({ t, kind, unk: "lines" }); continue }
+    if (sets.length) out.push({ t, kind, sets: sets.map(S => S.map(([g, w]) => ({ g, win: w }))), ...(unk ? { part: 1, unk: "part" } : {}) }) }
   // a playoff-spot line that says the same as the division line adds nothing (the league lists the division only)
   const kk = o => o.sets ? o.sets.map(S => S.map(({ g, win }) => g.join('-') + '>' + win).sort().join(' ')).sort().join(' | ') : null;
   const same = (o, k) => o.sets && out.some(p => p.t === o.t && p.kind === k && kk(p) === kk(o));
@@ -245,6 +247,6 @@ export async function buildNflClinch({ season, text = null, budget = 20000, esc 
   /* the bigger searches only from week 15, when lines start to exist (the owner's pick, Dec 3 ~9:2x pm: "Late season only"), capped at 10 minutes */
   const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, full ? { budget, esc, escNow: esc, deadline: t0 + fullMinutes * 6e4 } : { budget, esc: st.week >= escFrom ? esc : [], escNow: [], deadline: t0 + minutes * 6e4 }), done = {};
   for (const o of L) if (o.done) done[o.t] = (done[o.t] || "") + o.kind;
-  const lines = L.filter(o => o.sets).map(o => [o.t, o.kind, o.sets.map(S => S.map(({ g, win }) => [g[0], g[1], win]))]);
+  const lines = L.filter(o => o.sets).map(o => [o.t, o.kind, o.sets.map(S => S.map(({ g, win }) => [g[0], g[1], win])), ...(o.part ? [1] : [])]);   // [3] = 1: there may be more ways
   log(`clinching: ${season} week ${st.week}${full ? " (the full run)" : ""} · ${lines.length} lines · ${Object.keys(done).length} teams settled · ${L.filter(o => o.unk).length} left open · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   return { v: 1, at: Date.now(), season, week: st.week, done, lines, open: L.filter(o => o.unk).length, full: !!full, now: standingsNow(st.fixed, st.nSeed) } }

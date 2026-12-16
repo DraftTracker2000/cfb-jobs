@@ -10,6 +10,11 @@ const ST = [["passing", "YDS", "pyd", "Passing yards", "off"], ["passing", "TD",
   ["interceptions", "INT", "dint", "Interceptions", "def"], ["interceptions", "TD", "pick6", "Pick-sixes", "def"], ["fumbles", "FUM", "fum", "Fumbles", "off"]];
 const DERIVED = [["scr", "Yards from scrimmage", "off", v => (v.ryd || 0) + (v.yds || 0)], ["stdn", "Scrimmage TDs", "off", v => (v.rtd || 0) + (v.td || 0)]];
 
+/* one player the source files under two ids (Dec 15, data audit #12): the earlier id → the one he finished under. By hand only, and only men who reach a top 10: a
+   join by name alone would have merged Arizona State's Kyle Williams with UNLV's, and Pittsburgh's Corey Davis with Western Michigan's. */
+export const SAME_ID = { "4567218": "4426338" /* Bo Nix, Auburn 2019–21 → Oregon (15,352 yards, 1,286 completions: Oregon) */, "4566196": "102597" /* Will Rogers, Mississippi State 2020–21 → the rest (14,773 and 1,521) */ };
+/* season lines the source has short a game's worth (#13), as the schools list them */
+export const SEASON_FIX = { "4242335|2017": { ryd: 1977, car: 299, rtd: 13 } /* Jonathan Taylor, Wisconsin */, "552940|2016": { rec: 158, yds: 1746, td: 8 } /* Zay Jones, East Carolina */ };
 export async function buildCfbRecords({ site, token, cur, first = 2004, games = false, log = console.log }) {
   const H = { headers: { Authorization: "Bearer " + token } };
   const cf = async path => { for (let k = 0; k < 4; k++) { try { const r = await fetch(site + "/api/cfbd?path=" + encodeURIComponent(path), H); if (r.ok) return r.json(); if (r.status === 429) await new Promise(r => setTimeout(r, 5000)) } catch (e) { } await new Promise(r => setTimeout(r, 1500)) } throw new Error("CFBD failed: " + path) };
@@ -19,9 +24,10 @@ export async function buildCfbRecords({ site, token, cur, first = 2004, games = 
     for (const cat of [...new Set(ST.map(s => s[0]))]) {
       const L = (await cf(`/stats/player/season?year=${y}&category=${cat}`)) || [];
       for (const r of L) { if (!fbs.has(r.team)) continue; const def = ST.find(s => s[0] === cat && s[1] === r.statType); if (!def) continue;
-        const id = String(r.playerId); if (!id || id === "-1") continue; const k = id + "|" + y, s = S[k] = S[k] || { id, y, t: r.team, v: {} }; s.v[def[2]] = (s.v[def[2]] || 0) + (+r.stat || 0);
+        const id0 = String(r.playerId), id = SAME_ID[id0] || id0; if (!id || id === "-1") continue; const k = id + "|" + y, s = S[k] = S[k] || { id, y, t: r.team, v: {} }; s.v[def[2]] = (s.v[def[2]] || 0) + (+r.stat || 0);
         nm[id] = r.player; span[id] = [Math.min(span[id]?.[0] ?? y, y), Math.max(span[id]?.[1] ?? y, y), r.team]; if (y === cur) act.add(id) } }
     through = y; log(`college records ${y}: ${Object.keys(S).length} player-seasons so far`) }
+  for (const [k, v] of Object.entries(SEASON_FIX)) if (S[k]) for (const [st, x] of Object.entries(v)) if (!(S[k].v[st] >= x)) S[k].v[st] = x;   /* only where the source is still short */
   for (const s of Object.values(S)) for (const [k, , , f] of DERIVED) s.v[k] = f(s.v);
   const C = {}; for (const s of Object.values(S)) { const c = C[s.id] = C[s.id] || {}; for (const [k, v] of Object.entries(s.v)) c[k] = (c[k] || 0) + v }
   const out = {}, all = [...ST.map(s => [s[2], s[3], s[4]]), ...DERIVED.map(d => [d[0], d[1], d[2]])];
@@ -47,7 +53,7 @@ export async function buildCfbRecords({ site, token, cur, first = 2004, games = 
         for (const gm of L) { const T = gm.teams || []; if (T.length !== 2) continue;
           for (const [i, t] of T.entries()) { if (!fbs.has(t.team)) continue; const opp = T[1 - i].team, P = {};
             for (const c of t.categories || []) { const M = MAPG[c.name]; if (!M) continue; for (const ty of c.types || []) { const k = M[ty.name]; if (!k) continue;
-              for (const a of ty.athletes || []) { const v = +a.stat; if (!(v > 0) || !a.id || +a.id < 0) continue; const p = P[a.id] = P[a.id] || { n: a.name, v: {} }; p.v[k] = (p.v[k] || 0) + v } } }
+              for (const a of ty.athletes || []) { const v = +a.stat; if (!(v > 0) || !a.id || +a.id < 0) continue; const aid = SAME_ID[a.id] || a.id, p = P[aid] = P[aid] || { n: a.name, v: {} }; p.v[k] = (p.v[k] || 0) + v } } }
             for (const [id, p] of Object.entries(P)) { p.v.scr = (p.v.ryd || 0) + (p.v.yds || 0); p.v.stdn = (p.v.rtd || 0) + (p.v.td || 0); lines++;
               const sv = S[String(id) + "|" + y];   /* a game line can't be more than his season total (CFBD's box scores have bad lines: 8 sacks in a 61–39 loss, New Mexico 2024) */
               for (const [k, v] of Object.entries(p.v)) if (v > 0 && out[k] && !(sv && sv.v[k] != null && v > sv.v[k] + 0.01) && !(sv && sv.v[k] == null && ["dsk", "tkl", "tfl", "pd", "dint"].includes(k))) { const A = G[k] = G[k] || []; A.push([String(id), p.n, y, t.team, r1(v), st === "postseason" ? "bowl" : wk, opp]); if (A.length > 400) { A.sort((a, b) => b[4] - a[4]); A.length = 10 } } } } } }

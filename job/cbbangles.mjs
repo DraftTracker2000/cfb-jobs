@@ -88,7 +88,9 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
   { const FD = {}; for (const g of GM.games) if (g.s === S && g.st === "final" && !g.post && g.hs != null && g.ln && g.ln.sp != null) { const d = etDay(g.d); if (!day || d < day) (FD[d] = FD[d] || []).push(g) }
     for (const [d, L] of Object.entries(FD)) if (!past[d] && L.length >= 5) { const P = pickDay(L, d); if (P.team.length) past[d] = { team: P.team, bf: 1 } }
     /* (Nov 28) the angles added today: their earlier days this season worked out once, blind, the saved angles in a day untouched (rule 17) */
-    for (const d in past) { if (d >= ADD_DAY || !FD[d] || FD[d].length < 5) continue; const T = past[d].team = past[d].team || [], have = new Set(T.map(a => a.k)), miss = [...NEWK].filter(k => !have.has(k)); if (!miss.length) continue;
+    /* once only (Dec 15, with the rest-days fix): that fill is done, so a later correction to a game's dates can't add picks to a saved day */
+    const filled = Object.keys(past).some(d => d < ADD_DAY && (past[d].team || []).some(a => a.bf && NEWK.has(a.k)));
+    if (!filled) for (const d in past) { if (d >= ADD_DAY || !FD[d] || FD[d].length < 5) continue; const T = past[d].team = past[d].team || [], have = new Set(T.map(a => a.k)), miss = [...NEWK].filter(k => !have.has(k)); if (!miss.length) continue;
       for (const a of pickDay(FD[d], d).team) if (miss.includes(a.k)) T.push({ ...a, bf: 1 }) } }
   const byId = Object.fromEntries(GM.games.map(g => [g.id, g])), cmp = (a, b) => a > b ? 1 : a < b ? 0 : null;
   for (const d in past) for (const a of past[d].team || []) { if (a.r === 0 || a.r === 1) continue; const g = byId[a.gid]; if (!g || g.st !== "final" || g.hs == null) continue;

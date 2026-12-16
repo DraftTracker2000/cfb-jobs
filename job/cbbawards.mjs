@@ -26,7 +26,7 @@ export function cellText(c) { let s = String(c);
   s = s.replace(/\{\{\s*sortname\s*\|([^|}]*)\|([^|}]*)(\|[^}]*)?\}\}/gi, "$1 $2").replace(/\{\{\s*(?:sort|sortname)\s*\|[^|}]*\|([^}]*)\}\}/gi, "$1")
     .replace(/\{\{\s*(?:center|nowrap|small|nobold|ubl)\s*\|([^}]*)\}\}/gi, "$1").replace(/\{\{[^}]*\}\}/g, "")
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, (m, x) => x.replace(/\s*\((?:basketball|basketball player)[^)]*\)/i, ""))
-    .replace(/'''?|<br\s*\/?>|<[^>]+>/g, " ").replace(/[*†‡§#^]+/g, "").replace(/\s+/g, " ").trim();
+    .replace(/'''?|<br\s*\/?>|<[^>]+>/g, " ").replace(/[*†‡§#^]+/g, "").replace(/\s+/g, " ").trim().replace(/^\|\s*/, "");   /* Dec 15 (data audit #32): a cell written "||name" left its bar on three Naismith winners ("|Jevon Carter") */
   return s }
 /* a cell's link target, for telling a school (…basketball…) from a person */
 const linkOf = c => (String(c).match(/\[\[([^\]|]*)/) || [])[1] || "";

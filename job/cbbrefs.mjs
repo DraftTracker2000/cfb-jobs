@@ -3,7 +3,7 @@
    teams' fouls and free-throw attempts, the closing total and spread, the officials) in p2000_cbb-refs. A game is read once; at most
    CAP summaries a run, so the first runs fill last season over a few days and after that each run only reads the new finals.
    The basketball pages add the lines up by referee. */
-import { bbRefRow, BB_REF_COLS } from "./lib/bbref.mjs";
+import { bbRefRow, BB_REF_COLS, refNm } from "./lib/bbref.mjs";
 
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
 const LG = { c: "mens-college-basketball", n: "nba" };
@@ -17,6 +17,8 @@ export async function buildBbRefs({ getPack, putPack, log = console.log, S, CAP 
   let P = await getPack("p2000_cbb-refs").catch(() => null);
   if (!P || P.v !== 1) P = { v: 1, cols: BB_REF_COLS, g: { c: {}, n: {} }, days: { c: {}, n: {} }, none: { c: {}, n: {} } };
   const now = Date.now(); let read = 0, added = 0;
+  /* (Dec 15) games kept under an official's other spelling (src/bbref.js refNm) */
+  { const i = BB_REF_COLS.indexOf("refs") + 1; for (const lg of ["c", "n"]) for (const r of Object.values(P.g[lg])) { const a = r[i] || [], b = a.map(refNm); if (a.some((x, k) => x !== b[k])) { r[i] = b; added++ } } }
   /* once (Oct 21): reopen the first days of each NBA season so preseason games already kept get taken out */
   if (!P.pre1) { for (const y of [S - 1, S]) { const [a] = span("n", y); for (let k = 0; k < 6; k++) { const d = new Date(a); d.setUTCDate(d.getUTCDate() + k); delete P.days.n[ymd(d)] } } P.pre1 = 1 }
   for (const lg of ["c", "n"]) for (const y of [S - 1, S]) {

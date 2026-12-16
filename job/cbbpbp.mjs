@@ -14,6 +14,7 @@
 
    Pack: p{S}_cbb-pbp (plus the season's p{S}_cbb-shots, written alongside). */
 
+import { etDate } from "./cbbgdate.mjs";
 export const PBP_V = 16;   /* 16: assisted dunks by pair (Nov 7) · 2: player names and teams kept · 3: win probability while on the floor · 4: on-court shares, competition and teammates (Oct 9) · 5: full-period minutes, misses charged, true go-ahead tries (Oct 10 audit) · 6: blocked misses charged too (Oct 10, second audit) · 7: play value = points above an average shot, weighted by the moment · 8: defense on/off and opponents' shots by zone while on the floor · 9: inferred matchups and a zone clue · 10: zone clue from links off the size matchup · 11: possession context (transition, putbacks, shot clock), fatigue, blocks and assists by range, foul trouble, timeouts · 12: rotation patterns, who subs for whom, real game length · 13: ESPN turnover locations, officials, attendance · 14: ESPN official paint / fast-break / off-turnover points · 15: free throws valued against half a possession (getting to the line counts) */
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
 const PERIOD = p => p <= 2 ? 1200 : 300;
@@ -292,6 +293,11 @@ export function finishPbp(P, T, ctx = {}) {
   return { players, teams };
 }
 
+/* each team's games on their Eastern day, the same day its results list uses (Dec 15, data audit #66: the plays carry the start in UTC, so a
+   tip at 7 pm or later read as the next day). rows: [game id, day, …]; a game the schedule doesn't have keeps its day. */
+export function easternDays(teams, G) { const at = new Map((G || []).map(g => [String(g.id), g.startDate]));
+  for (const X of Object.values(teams || {})) if (X && X.games) X.games = X.games.map(r => { const d = at.get(String(r[0])); return d ? [r[0], etDate(d) || r[1], ...r.slice(2)] : r }) }
+
 /* read a season's play-by-play day by day (only days not read before), keep the raw sums (p{S}_cbb-pbpraw, job only) and publish the
    finished numbers (p{S}_cbb-pbp) and the shot chart (p{S}_cbb-shots). shots = { addShot, blankAgg, ZONES } from job/cbb.mjs. */
 export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots, pool, days, ctx, summary }) {
@@ -331,6 +337,7 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
   await putPack(`p${S}_cbb-pbpraw`, R);
   const out = finishPbp(R.P, R.T, ctx);
   for (const id of Object.keys(out.teams)) if (!D1.has(+id)) delete out.teams[id];
+  easternDays(out.teams, G);
   /* ESPN's official per-game numbers: [games, paint for, fast break for, off turnovers for, paint against, fast break against, off turnovers against] */
   for (const [tid, A] of Object.entries(R.ets || {})) if (out.teams[tid] && A[0]) out.teams[tid].espn = A;
   const refs = Object.fromEntries(Object.entries(R.refs || {}).filter(([, X]) => X[0] >= 10).map(([n, X]) => [n, { g: X[0], fh: Math.round(10 * X[1] / X[0]) / 10, fa: Math.round(10 * X[2] / X[0]) / 10, hm: Math.round(10 * X[3] / X[0]) / 10, fta: Math.round(10 * X[4] / X[0]) / 10 }]));

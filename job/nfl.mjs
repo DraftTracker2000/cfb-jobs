@@ -146,33 +146,40 @@ export async function rosterJerseys(S, log) {
   return J;
 }
 /* the players file's jersey: 0 is a real number only since 2023 (the league allowed it then); before that the file's 0 means "not known" */
+/* a supplemental-draft pick (Dec 15 — data audit #1): six of them are in nflverse's players file as pick 1 with their real round (Ahmad Brooks,
+   3rd round 2006; Milford Brown, 6th 2002; Jared Gaither, 5th and Paul Oliver, 4th 2007; Tony Hollings, 2nd 2003; Manuel Wright, 5th 2005 —
+   rounds checked against NFL.com and drafthistory.com). There is no overall pick: the pick stays empty and the round is kept. */
+const suppPick = o => num(o.draft_pick) === 1 && num(o.draft_round) > 1;
 const fileJersey = (o, last) => { const n = num(o.jersey_number); return n == null || (n === 0 && !(last >= 2023)) ? null : n };
 export async function players(log, S) {
-  const t = await get("players/players.csv", log); const out = {}, def = {}, drafted = [], espn = {}, kp = {}, ol = {};
+  const t = await get("players/players.csv", log); const out = {}, def = {}, rd = {}; let drafted = [], espn = {}, kp = {}, ol = {};
   let RJ = {}; try { RJ = await rosterJerseys(S, log) } catch (e) { log && log("nfl: roster jerseys: " + e.message) }
   rows(t, ["gsis_id", "display_name", "position", "college_name", "birth_date", "height", "weight", "draft_year", "draft_round", "draft_pick", "draft_team", "rookie_season",
     "last_season", "latest_team", "status", "espn_id", "headshot", "jersey_number"], o => {
-    if (!o.gsis_id) return; const last = num(o.last_season);
+    if (!o.gsis_id) return; const last = num(o.last_season), supp = suppPick(o), pk = supp ? null : num(o.draft_pick);
+    if (pk && num(o.draft_round)) { const k = num(o.draft_year) + "|" + num(o.draft_round); (rd[k] = rd[k] || []).push(pk) }
     if (o.espn_id && last != null && last >= new Date().getFullYear() - 3) espn[String(Math.round(+o.espn_id))] = o.gsis_id;
     /* for matching Sleeper's snaps to our ids: every ESPN id, and name + position */
     SNAP_ALL.add(o.gsis_id); if (o.espn_id) SNAP_ESPN[String(Math.round(+o.espn_id))] = o.gsis_id;
     if (o.display_name && last != null && last >= 2020) { const k = snapKey(o.display_name, o.position); (SNAP_NAME[k] = SNAP_NAME[k] || []).push(o.gsis_id) }
     if (/^(K|P|PK)$/i.test(o.position || "") && (last == null || last >= FIRST)) kp[o.gsis_id] = [o.display_name, (o.position || "").toUpperCase(), o.birth_date || null, o.college_name || null, last, o.latest_team || null];
     /* every drafted player at every position, linemen and kickers included (Sept 30: the GM's draft classes, graded) */
-    if (num(o.draft_year) >= FIRST && num(o.draft_pick)) drafted.push([o.gsis_id, o.display_name, (o.position || "").toUpperCase() === "HB" ? "RB" : o.position || null,
-      num(o.draft_year), num(o.draft_round), num(o.draft_pick), o.draft_team || null, last, o.latest_team || null, o.status || null, o.college_name || null,
+    if (num(o.draft_year) >= FIRST && (pk || supp)) drafted.push([o.gsis_id, o.display_name, (o.position || "").toUpperCase() === "HB" ? "RB" : o.position || null,
+      num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, last, o.latest_team || null, o.status || null, o.college_name || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, o.birth_date || null]);
     if (last != null && last < FIRST) return;
     if (DGRP(o.position)) { def[o.gsis_id] = [o.display_name, o.position, o.college_name || null, o.birth_date || null, num(o.height), num(o.weight),
-      num(o.draft_year), num(o.draft_round), num(o.draft_pick), o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
+      num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, last != null && last >= new Date().getFullYear() - 2 ? o.headshot || null : null, RJ[o.gsis_id] ?? fileJersey(o, last)]; return }   // photos only for current players (keeps the file small)
     /* current offensive linemen: birthday and draft slot (Oct 1: the NFL trade machine ages every player) */
-    if (/^(OL|OT|OG|C|G|T|LT|LG|RG|RT|IOL)$/i.test(o.position || "") && last != null && last >= new Date().getFullYear() - 1) { ol[o.gsis_id] = [o.birth_date || null, num(o.draft_year), num(o.draft_round), num(o.draft_pick), o.display_name || null, last, (o.position || "").toUpperCase()]; return }   // name/last/pos added Oct 7 (free-agent linemen in Be the GM)
+    if (/^(OL|OT|OG|C|G|T|LT|LG|RG|RT|IOL)$/i.test(o.position || "") && last != null && last >= new Date().getFullYear() - 1) { ol[o.gsis_id] = [o.birth_date || null, num(o.draft_year), num(o.draft_round), pk, o.display_name || null, last, (o.position || "").toUpperCase()]; return }   // name/last/pos added Oct 7 (free-agent linemen in Be the GM)
     if (!SKILL.has((o.position || "").toUpperCase())) return;
     out[o.gsis_id] = [o.display_name, o.position === "HB" ? "RB" : o.position, o.college_name || null, o.birth_date || null, num(o.height), num(o.weight),
-      num(o.draft_year), num(o.draft_round), num(o.draft_pick), o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
+      num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, o.headshot || null, RJ[o.gsis_id] ?? fileJersey(o, last)];
   });
+  /* what a supplemental pick is measured against in the draft classes: the middle of his round that year (slot, the last field; the pick itself stays empty) */
+  drafted = drafted.map(d => { if (d[5]) return d; const L = (rd[d[3] + "|" + d[4]] || []).sort((a, b) => a - b); return L.length ? [...d, L[L.length >> 1]] : null }).filter(Boolean);
   return { cols: PLAYER_COLS.slice(1), p: out, def, drafted, espn, kp, ol, olCols: ["born", "draftYear", "round", "pick", "name", "last", "pos"] };
 }
 
@@ -266,7 +273,7 @@ async function logs(S, log) {
     if (!o.player_id) return;
     if (DGRP(o.position)) { const n = k => num(o[k]) || 0;
       (D[o.player_id] = D[o.player_id] || []).push([+o.week, o.season_type === "POST" ? "P" : "R", o.game_id || null, o.team || null, o.opponent_team || null,
-        n("def_tackles_solo"), n("def_tackle_assists") + n("def_tackles_with_assist"), n("def_tackles_for_loss"),   /* Oct 8: shared tackles where he had first credit ("with assist") were left out — 3–5 a season for a starter; they're assisted tackles */ n("def_sacks"), n("def_qb_hits"), n("def_interceptions"), n("def_pass_defended"),
+        n("def_tackles_solo") + n("def_tackles_with_assist"), n("def_tackle_assists"), n("def_tackles_for_loss"),   /* Dec 15 (data audit #4): a shared tackle where he had first credit ("with assist") is a solo tackle in the league's count, not an assist (Patrick Willis 2010: 101 and 27 on NFL.com; we had 92 and 36). Totals don't change. */ n("def_sacks"), n("def_qb_hits"), n("def_interceptions"), n("def_pass_defended"),
         n("def_fumbles_forced"), n("def_tds"), n("fumble_recovery_opp")]); return }
     if (!SKILL.has((o.position || "").toUpperCase())) return;
     const n = k => num(o[k]) || 0;
@@ -295,7 +302,8 @@ const ZONE = ay => ay == null ? null : ay < 0 ? "B" : ay < 10 ? "S" : ay < 20 ? 
 const LOC = { left: "L", middle: "M", right: "R" };
 /* a passing line: attempts, completions, yards, TD, INT, sacks, fumbles lost, EPA sum, first downs */
 const line = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
-function addPass(L, o) { if (o.sack) { L[5]++; L[2] += o.yds; if (o.fl) L[6]++; L[7] += o.epa; return } L[0]++; if (o.cmp) { L[1]++; L[2] += o.yds } if (o.td) L[3]++; if (o.int) L[4]++; if (o.fl) L[6]++; L[7] += o.epa; if (o.fd) L[8]++ }
+/* yards are passing yards: a sack's lost yards aren't his throws' (Dec 15, data audit #30 — they were taken off, so Y/A read low for every quarterback: Josh Allen 2026 7.5 for 7.9) */
+function addPass(L, o) { if (o.sack) { L[5]++; if (o.fl) L[6]++; L[7] += o.epa; return } L[0]++; if (o.cmp) { L[1]++; L[2] += o.yds } if (o.td) L[3]++; if (o.int) L[4]++; if (o.fl) L[6]++; L[7] += o.epa; if (o.fd) L[8]++ }
 /* play-call tendencies (Oct 28 — each NFL offense's play-call mix): every called play (a dropback — sacks and scrambles included, it was
    called as a pass — or a designed run), regular season and playoffs; no kneels, spikes, two-pointers, aborted snaps or plays wiped out
    by a penalty → team[t].tend = { n: [plays, pass calls], dd: { down + distance (S 1–3, M 4–7, L 8+ to go): [plays, pass calls] },
@@ -444,6 +452,18 @@ export function txAdd(TX, o) {
   let S = TX_SEEN.get(TX); if (!S) TX_SEEN.set(TX, S = new Set()); const k = o.game_id + "|" + o.fixed_drive, yl = num(o.yardline_100);
   if (o.fixed_drive && !S.has(k) && yl != null) { S.add(k); A.o[2]++; A.o[3] += 100 - yl; B.d[2]++; B.d[3] += 100 - yl } }
 export function txOut(TX) { return { tx: { cols: ["snaps", "20+ gains", "drives", "start yard sum"], t: TX } } }
+/* penalties (Dec 4 — the owner, 9:23 pm, on NFL penalties by team, player and crew: "yes. these would be good to know"): every accepted flag
+   (nflverse's penalty = 1; declined and offsetting flags aren't marked), regular season and playoffs →
+   pen = { t: { team: { type: [flags, yards] } }, g: { team: games }, p: { player id: [name, team, flags, yards, { type: flags }] } } */
+export const PEN_COLS = ["penalty", "penalty_team", "penalty_player_id", "penalty_player_name", "penalty_yards", "penalty_type"];
+const PEN_SEEN = new WeakMap();
+export function penAdd(PX, o) {
+  const T = PX.t = PX.t || {}, G = PX.g = PX.g || {}, P = PX.p = PX.p || {}; let S = PEN_SEEN.get(PX); if (!S) PEN_SEEN.set(PX, S = new Set());
+  for (const tm of [o.home_team, o.away_team]) if (tm && tm !== "NA" && o.game_id && !S.has(o.game_id + "|" + tm)) { S.add(o.game_id + "|" + tm); G[tm] = (G[tm] || 0) + 1 }
+  if (o.penalty !== "1" || !o.penalty_team || o.penalty_team === "NA") return;
+  const tm = o.penalty_team, ty = o.penalty_type && o.penalty_type !== "NA" ? o.penalty_type : "Other", y = num(o.penalty_yards) || 0, A = (T[tm] = T[tm] || {})[ty] = T[tm][ty] || [0, 0]; A[0]++; A[1] += y;
+  const id = o.penalty_player_id; if (!id || id === "NA") return; const q = P[id] = P[id] || [o.penalty_player_name || "", tm, 0, 0, {}]; q[1] = tm; if (o.penalty_player_name && o.penalty_player_name !== "NA") q[0] = o.penalty_player_name; q[2]++; q[3] += y; q[4][ty] = (q[4][ty] || 0) + 1 }
+export function penOut(PX) { return { pen: { cols: "t: team → type → [flags, yards] · g: team → games · p: player id → [name, team, flags, yards, {type: flags}]", t: PX.t || {}, g: PX.g || {}, p: PX.p || {} } } }
 export function tsAdd(TS, o) {
   const id = v => v && v !== "NA" ? v : null, rc = id(o.receiver_player_id);
   if (o.season_type !== "REG" || o.play_type !== "pass" || o.two_point_attempt === "1" || o.sack === "1" || !id(o.passer_player_id) || !rc || !o.posteam) return;
@@ -683,19 +703,19 @@ export async function pbp(S, log, POS = null) {
   const df = (id, t) => { const d = DF[id] = DF[id] || { t, P: {}, R: { L: [0, 0], M: [0, 0], R: [0, 0] }, Q: [0, 0, 0, 0, 0, 0], sk: 0, qbh: 0, ff: 0, tfl: 0, g: new Set() }; d.t = t; return d };
   const ids = (o, ks) => { const out = []; for (const k of ks) if (o[k] && o[k] !== "NA" && !out.includes(o[k])) out.push(o[k]); return out };
   const hsF = o => num(o.total_home_score) != null && num(o.total_away_score) != null;
-  const WPS = {}, YACS = [], TD = {}, CH = {}, SX = {}, GX = {}, TS = {}, CS = {}, BT = {}, TX = {};
+  const WPS = {}, YACS = [], TD = {}, CH = {}, SX = {}, GX = {}, TS = {}, CS = {}, BT = {}, TX = {}, PX = {};
   const pl = (M, id) => M[id] = M[id] || { Z: {}, all: line(), late: line(), third: [0, 0], rz: line(), two: line() };
   /* field position of a snap: backed up (own 1–10), own 11 to midfield, their 49–21, red zone 20–11, inside the 10; short yardage = 3rd or 4th and 1–2 */
   const fpos = o => { const y = num(o.yardline_100) || 50; return y >= 90 ? "bk" : y >= 50 ? "own" : y >= 21 ? "opp" : y >= 11 ? "rz2" : "i10" }, shortY = o => num(o.down) >= 3 && (num(o.ydstogo) || 99) <= 2, longY = o => num(o.down) >= 3 && (num(o.ydstogo) || 0) >= 7;   /* 3rd/4th and 7+ (Oct 29, the owner: "for receivers it should really be 3rd and long … who the QBs most reliable receivers are") */
   const zc = (Z, k) => Z[k] = Z[k] || [0, 0, 0, 0, 0, 0];   // att, cmp, yds, td, int, epa
-  rows(t, ["game_id", "season_type", "home_team", "away_team", "posteam", "defteam", "qtr", "down", "ydstogo", "yardline_100", "play_type", "yards_gained", "pass_location",
-    "air_yards", "run_location", "epa", "score_differential", "total_home_score", "total_away_score", "complete_pass", "interception", "touchdown", "sack", "fumble_lost",
+  rows(t, ["game_id", "season_type", "home_team", "away_team", "posteam", "defteam", "qtr", "down", "ydstogo", "yardline_100", "play_type", "yards_gained", "passing_yards", "pass_location",
+    "air_yards", "run_location", "epa", "score_differential", "total_home_score", "total_away_score", "complete_pass", "interception", "touchdown", "td_team", "sack", "fumble_lost",
     "passer_player_id", "receiver_player_id", "rusher_player_id", "qb_spike", "qb_kneel", "two_point_attempt", "first_down", "third_down_converted", "aborted_play", "weather", "roof", "stadium",
     "fixed_drive", "half_seconds_remaining", "posteam_score", "defteam_score", "posteam_score_post", "defteam_score_post", "run_gap", "success",
     "solo_tackle_1_player_id", "solo_tackle_2_player_id", "assist_tackle_1_player_id", "assist_tackle_2_player_id", "tackle_with_assist_1_player_id", "tackle_with_assist_2_player_id",
     "pass_defense_1_player_id", "pass_defense_2_player_id", "interception_player_id", "sack_player_id", "half_sack_1_player_id", "half_sack_2_player_id",
     "qb_hit_1_player_id", "qb_hit_2_player_id", "forced_fumble_player_1_player_id", "forced_fumble_player_2_player_id", "tackle_for_loss_1_player_id", "tackle_for_loss_2_player_id", "desc", "wp", "pass_touchdown", "rush_touchdown", "return_touchdown", "td_player_id", "td_player_name", "receiving_yards", "rushing_yards",
-    "lateral_receiver_player_id", "lateral_receiving_yards", "lateral_rusher_player_id", "lateral_rushing_yards", "cpoe", "comp_air_epa", "comp_yac_epa", "qb_scramble", "pass_oe", "qb_dropback", "game_seconds_remaining", "spread_line", "yards_after_catch", "shotgun", "no_huddle", "pass_length", "goal_to_go", "fourth_down_converted", "time", "fixed_drive_result", "drive_quarter_start", "home_coach", "away_coach", "two_point_conv_result"], o => {
+    "lateral_receiver_player_id", "lateral_receiving_yards", "lateral_rusher_player_id", "lateral_rushing_yards", "cpoe", "comp_air_epa", "comp_yac_epa", "qb_scramble", "pass_oe", "qb_dropback", "game_seconds_remaining", "spread_line", "yards_after_catch", "shotgun", "no_huddle", "pass_length", "goal_to_go", "fourth_down_converted", "time", "fixed_drive_result", "drive_quarter_start", "home_coach", "away_coach", "two_point_conv_result", ...PEN_COLS], o => {
     const g = o.game_id; if (!g) return;
     /* Oct 29 (the owner: in-game injuries from our own play-by-play): each game's plays in order, each offense's snaps so far, and the last play every
        player was named on (carry, catch, throw, tackle, sack, pass defended…) — to tell whether a man hurt on a play ever came back */
@@ -742,7 +762,7 @@ export async function pbp(S, log, POS = null) {
     const hs = num(o.total_home_score), as = num(o.total_away_score), q = num(o.qtr);
     if (hs != null && as != null) { const m = hs - as, x = G[g] = G[g] || [null, null, 0, 0, o.home_team, o.away_team];
       if (q <= 2) x[0] = m; if (q <= 3) x[1] = m; if (m < x[2]) x[2] = m; if (m > x[3]) x[3] = m }
-    cdAdd(CD, o); tendAdd(TD, o); chAdd(CH, o); if (POS) syAdd(SX, o, POS); gmAdd(GX, o); tsAdd(TS, o); csAdd(CS, o); btAdd(BT, o); txAdd(TX, o);
+    cdAdd(CD, o); tendAdd(TD, o); chAdd(CH, o); if (POS) syAdd(SX, o, POS); gmAdd(GX, o); tsAdd(TS, o); csAdd(CS, o); btAdd(BT, o); txAdd(TX, o); penAdd(PX, o);
     if (o.two_point_attempt === "1" || o.qb_spike === "1" || o.qb_kneel === "1" || o.aborted_play === "1") return;
     /* pass protection (Oct 1: the best offensive lines): dropbacks, sacks and QB hits, for the offense (prO, and game by game prG)
        and the defense (prD) — so a line's sack rate can be read against the pass rushes it faced */
@@ -765,7 +785,7 @@ export async function pbp(S, log, POS = null) {
         for (const id of ids(o, ["interception_player_id"])) hit(id, 2) }
       else if (o.play_type === "run" && side) { const y = num(o.yards_gained) || 0; for (const id of tk) { const d = df(id, t); d.g.add(g); d.R[side][0]++; if (y <= 2) d.R[side][1]++; d.Q[0]++; d.Q[1] += y; if (y < STOPN(o)) d.Q[2]++ } } }
     const pt = o.play_type, epa = num(o.epa) || 0, yds = num(o.yards_gained) || 0, late = q >= 4 && Math.abs(num(o.score_differential) || 0) <= 8,
-      third = num(o.down) === 3, rz = (num(o.yardline_100) || 99) <= 20, td = o.touchdown === "1", fl = o.fumble_lost === "1",
+      third = num(o.down) === 3, rz = (num(o.yardline_100) || 99) <= 20, td = o.touchdown === "1" && (!o.td_team || o.td_team === "NA" || o.td_team === o.posteam), fl = o.fumble_lost === "1",   /* the offense's own touchdown: a fumble run back by the defense is also "touchdown" (Dec 15, data audit #47) */
       two = (num(o.half_seconds_remaining) ?? 999) <= 120 && q !== 5;   // the two-minute drill: last 2:00 of either half
     /* Oct 11 (#334 — the owner on nflverse's unused columns: "i don't get why all this stuff is available and we arent using it"): per QB
        adv = [CPOE sum, plays with CPOE, completed air EPA, completed YAC EPA, attempts, scrambles, dropbacks]; per team proe = [pass rate over
@@ -808,10 +828,10 @@ export async function pbp(S, log, POS = null) {
     { const po = num(o.pass_oe); if (po != null && o.posteam && (pt === "pass" || pt === "run") && o.two_point_attempt !== "1") { const tt = T[o.posteam] = T[o.posteam] || { off: {}, def: {} }, x = tt.proe = tt.proe || [0, 0]; x[0] += po; x[1]++ } }
     if (pt === "pass" && o.passer_player_id) {
       const ev = { sack: o.sack === "1", cmp: o.complete_pass === "1", int: o.interception === "1", td: td && o.interception !== "1", fl, yds, epa, fd: o.first_down === "1" };
-      const p = pl(P, o.passer_player_id); addPass(p.all, ev); if (late) addPass(p.late, ev); if (rz) addPass(p.rz, ev); if (two) addPass(p.two, ev);
+      const p = pl(P, o.passer_player_id), ev0 = ev; { const ev = { ...ev0, yds: num(o.passing_yards) ?? ev0.yds };   /* his own yards on a completion with a lateral */ addPass(p.all, ev); if (late) addPass(p.late, ev); if (rz) addPass(p.rz, ev); if (two) addPass(p.two, ev);
       /* Oct 29 (the owner: "that same data should be on the QBs and WR & TEs"): the same situations as a back's runs — short yardage and field
          position — and, below, which side each throw went (left / middle / right) in each of them */
-      { const zb = fpos(o); addPass(p[zb] = p[zb] || line(), ev); if (shortY(o)) addPass(p.sy = p.sy || line(), ev); if (longY(o)) addPass(p.tl = p.tl || line(), ev) }
+      { const zb = fpos(o); addPass(p[zb] = p[zb] || line(), ev); if (shortY(o)) addPass(p.sy = p.sy || line(), ev); if (longY(o)) addPass(p.tl = p.tl || line(), ev) } }
       if (third && !ev.sack) { p.third[0]++; if (o.third_down_converted === "1") p.third[1]++ }
       if (!ev.sack && o.receiver_player_id && o.receiver_player_id !== "NA" && o.posteam && o.complete_pass === "1") { const tc = TCH[g + "|" + o.posteam] = TCH[g + "|" + o.posteam] || {}; for (const k2 of ["all", ...(late ? ["late"] : []), ...(rz ? ["rz"] : []), fpos(o), ...(shortY(o) ? ["sy"] : []), ...(longY(o) ? ["tl"] : [])]) tc[k2] = (tc[k2] || 0) + 1 }
       if (!ev.sack && o.receiver_player_id && o.receiver_player_id !== "NA" && o.posteam) { const tg = (TTG[g + "|" + o.posteam] = TTG[g + "|" + o.posteam] || {}); for (const k2 of ["all", ...(late ? ["late"] : []), ...(rz ? ["rz"] : []), fpos(o), ...(shortY(o) ? ["sy"] : []), ...(longY(o) ? ["tl"] : [])]) tg[k2] = (tg[k2] || 0) + 1 }
@@ -928,7 +948,7 @@ export async function pbp(S, log, POS = null) {
   fix(P); fix(R); fix(U); fix(T);
   return { s: S, lineCols: ["att", "cmp", "yds", "td", "int", "sk", "fl", "epa", "fd"], zoneCols: ["att", "cmp", "yds", "td", "int", "epa"], runCols: ["car", "yds", "td", "epa"],
     gameCols: ["half", "q3", "low", "high", "home", "away"], sideAdjCols: ["targets", "yards", "expected yards"], clutchCols: ["opp", "4qc", "gwd"], gapCols: ["car", "yds", "epa", "succ"], advCols: ["cpoeSum", "cpoeN", "airEpa", "yacEpa", "attN", "scrambles", "dropbacks"], proeCols: ["passOeSum", "plays"], tendCols: TEND_COLS, pass: P, rec: R, rush: U, team: T, lgGap: LGD, lgYh: LYH, yhNote: "yh = { yards gained: designed carries } (QB scrambles left out); lgGap[gap] = [carries, yards] on designed runs", game: G, wx: WX, opq: OPQ, inj: INJ, gpl: GPL, bon: BON,
-    dfCols: { P: "zone+side → [catches he tackled, passes defended, INT]", R: "side → [run tackles, stops ≤2 yds]", Q: "[run tackles, yards on them, run stops, catch tackles, yards on them, catch stops]" }, df: DF, cd: cdOut(CD), ...(POS ? syOut(SX) : {}), ...gmOut(GX), ...tsOut(TS), ...csOut(CS), ...btOut(BT), ...txOut(TX) };
+    dfCols: { P: "zone+side → [catches he tackled, passes defended, INT]", R: "side → [run tackles, stops ≤2 yds]", Q: "[run tackles, yards on them, run stops, catch tackles, yards on them, catch stops]" }, df: DF, cd: cdOut(CD), ...(POS ? syOut(SX) : {}), ...gmOut(GX), ...tsOut(TS), ...csOut(CS), ...btOut(BT), ...txOut(TX), ...penOut(PX) };
 }
 /* rain or snow at kickoff, from the play-by-play's weather line ("Light Rain Temp: 45° F, …"): 0 clear or dry, 1 rain, 2 snow,
    null when there's no weather line. Indoors is always 0. "Chance of rain" is a forecast, not rain. (Sept 29: temp, wind and
@@ -942,12 +962,15 @@ function precipOf(w, roof) {
 }
 
 /* ── each season's defenses, from the games and the logs ── */
-function teamsFrom(G, LOGS) {
+/* (Dec 15 — data audit #3) the schedule writes the moved teams' old codes (STL, SD, OAK), the logs today's (LA, LAC, LV): the Rams through 2015,
+   the Chargers through 2016 and the Raiders through 2019 never matched and were missing, and every rank behind them was too high. */
+const NOWTM = t => ({ STL: "LA", SD: "LAC", OAK: "LV" })[t] || t;
+export function teamsFrom(G, LOGS) {
   const out = {};
   for (const S in LOGS) { const L = LOGS[S]; if (!L) continue; const A = {};
-    const gm = {}; for (const g of G.g) if (g[1] === +S && g[2] === "REG" && g[7] != null) for (const t of [g[6], g[8]]) gm[t] = (gm[t] || 0) + 1;
+    const gm = {}; for (const g of G.g) if (g[1] === +S && g[2] === "REG" && g[7] != null) for (const t of [NOWTM(g[6]), NOWTM(g[8])]) gm[t] = (gm[t] || 0) + 1;
     for (const id in L.p) for (const r of L.p[id]) { if (r[1] !== "R" || !r[4]) continue; const d = A[r[4]] = A[r[4]] || { pass: 0, rush: 0 }; d.pass += r[7]; d.rush += r[12] }
-    const pts = {}; for (const g of G.g) if (g[1] === +S && g[2] === "REG" && g[7] != null) { pts[g[6]] = (pts[g[6]] || 0) + g[9]; pts[g[8]] = (pts[g[8]] || 0) + g[7] }
+    const pts = {}; for (const g of G.g) if (g[1] === +S && g[2] === "REG" && g[7] != null) { const a = NOWTM(g[6]), h = NOWTM(g[8]); pts[a] = (pts[a] || 0) + g[9]; pts[h] = (pts[h] || 0) + g[7] }
     const T = Object.keys(A).filter(t => gm[t]).map(t => ({ t, pass: A[t].pass / gm[t], rush: A[t].rush / gm[t], pts: (pts[t] || 0) / gm[t] }));
     for (const k of ["pass", "rush", "pts"]) T.sort((a, b) => a[k] - b[k]).forEach((x, i) => x[k + "Rk"] = i + 1);
     out[S] = Object.fromEntries(T.map(x => [x.t, [r1(x.pass), x.passRk, r1(x.rush), x.rushRk, r1(x.pts), x.ptsRk]])) }
@@ -1013,41 +1036,50 @@ async function olStarters(S, G, log) {
    A start = listed first at his spot on the team's depth chart for that game (offense, defense, kicker, punter; not returners, holders or
    snappers): through 2024 the week's chart, from 2025 the dated chart as it stood before kickoff — or, for a QB, back, receiver or tight end,
    leading his team at his position in use that game (see below). Depth charts are the team's own listing,
-   so a late scratch can slip through — over four seasons that washes out. Regular season only. */
+   so a late scratch can slip through — over four seasons that washes out. Regular season only.
+   Dec 15 (data audit #2): a quarterback's start is the game's own starting quarterback (nflverse's schedule lists one a side, every game),
+   never the chart or his passes — charts kept hurt and benched quarterbacks first (Rex Grossman 42 for 22 in his first four seasons). And a
+   chart row doesn't count in a week he was on another team (its roster, or a stat line for it). */
 export async function starts(S, G, log) {
   const t = await get(`depth_charts/depth_charts_${S}.csv`, log); if (!t) return null;
   const TG = {}; for (const g of G.g) { if (g[1] !== S || g[2] !== "REG" || g[7] == null) continue; for (const tm of [g[6], g[8]]) (TG[tm] = TG[tm] || []).push([g[3], g[4] + "T" + (g[5] || "12:00"), g[0]]) }
+  const TD = t => ({ STL: "LA", SL: "LA", LAR: "LA", SD: "LAC", OAK: "LV", ARZ: "ARI", BLT: "BAL", CLV: "CLE", HST: "HOU" })[t] || t;   /* one code a team, whatever the file calls it */
+  const QBS = {}; for (const g of G.g) if (g[1] === S && g[2] === "REG" && g[7] != null) { if (g[25]) QBS[g[0] + "|" + TD(g[6])] = g[25]; if (g[26]) QBS[g[0] + "|" + TD(g[8])] = g[26] }
+  const onTm = {}, seeTm = (id, w, t) => (onTm[id + "|" + w] = onTm[id + "|" + w] || new Set()).add(TD(t));
   /* backs, receivers, tight ends and quarterbacks also count as starting a game they led in use — a team's depth chart can list a veteran
      ahead of the back who gets the ball (Jahmyr Gibbs behind David Montgomery): most passes (QB), most carries + targets (RB), the top three
      in targets (WR), most targets (TE) */
   const use = {}, played = new Set();
-  { const per = {}; rows(await get(`stats_player/stats_player_week_${S}.csv`, log), ["player_id", "position", "game_id", "team", "season_type", "attempts", "carries", "targets"], o => {
-      if (!o.player_id || !o.game_id || o.season_type === "POST") return; played.add(o.game_id + "|" + o.player_id); const p = (o.position || "").toUpperCase(), g = o.game_id + "|" + o.team;
+  { const per = {}; rows(await get(`stats_player/stats_player_week_${S}.csv`, log), ["player_id", "position", "game_id", "team", "season_type", "attempts", "carries", "targets", "week"], o => {
+      if (!o.player_id || !o.game_id || o.season_type === "POST") return; played.add(o.game_id + "|" + o.player_id); if (o.team) seeTm(o.player_id, +o.week, o.team); const p = (o.position || "").toUpperCase(), g = o.game_id + "|" + o.team;
       const k = p === "QB" ? "QB" : p === "RB" || p === "HB" || p === "FB" ? "RB" : p === "WR" ? "WR" : p === "TE" ? "TE" : null; if (!k) return;
+      if (k === "QB" && QBS[o.game_id + "|" + TD(o.team)]) return;   /* the schedule names the starter */
       const v = k === "QB" ? +o.attempts || 0 : k === "RB" ? (+o.carries || 0) + (+o.targets || 0) : +o.targets || 0; if (!(v > 0)) return;
       ((per[g] = per[g] || {})[k] = per[g][k] || []).push([o.player_id, v]) });
     const TOP = { QB: 1, RB: 1, WR: 3, TE: 1 };
     for (const g in per) { const gid = g.split("|")[0]; for (const k in per[g]) for (const [id] of per[g][k].sort((a, b) => b[1] - a[1]).slice(0, TOP[k])) (use[gid] = use[gid] || new Set()).add(id) } }
   const snaps = {}, wk = {};
-  rows(t, ["dt", "team", "pos_abb", "pos_rank", "club_code", "week", "game_type", "depth_team", "formation", "depth_position", "gsis_id"], o => {
+  rows(t, ["dt", "team", "pos_abb", "pos_rank", "club_code", "week", "game_type", "depth_team", "formation", "depth_position", "gsis_id", "position"], o => {
     if (!o.gsis_id) return;
     if (o.dt) { const p = (o.pos_abb || "").toUpperCase(); if (!p || /^(KR|PR|H|LS)$/.test(p) || (+o.pos_rank || 9) !== 1) return;
-      ((snaps[o.team] = snaps[o.team] || {})[o.dt] = snaps[o.team][o.dt] || new Set()).add(o.gsis_id) }
+      ((snaps[o.team] = snaps[o.team] || {})[o.dt] = snaps[o.team][o.dt] || new Set()).add((p === "QB" ? "q:" : "") + o.gsis_id) }
     else { if ((o.game_type || "REG") !== "REG" || (+o.depth_team || 9) !== 1) return; const f = o.formation, p = (o.depth_position || "").toUpperCase();
       if (f === "Special Teams" ? !/^(K|PK|P)$/.test(p) : f !== "Offense" && f !== "Defense") return;
-      ((wk[o.club_code] = wk[o.club_code] || {})[+o.week] = wk[o.club_code][+o.week] || new Set()).add(o.gsis_id) } });
+      ((wk[o.club_code] = wk[o.club_code] || {})[+o.week] = wk[o.club_code][+o.week] || new Set()).add((p === "QB" ? "q:" : o.position === "QB" ? "x:" : "") + o.gsis_id) } });   /* "q:" = listed at quarterback; "x:" = a quarterback listed somewhere else (often a typo: Kerry Collins at fullback) — counts only with a stat line that day */
   /* Oct 8: a depth chart keeps an injured starter at No. 1 (2025: J.J. McCarthy counted 17 starts for 10, Purdy 16 for 9, Lamar Jackson 17
      for 12 — and his missed games then never counted as missed hurt). A No. 1 counts only if he played: a quarterback, back, receiver or
      tight end with a stat line in that game; anyone else on the active roster that week (the weekly rosters: inactive and reserve-list
      players didn't play). Before 2016 (no weekly rosters) the chart stands. */
-  const RW = S >= 2016 ? await get0(`weekly_rosters/roster_weekly_${S}.csv`, log) : null, act = new Map();
+  const RA = S >= 2002 ? await get0(`weekly_rosters/roster_weekly_${S}.csv`, log) : null, RW = S >= 2016 ? RA : null, act = new Map();
+  if (RA) rows(RA, ["gsis_id", "team", "week", "game_type", "status"], o => { if (o.gsis_id && o.team && (o.game_type || "REG") === "REG" && o.status === "ACT") seeTm(o.gsis_id, +o.week, o.team) });
   if (RW) rows(RW, ["gsis_id", "week", "game_type", "status", "position"], o => { if (o.gsis_id && (o.game_type || "REG") === "REG" && o.status === "ACT") act.set(o.gsis_id + "|" + +o.week, (o.position || "").toUpperCase()) });
   const SKP = /^(QB|RB|HB|FB|WR|TE)$/, didPlay = (id, w, gid) => { if (!RW) return true; if (played.has(gid + "|" + id)) return true; const p = act.get(id + "|" + w); return p != null && !SKP.test(p) };
   const n = {}, MAP = { STL: "LA", SD: "LAC", OAK: "LV" }, BACK = { LA: "STL", LAC: "SD", LV: "OAK" }, byGame = {};
   for (const tmE in TG) { const alt = MAP[tmE] || BACK[tmE], SN = snaps[tmE] || snaps[alt], W = wk[tmE] || wk[alt], keys = SN ? Object.keys(SN).sort() : null;
     for (const [w, day, gid] of TG[tmE]) { let x = null;
       if (SN) { let d = null; for (const k of keys) { if (k.slice(0, 16) < day) d = k; else break } if (d) x = SN[d] } else if (W) x = W[w];
-      const u = byGame[gid] = byGame[gid] || new Set(); if (x) for (const id of x) if (didPlay(id, w, gid)) u.add(id) } }
+      const u = byGame[gid] = byGame[gid] || new Set(), tm = TD(tmE), qb = QBS[gid + "|" + tm]; if (qb) u.add(qb);
+      if (x) for (const z of x) { const q = z.startsWith("q:"), t = z.startsWith("x:"), id = q || t ? z.slice(2) : z; if (q && qb || t && !played.has(gid + "|" + id)) continue; const on = onTm[id + "|" + w]; if (on && !on.has(tm)) continue; if (didPlay(id, w, gid)) u.add(id) } } }
   /* one count per player per game: the depth chart's starters and the usage leaders together */
   for (const gid in byGame) { const u = byGame[gid]; if (use[gid]) for (const id of use[gid]) u.add(id); for (const id of u) n[id] = (n[id] || 0) + 1 }
   const games = Math.max(0, ...Object.values(TG).map(a => a.length));
@@ -1185,24 +1217,36 @@ export const DST_COLS = ["yds", "sk", "int", "fr", "ff", "saf", "blk", "dtd", "s
    the games he could have started, against the league's average share at that pick (smoothed over nearby picks, never rising with later
    picks). A class's grade is its starts over expected, ranked A–F among every team's class that year once it's 3+ seasons old — like the
    college recruiting-class grades. Depth charts start in 2001, so classes before that aren't graded. */
+/* "If he'd kicked it" on the coach pages, kept current (Dec 15, data audit #58: the list was made once on Nov 16 and stopped at week 10). Every 4th-down run or pass at the
+   opponent's 37 or closer, second half or overtime, the score within 8, with the game's final (the file's own home_score / away_score: the running total on a
+   game's last row was wrong in three old games). The rule is docs/research/patternhunt3/ifkicked.mjs's. text = a season's play-by-play (CSV) */
+export const IFK_COLS = ["coach", "season", "week", "type", "team", "opp", "home", "qtr", "clock", "ytg", "yl", "sd", "cv", "pf", "pa"];
+export function ifKicked(S, text) { const out = [];
+  rows(text, ["game_id", "season_type", "week", "home_team", "away_team", "home_score", "away_score", "home_coach", "away_coach", "posteam", "down", "play_type", "two_point_attempt", "qtr", "time", "ydstogo", "yardline_100", "score_differential", "fourth_down_converted"], o => {
+    if (o.down !== "4" || (o.play_type !== "run" && o.play_type !== "pass") || o.two_point_attempt === "1") return;
+    const q = +o.qtr, yl = +o.yardline_100, sd = +o.score_differential, h = o.posteam === o.home_team, n = v => v !== "" && v != null && v !== "NA" && isFinite(+v);
+    if (q < 3 || !n(o.yardline_100) || yl > 37 || !n(o.score_differential) || Math.abs(sd) > 8 || !n(o.home_score) || !n(o.away_score)) return;
+    out.push([h ? o.home_coach : o.away_coach, +S, String(+o.week), o.season_type, o.posteam, h ? o.away_team : o.home_team, h ? 1 : 0, q, o.time, +o.ydstogo, yl, sd, o.fourth_down_converted === "1" ? 1 : 0, +(h ? o.home_score : o.away_score), +(h ? o.away_score : o.home_score)]) });
+  return out }
 const DR_COLS = ["gsis", "name", "pos", "year", "round", "pick", "team", "starts", "expected", "games", "seasons", "last", "now", "status", "college"];
 export function draftGrades(drafted, ST, lastDone, lastPlayed) {
+  const slot = d => d[5] || d[13] || 0;   /* a supplemental pick has no overall number: the middle of his round (players()) */
   const has = s => ST.s[s] && ST.g[s];
   const win = d => { let st = 0, gm = 0, k = 0; for (let s = d[3]; s <= Math.min(d[3] + 3, lastPlayed); s++) { if (!has(s)) return null; st += ST.s[s][d[0]] || 0; gm += ST.g[s]; k++ } return { st, gm, k } };
-  const L = drafted.filter(d => d[3] >= 2001 && d[5] > 0).map(d => ({ d, w: win(d) })).filter(x => x.w && x.w.gm > 0);
+  const L = drafted.filter(d => d[3] >= 2001 && slot(d) > 0).map(d => ({ d, w: win(d) })).filter(x => x.w && x.w.gm > 0);
   /* the league's share at each pick, for each number of seasons counted (1–4), from classes that have had that many full seasons */
   const curve = {};
   for (let k = 1; k <= 4; k++) { const sum = {}, cnt = {};
     for (const x of L) { if (x.d[3] + k - 1 > lastDone) continue; let st = 0, gm = 0; for (let s = x.d[3]; s < x.d[3] + k; s++) { st += ST.s[s][x.d[0]] || 0; gm += ST.g[s] }
-      const p = Math.min(x.d[5], 262); sum[p] = (sum[p] || 0) + st / gm; cnt[p] = (cnt[p] || 0) + 1 }
+      const p = Math.min(slot(x.d), 262); sum[p] = (sum[p] || 0) + st / gm; cnt[p] = (cnt[p] || 0) + 1 }
     const raw = []; for (let p = 1; p <= 262; p++) raw[p] = cnt[p] ? [sum[p], cnt[p]] : [0, 0];
     const sm = []; for (let p = 1; p <= 262; p++) { let a = 0, c = 0; for (let q = Math.max(1, p - 7); q <= Math.min(262, p + 7); q++) { a += raw[q][0]; c += raw[q][1] } sm[p] = c ? a / c : 0 }
     for (let p = 2; p <= 262; p++) sm[p] = Math.min(sm[p], sm[p - 1]);
     curve[k] = sm.map(v => v == null ? null : Math.round(v * 1000) / 1000) }
   const p = [];
-  for (const x of L) { const d = x.d, ex = (curve[x.w.k] || curve[4])[Math.min(d[5], 262)] * x.w.gm;
+  for (const x of L) { const d = x.d, ex = (curve[x.w.k] || curve[4])[Math.min(slot(d), 262)] * x.w.gm;
     p.push([d[0], d[1], d[2], d[3], d[4], d[5], d[6], x.w.st, Math.round(ex * 10) / 10, x.w.gm, x.w.k, d[7], d[8], d[9], d[10]]) }
-  for (const d of drafted) if (d[3] < 2001 && d[5] > 0) p.push([d[0], d[1], d[2], d[3], d[4], d[5], d[6], null, null, null, 0, d[7], d[8], d[9], d[10]]);
+  for (const d of drafted) if (d[3] < 2001 && slot(d) > 0) p.push([d[0], d[1], d[2], d[3], d[4], d[5], d[6], null, null, null, 0, d[7], d[8], d[9], d[10]]);
   /* class grades: starts over expected, per team per draft year, ranked within the year (mid-rank percentile, so ties land in the middle) */
   const cls = {};
   for (const r of p) { if (r[7] == null) continue; const c = ((cls[r[3]] = cls[r[3]] || {})[r[6]] = cls[r[3]][r[6]] || { n: 0, st: 0, ex: 0, k: r[10] }); c.n++; c.st += r[7]; c.ex += r[8]; c.k = Math.max(c.k, r[10]) }
@@ -1364,16 +1408,20 @@ async function weeklyOut(S, log) {
    finished game of this season it doesn't have yet, ESPN's game summary (its officials list), read once and kept. Penalties: nflverse's
    team-week stats. Finished seasons are built once and kept in the pack; only this season is redone each run. The page adds them up. ── */
 const REF_COLS = ["id", "season", "type", "week", "ref", "away", "home", "awayScore", "homeScore", "spread", "total", "awayPen", "homePen", "awayPenYds", "homePenYds"];
+const REF_NAME = { "Ron Torbert": "Ronald Torbert", "Bradley Rogers": "Brad Rogers", "Carl Chetters": "Carl Cheffers", "Adrian Hall": "Adrian Hill", "Walt Coleman IV": "Walt Coleman" }, REF_TM = { OAK: "LV", SD: "LAC", STL: "LA" };
 export async function refsPack(Y, log, prev) {
   const keep = prev && prev.v === 1 && prev.cols && prev.cols.join() === REF_COLS.join() ? prev : null, done = new Set(keep ? keep.done || [] : []);
   const old = keep ? keep.g.filter(r => done.has(r[1])) : [];
   const OF = await get0("officials/officials.csv", log); if (!OF) return keep;
-  const refOld = {}; rows(OF, ["game_id", "position", "official_name"], o => { if (o.position === "Referee" && o.game_id) refOld[o.game_id] = o.official_name });
+  /* (Dec 15, data audit #33) the file now names games by nflverse's own id (2015_01_PIT_NE), not the league's number, and has every game from 2001:
+     both are looked up, and every season takes it, kept ones too — it corrected 18 crews from 2020 on (checked against Football Zebras' weekly lists). Tony Steratore did referee 2017_06_TB_ARI (the league's game book) */
+  const refOld = {}; rows(OF, ["game_id", "position", "official_name"], o => { if (o.position === "Referee" && o.game_id) refOld[o.game_id] = REF_NAME[o.official_name] || o.official_name });
+  for (const r of old) if (refOld[r[0]]) r[4] = refOld[r[0]];
   const SC = (await get0("schedules/games.csv.gz", log)) || (await get0("schedules/games.csv", log)); if (!SC) return keep;
   const espnCrew = keep && keep.espn ? keep.espn : {}; let espnNew = 0;
   const out = [...old], need = [];
   rows(SC, ["game_id", "old_game_id", "espn", "season", "game_type", "week", "away_team", "home_team", "away_score", "home_score", "spread_line", "total_line"], o => {
-    const s = +o.season; if (!(s >= 2015) || s > Y || done.has(s)) return; const r = [o.game_id, s, o.game_type, +o.week, refOld[o.old_game_id] || null, o.away_team, o.home_team, num(o.away_score), num(o.home_score), num(o.spread_line), num(o.total_line), null, null, null, null];
+    const s = +o.season; if (!(s >= 2015) || s > Y || done.has(s)) return; const r = [o.game_id, s, o.game_type, +o.week, refOld[o.game_id] || refOld[o.old_game_id] || null, o.away_team, o.home_team, num(o.away_score), num(o.home_score), num(o.spread_line), num(o.total_line), null, null, null, null];
     if (r[7] == null) return; out.push(r); if (!r[4]) need.push([r, o.espn]) });
   /* this season's crews nflverse doesn't have yet: ESPN, once per game */
   for (const [r, e] of need) { if (!e) continue; if (espnCrew[e] === undefined && r[1] === Y && espnNew < 120) { espnNew++;
@@ -1384,7 +1432,7 @@ export async function refsPack(Y, log, prev) {
   const bySeason = {}; for (const r of out) if (r[11] == null) (bySeason[r[1]] = bySeason[r[1]] || []).push(r);
   for (const s of Object.keys(bySeason)) { const T = await get0(`stats_team/stats_team_week_${s}.csv`, log); if (!T) continue; const P = {};
     rows(T, ["game_id", "team", "penalties", "penalty_yards"], o => { if (o.game_id) P[o.game_id + "|" + o.team] = [num(o.penalties), num(o.penalty_yards)] });
-    for (const r of bySeason[s]) { const a = P[r[0] + "|" + r[5]], h = P[r[0] + "|" + r[6]]; if (a) { r[11] = a[0]; r[13] = a[1] } if (h) { r[12] = h[0]; r[14] = h[1] } } }
+    for (const r of bySeason[s]) { const tp = t => P[r[0] + "|" + t] || P[r[0] + "|" + (REF_TM[t] || t)], a = tp(r[5]), h = tp(r[6]);   /* a moved team is under today's name there */ if (a) { r[11] = a[0]; r[13] = a[1] } if (h) { r[12] = h[0]; r[14] = h[1] } } }
   /* a season counts as done once a later one has started and its games have penalties and (nearly all) crews */
   const seasons = [...new Set(out.map(r => r[1]))]; for (const s of seasons) { const L = out.filter(r => r[1] === s); if (s < Y && L.every(r => r[11] != null) && L.filter(r => r[4]).length >= .97 * L.length) done.add(s) }   /* a handful of old games never had a crew listed */
   log(`nfl: refs ${out.length} games · ${out.filter(r => r[4]).length} with a referee · ESPN read ${espnNew}`);
@@ -1560,11 +1608,12 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   /* pattern hunt 1 (huntSeason): its own pack, p<Y>_nfl-hunt. The first fill is an nflhistory run (every season, from the play-by-play files
      it reads anyway); after that, each run that rebuilds a season adds it (this season every run). A plain run never starts the pack. */
   let HUNT0 = null; if (getPack && !startsOnly) { try { HUNT0 = (await getPack(P("hunt"))) || (await getPack(`p${Y - 1}_nfl-hunt`)) } catch { } }
-  const HUNT_ON = !startsOnly && (all || !!(HUNT0 && HUNT0.v === HUNT_V)), HUNTB = {};
+  const HUNT_ON = !startsOnly && (all || !!(HUNT0 && HUNT0.v === HUNT_V)), HUNTB = {}, IFK = {};
   for (const s of seasons) {
     const L = await logs(s, log); if (L) { const DL = L.def; delete L.def; LOGS[s] = L; await put(P("def-" + s), DL) }
     try { const k = await kicking(s, log); if (k) KICK[s] = k } catch (e) { log("nfl: kicking " + s + ": " + e.message) }
     const B = await pbp(s, log, POS);
+    if (B) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), R = t ? ifKicked(s, t) : []; if (R.length) IFK[s] = R } catch (e) { log(`nfl: ifkicked ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     if (HUNT_ON && B) { try { HUNTB[s] = await huntSeason(s, log, POS) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } }   /* the same file pbp() just read (kept in MEMO) */
     /* the play-by-play bonuses onto each game log, then the logs are written */
     if (L) { const BN = (B && B.bon) || {}, at = LOG_COLS.indexOf("ptd40"); let nb = 0; for (const id in L.p) { const m = BN[id]; if (!m) continue; for (const row of L.p[id]) { const x = m[row[2]]; if (x) { for (let i = 0; i < BON_N; i++) row[at + i] = x[i]; nb++ } } }
@@ -1654,6 +1703,9 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     catch (e) { log(`nfl: ${s} when-he's-out: ${e.message}`) } }
   /* backfill (Dec 3 — WR killer and sack defense joined the styles): older seasons on file whose styles predate them are read again, a few a
      run, newest first, so the year-to-year test has their history; only the hunt pack changes */
+  /* the seasons this run read, over the ones the last run kept; the page takes every other season from /data/nfl-ifkicked.json */
+  if (Object.keys(IFK).length) { let k0 = null; try { k0 = getPack ? (await getPack(P("ifkicked"))) || (await getPack(`p${Y - 1}_nfl-ifkicked`)) : null } catch { }
+    const s1 = { ...((k0 && k0.s) || {}), ...IFK }; await put(P("ifkicked"), { v: 1, cols: IFK_COLS, s: s1 }); log(`nfl: if he'd kicked it: ${Object.entries(s1).map(([y, L]) => `${y} ${L.length}`).join(", ")}`) }
   if (HUNT_ON && !all && HUNT0 && HUNT0.s) { const old = Object.keys(HUNT0.s).filter(s => !HUNTB[s] && HUNT0.s[s] && HUNT0.s[s].dt && (Object.values(HUNT0.s[s].dt)[0] || []).length < 3 * HUNT_DT.length).sort((a, b) => b - a).slice(0, 4);
     for (const s of old) { try { HUNTB[s] = await huntSeason(+s, log, POS); log(`nfl: hunt ${s} read again for the new styles`) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } } }
   if (HUNT_ON && Object.keys(HUNTB).some(s => HUNTB[s])) try { let SRC0 = null; try { SRC0 = getPack ? (await getPack(P("huntsrc"))) || (await getPack(`p${Y - 1}_nfl-huntsrc`)) : null } catch { }
@@ -1715,6 +1767,9 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     await put(P("precip"), { cols: "0 clear · 1 rain · 2 snow", g: { ...((pw && pw.g) || {}), ...WXP } }) }
   /* the defense table covers every season with logs on file this run (and keeps older ones from the last run) */
   let prev = null; try { const r = getPack ? (await getPack(P("teams"))) || (await getPack(`p${Y - 1}_nfl-teams`)) : null; prev = r && r.s ? r : null } catch { }
+  /* a kept season that is short a team that played (audit #3) is worked out again from its own kept logs, once */
+  if (prev && getPack) for (const s in prev.s) { if (LOGS[s]) continue; const n = new Set(G.g.filter(g => g[1] === +s && g[2] === "REG" && g[7] != null).flatMap(g => [NOWTM(g[6]), NOWTM(g[8])])).size; if (Object.keys(prev.s[s]).length >= n) continue;
+    try { const L = (await getPack(P("logs-" + s))) || (await getPack(`p${Y - 1}_nfl-logs-${s}`)), x = L && L.p ? teamsFrom(G, { [s]: L }).s[s] : null; if (x && Object.keys(x).length === n) { log(`nfl: defense table ${s}: ${Object.keys(prev.s[s]).length} → ${n} teams`); prev.s[s] = x } else log(`nfl: defense table ${s}: still ${Object.keys(prev.s[s]).length} of ${n} teams`) } catch (e) { log(`nfl: defense table ${s}: ${e.message}`) } }
   const TT = teamsFrom(G, LOGS); if (prev) TT.s = { ...prev.s, ...TT.s };
   await put(P("teams"), TT);
   try { let d0 = null; try { d0 = getPack ? await getPack(P("depth")) : null } catch { } const DPK = await depth(Y, log); await put(P("depth"), DPK);
@@ -1724,9 +1779,9 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   try { let prev = null; try { prev = getPack ? await getPack(P("refs")) : null } catch { } const RF = await refsPack(Y, log, prev); if (RF && RF.g && RF.g.length > 1000) await put(P("refs"), RF) } catch (e) { log("nfl: refs: " + e.message) }
   try { const FA = await freeAgents(Y, DRAFTED, log, ESPN); if (FA && FA.p.length >= 200) await put(P("fa"), FA) } catch (e) { log("nfl: free agents: " + e.message) }
   /* who owns each of the next three drafts' picks, from the trades in ESPN's transaction feed (Oct 1) */
-  try { const PP = await pickPack(Y, log, getPack ? { get: () => getPack(P("txcache")), put: v => put(P("txcache"), v) } : null); if (PP) await put(P("picks"), PP) } catch (e) { log("nfl: picks: " + e.message) }
+  let PPK = null; try { const PP = await pickPack(Y, log, getPack ? { get: () => getPack(P("txcache")), put: v => put(P("txcache"), v) } : null); if (PP) { PPK = PP; await put(P("picks"), PP) } } catch (e) { log("nfl: picks: " + e.message) }
   try { let ex = null, base = null; try { const r = await api("GET", "/api/job/condeals?base=1"); ex = r && r.deals || null; base = r && r.base || null } catch (e) { log("nfl: contracts: site deals not read (" + e.message + ")") }
-    const CP = await contractPack(Y, log, ex, base); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
+    const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
   await api("PUT", "/api/pack-index", { body: index });
   const mb = Object.values(up).reduce((a, b) => a + b, 0) / 1048576;
   return { packs: Object.keys(up).length, mb, seasons, held, minutes: (Date.now() - t0) / 6e4 };

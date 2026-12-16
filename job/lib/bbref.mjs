@@ -4,10 +4,14 @@
    or null when the game isn't final or lists no officials. The spread is the home team's (negative = home favored), from ESPN's betting
    line ("ARIZ -8.5"). */
 export const BB_REF_COLS = ["date", "home", "away", "hs", "as", "hF", "aF", "hFTA", "aFTA", "neutral", "total", "spread", "refs", "hId", "aId"];
+/* one official, one spelling (Dec 15, data audit #53): ESPN writes some names two ways — a double space (Nate  Green, Tony  Crisp) or the initials
+   with and without dots (JB DeRosa, J.B. DeRosa). "Jr." is never dropped: Robert Riley and Robert Riley Jr. worked the same day 66 times. */
+const REF_SAME = { "Williset Del Valle": "Williset del Valle" };
+export const refNm = n => { n = String(n || "").replace(/\s+/g, " ").trim(); n = n.replace(/^([A-Z])\.?([A-Z])\.?(?= [A-Z])/, "$1.$2."); return REF_SAME[n] || n };
 export function bbRefRow(j) {
   const co = ((j && j.header && j.header.competitions) || [])[0] || {}, cs = co.competitors || [], st = ((co.status || {}).type || {}).state;
   if (st !== "post") return null;
-  const off = ((j.gameInfo || {}).officials || []).map(o => String(o.displayName || o.fullName || "")).filter(Boolean);
+  const off = ((j.gameInfo || {}).officials || []).map(o => refNm(o.displayName || o.fullName)).filter(Boolean);
   if (!off.length) return null;
   const side = h => cs.find(x => x.homeAway === h) || {}, H = side("home"), A = side("away"), ab = T => ((T.team || {}).abbreviation) || "";
   const tstat = (T, re) => { const tb = ((j.boxscore || {}).teams || []).find(t => String((t.team || {}).id) === String((T.team || {}).id)); const s = tb && (tb.statistics || []).find(x => re.test(x.name || ""));

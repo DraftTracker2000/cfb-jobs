@@ -19,7 +19,16 @@ export const CT_COLS = ["name", "team", "pos", "status", "kind", "draftYear", "p
    · terms (a deal's length and total were reported but not what it counts each year — still counted as pending)
    · option (a first-rounder in year five: option or extension, not entered yet) · pending (a veteran whose deal isn't entered yet)
    · min (terms never reported; practice-squad call-up, in-season signing or checked by hand — counted at the minimum, every year estimated) */
-export async function contractPack(Y, log, extra = null, base = null) {
+/* the date of a trade this league year between teams a and b that names the player (picks pack "trades" rows: [date, team, partner, gave, got],
+   a player written "POS Name"), else null */
+export function tradedWith(trades, name, a, b, Y) {
+  const norm = v => String(v).toLowerCase().replace(/[.']/g, "").replace(/\s+(jr|sr|ii|iii|iv|v)$/, "").trim();
+  if (!Array.isArray(trades) || !name) return null; const nm = norm(name);
+  for (const t of trades) { if (!t || String(t[0]) < `${Y}-03-01`) continue; const pair = [t[1], t[2]];
+    if (!(pair.includes(a) && pair.includes(b))) continue;
+    if ([...(t[3] || []), ...(t[4] || [])].some(s => { const x = norm(s); return x === nm || x.endsWith(" " + nm) })) return String(t[0]) }
+  return null }
+export async function contractPack(Y, log, extra = null, base = null, trades = null) {
   const r = await fetch(NFLV + Y + ".csv", { redirect: "follow" }); if (!r.ok) { log(`contracts: rosters ${r.status}`); return null }
   const R = csv(await r.text()), H = R[0], ix = k => H.indexOf(k);
   const iW = ix("week"), iG = ix("gsis_id"), iN = ix("full_name"), iT = ix("team"), iP = ix("position"), iS = ix("status"), iE = ix("entry_year"), iR = ix("rookie_year"),
@@ -44,11 +53,17 @@ export async function contractPack(Y, log, extra = null, base = null) {
     let kind, cap = {}, sb = null, est = 1, src = null, lab = null, note = null, total = null, span = null, dt = null;
     /* a deal entered for one team doesn't follow a player who's been traded or released and signed elsewhere —
        he goes back to "terms pending" (and the admin list flags him) until his new deal is entered */
-    const d0 = deals[g], d = d0 && !d0.min && (!d0.team || d0.team === team) ? d0 : null;
-    if (d0 && !d0.min && !d) moved.push([g, x[iN], d0.team, team]);
+    /* (Dec 12 audit, accuracy fix) a deal does follow a player who was TRADED — an NFL contract goes with him. Before, a traded starter fell
+       through to "pending" and then to the in-season-signing minimum (15 of 17 moved players, Quenton Nelson and Jeffery Simmons at ~$650K).
+       A trade between his old and new team that names him, from this season's trades in the picks pack, carries his entered deal over;
+       a player released and signed elsewhere still goes back to pending until his new deal is entered. */
+    const d0 = deals[g], tr = d0 && !d0.min && d0.team && d0.team !== team ? tradedWith(trades, x[iN], d0.team, team, Y) : null;
+    const d = d0 && !d0.min && (!d0.team || d0.team === team || tr) ? d0 : null;
+    if (d0 && !d0.min && (!d || tr)) moved.push([g, x[iN], d0.team, team].concat(tr ? [tr] : []));
     if (d) { kind = d.cap && Object.keys(d.cap).length ? "vet" : "terms"; for (const y of years) if (d.cap && d.cap[y] != null) cap[y] = d.cap[y]; sb = d.sb ?? null; est = d.estAll ? 2 : d.est ? 1 : 0; src = d.src || null; lab = d.srcLabel || null; note = d.note || null; total = d.total ?? null; span = d.years || null; dt = d.type || null;
       /* a second deal with the team that drafted him, signed while his rookie deal still ran (first-rounders: through the option year) — an
          extension (Oct 26 — the owner: Ja'Marr Chase's deal isn't a "veteran deal") */
+      if (tr) note = `Traded from ${d0.team} (${tr}) — his deal came with him.` + (note ? " " + note : "");
       if (!dt && iDC >= 0 && x[iDC] && x[iDC] === team && entry && pick) { const sy = +String(d.signed || d.years || "").slice(0, 4); if (sy && sy <= entry + (pick <= 32 ? 4 : 3)) dt = "ext"; else if (!sy && exp >= 4) dt = "second" } }
     else if (st === "DEV") { kind = "ps"; cap[Y] = psWeekly(Y, exp) * 18 }
     else if (pick && entry && entry >= Y - 3) { kind = "rookie"; const rd = rookieDeal(entry, pick); for (const y of years) if (rd.cap[y] != null) cap[y] = rd.cap[y]; sb = rd.sb; est = rd.est ? 1 : 0; src = "scale" }
@@ -70,7 +85,7 @@ export async function contractPack(Y, log, extra = null, base = null) {
     if (kind === "pending" || kind === "terms") T.pending++; else if (kind === "option") T.option++;
     for (const y in cap) T.known[y] = (T.known[y] || 0) + cap[y] }
   const byKind = {}; for (const g in p) byKind[p[g][4]] = (byKind[p[g][4]] || 0) + 1;
-  if (moved.length) log(`contracts: ${moved.length} entered deals no longer match the roster team: ${moved.map(m => m[1] + " " + m[2] + "→" + m[3]).join(", ")}`);
+  if (moved.length) log(`contracts: ${moved.length} entered deals no longer match the roster team: ${moved.map(m => m[1] + " " + m[2] + "→" + m[3] + (m[4] ? " (traded " + m[4] + ", deal carried)" : "")).join(", ")}`);
   log(`contracts: week ${wk} rosters, ${Object.keys(p).length} players — ${Object.entries(byKind).map(([k, n]) => k + " " + n).join(", ")}`);
   return { season: Y, week: wk, years, cap: CAP, cols: CT_COLS, p, teams, moved, sources: SRC, at: Date.now() };
 }

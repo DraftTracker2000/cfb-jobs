@@ -31,6 +31,7 @@ export function seasonRuns(y, games) {
   return { rows, runs };
 }
 
+export const MISSING = [[2008, ["2008-03-18", "East", 183, 59, 16, 16, 69, 60, "NEC", "MEAC", 1]], [2017, ["2017-03-14", "East", 183, 193, 16, 16, 67, 66, "NEC", "Southland", 1]], [2017, ["2017-03-14", "South", 132, 342, 11, 11, 95, 88, "Big 12", "ACC", 1]]];
 export async function buildNcaaRuns({ cb, getPack, putPack, log, S, full }) {
   let P = full ? null : await getPack("p2000_cbb-ncaa").catch(() => null);
   if (!P || P.v !== 1) P = { v: 1, seasons: {}, names: {}, runs: [] };
@@ -45,6 +46,9 @@ export async function buildNcaaRuns({ cb, getPack, putPack, log, S, full }) {
     const { rows } = seasonRuns(y, games);
     if (rows.length >= 60) P.seasons[y] = rows;   /* a finished tournament (63 games and the First Four) */
   }
+  /* three First Four games the source doesn't have (Dec 15, data audit #20; scores from the NCAA, AP and the Mount's own release) */
+  for (const [y, r] of MISSING) { const L = P.seasons[y]; if (L && !L.some(x => [x[2], x[3]].includes(r[2]) && [x[2], x[3]].includes(r[3]))) { L.push(r); L.sort((a, b) => String(a[0]).localeCompare(String(b[0]))) } }
+  Object.assign(P.names, { 59: P.names[59] || "Coppin State", 193: P.names[193] || "New Orleans" });
   P.runs = [];
   for (const [y, rows] of Object.entries(P.seasons)) {
     const games = rows.map((r, i) => ({ id: i, status: "final", startDate: r[0], gameNotes: r[1] ? `- ${r[1]} Region` : "", homeTeamId: r[2], awayTeamId: r[3], homeSeed: r[4], awaySeed: r[5], homePoints: r[6], awayPoints: r[7], first: r[10] }));

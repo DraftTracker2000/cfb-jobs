@@ -39,7 +39,7 @@ function seasons(par, sb) {
   const S = []; for (let i = 0; i < marks.length; i++) { if (marks[i] === "-") continue; if (marks[i + 1] === "-" && typeof marks[i + 2] === "number") { for (let y = marks[i]; y <= marks[i + 2] && y - marks[i] < 25; y++) S.push(y); i += 2 } else S.push(marks[i]) }
   return [...new Set(S)] }
 const KIND = [[/Super Bowl (?:Most Valuable|MVP)/i, "sbmvp"], [/Super Bowl champion/i, "sb"], [/\b(?:NFL|AFL|AAFC) champion/i, "champ"], [/Pro Bowl MVP|Pro Bowl Most/i, null],
-  [/UPI|NEA\b|Bert Bell|PFWA|Sporting News|Kansas City Committee|Newspaper Enterprise/i, null], [/Second-team All-Pro/i, null], [/Comeback Player/i, "cpoy"], [/Walter Payton|Man of the Year/i, "wpmoy"], [/All-Rookie|Rookie of the (?:Week|Month)/i, null], [/Offensive Rookie of the Year/i, "oroy"], [/Defensive Rookie of the Year/i, "droy"], [/(?:NFL|AP|AFL)\b.*Rookie of the Year/i, "roy"], [/Rookie of the Year/i, null],
+  [/UPI|NEA\b|Bert Bell|PFWA|Sporting News|Kansas City Committee|Newspaper Enterprise/i, null], [/Second-team All-Pro/i, null], [/Comeback Player/i, "cpoy"], [/Walter Payton|\bMan of the Year/i, "wpmoy"], [/All-Rookie|Rookie of the (?:Week|Month)/i, null], [/Offensive Rookie of the Year/i, "oroy"], [/Defensive Rookie of the Year/i, "droy"], [/(?:NFL|AP|AFL)\b.*Rookie of the Year/i, "roy"], [/Rookie of the Year/i, null],
   [/Offensive Player of the Year/i, "opoy"], [/Defensive Player of the Year/i, "dpoy"], [/Most Valuable Player|\bMVP\b/i, "mvp"],
   [/First-team All-Pro|All-Pro \(first team\)|\bAll-Pro\b(?!.*Second)/i, "ap1"], [/Pro Bowl|AFL All-Star/i, "pb"], [/All-Decade/i, "dec"], [/Anniversary|All-Time Team/i, "ann"]];
 export function parseHof(w) {
@@ -58,7 +58,11 @@ export function parseHof(w) {
     const k = kd[1], cnt = +((l.match(/(\d+)\s*×/) || [])[1] || 1), par = l.slice(l.indexOf("(") >= 0 ? l.indexOf("(") : l.length), ys = seasons(par, k === "sb" || k === "sbmvp");
     if (k === "dec" || k === "ann") { A.push([k, ys[0] || 0]); continue }
     if (ys.length) for (const y of ys) A.push([k, y]); else for (let i = 0; i < cnt; i++) A.push([k, 0]) }
-  return { pos, cp: !!cp, t: T, aw: A } }
+  /* (Dec 15, data audit #40) the yearly awards count only from his first NFL season on: the infobox lists college, CFL and USFL ones in the same
+     words (Drew Brees's Big Ten Offensive Player of the Year, Warren Moon's Grey Cup MVPs), and a line about a record ("most MVP awards, 5") has
+     no year. All-Pro teams, titles and Pro Bowls keep their own rule: some early players' first clubs aren't in `t`. */
+  const y0 = T.length ? Math.min(...T.map(t => t[1])) : 0, aw = A.filter(([k, y]) => !/^(mvp|opoy|dpoy|wpmoy|oroy|droy|roy|cpoy)$/.test(k) || (y && y >= y0));
+  return { pos, cp: !!cp, t: T, aw } }
 /* the NFL season now: September onward is this year's season, January–August still last year's */
 const NOW_SEASON = (d = new Date()) => d.getUTCMonth() >= 8 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
 /* who comes off the not-yet-eligible list (Oct 31, 2:08 pm — the owner: "if they sign with a team and actually play, or in their 7th year after

@@ -36,7 +36,12 @@ export function boxGames(text) {
 }
 
 /* everything known about the league going into a day, from the games before it */
-export function context(G, lastWp) {
+/* each team's game days from the season's schedule: { team: ["YYYY-MM-DD", …] }, regular season, play-in and playoffs, postponed and canceled games out. The box-score file can run a few
+   days behind it (Dec 15, data audit #71: on Dec 4 the Mavericks and Spurs read "3 days off" two days after they'd played) */
+export function schedDays(text) { const D = {}; if (!text) return D;
+  for (const r of rowsOf(text)) { if (![2, 3, 5].includes(+r.season_type) || /postpon|cancel/i.test(r.status_type_name || "")) continue;   /* a game whose day has passed counts even before the file marks it final */ const ms = Date.parse(r.date); if (!isFinite(ms)) continue; const d = etDay(ms); for (const t of [r.home_abbreviation, r.away_abbreviation]) if (t) (D[t] = D[t] || []).push(d) }
+  return D }
+export function context(G, lastWp, SD = {}) {
   const by = {}, byGame = {};
   for (const g of G) { (by[g.team] = by[g.team] || []).push(g); byGame[g.gid + "|" + g.team] = g }
   for (const t in by) by[t].sort((a, b) => a.ms - b.ms);
@@ -45,7 +50,7 @@ export function context(G, lastWp) {
   const before = (t, day) => (by[t] || []).filter(g => g.day < day);
   const form = (t, day) => { const P = before(t, day), L = P.slice(-10); if (L.length < 5) return null;
     return { o_fbp: mean(L.map(g => g.fbp)), d_fbp: mean(L.map(g => { const o = byGame[g.gid + "|" + g.opp]; return o ? o.fbp : null })) } };
-  const rest = (t, day) => { const P = before(t, day); return P.length ? dnum(day) - dnum(P[P.length - 1].day) - 1 : null };
+  const rest = (t, day) => { const P = before(t, day), L = [...P.map(g => g.day), ...(SD[t] || []).filter(d => d < day)].sort(); return L.length ? dnum(day) - dnum(L[L.length - 1]) - 1 : null };
   /* win % going into this game: the same rule, counted from the games before the day */
   const wpIn = (t, day) => { const P = before(t, day).filter(g => g.st !== 3); return P.length >= 10 ? P.filter(g => g.pf > g.pa).length / P.length : (lastWp[t] != null ? lastWp[t] : .5) };
   /* top half that day: against every team's win % as it stood going into its most recent game before the day (as tested) */
@@ -85,7 +90,8 @@ export async function buildNbaAngles({ getPack, putPack, log = console.log, curN
   if (!cur) throw new Error("no team box scores for " + curNba);
   const G = boxGames(cur), GL = last ? boxGames(last) : [];
   const lastWp = {}; { const w = {}; for (const g of GL) if (g.st !== 3) { const x = w[g.team] = w[g.team] || [0, 0]; x[1]++; if (g.pf > g.pa) x[0]++ } for (const t in w) lastWp[t] = w[t][0] / w[t][1] }
-  const C = context(G, lastWp), N = {}, NM = {}; for (const g of G) { N[g.nick] = g.team; NM[g.team] = g.nick } const nm = t => NM[t] || t;   /* the odds feed's names → ESPN's abbreviations, by nickname */
+  const sc = csv ? (csv.sched ? await csv.sched(curNba) : null) : await getCsv(REL("espn_nba_schedules", `nba_schedule_${curNba}.csv`)).catch(() => null);
+  const C = context(G, lastWp, schedDays(sc)), N = {}, NM = {}; for (const g of G) { N[g.nick] = g.team; NM[g.team] = g.nick } const nm = t => NM[t] || t;   /* the odds feed's names → ESPN's abbreviations, by nickname */
   const past = Object.assign({}, (prev && prev.past) || {});
   /* (games list is read below; the day's rollover waits for it) */
   /* today: the soonest day with games still to start, from our own lines (the books' median) */

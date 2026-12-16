@@ -10,7 +10,7 @@
    3. Totals, small enough for the pages: for each official his seasons and the teams and coaches he's toughest on, most lenient to, and
       wins and loses with (p2000_cbb-refcar-<lg><shard>), and for each coach every official he's had (p2000_cbb-coachref-<lg><shard>).
       Fouls "vs their usual" = a team's fouls in his games against that team's own average that season. */
-import { bbRefRow, BB_REF_COLS } from "./lib/bbref.mjs";
+import { bbRefRow, BB_REF_COLS, refNm } from "./lib/bbref.mjs";
 
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
 const LGP = { c: "mens-college-basketball", n: "nba" };
@@ -49,6 +49,25 @@ async function backfillSeason({ getPack, putPack, log, lg, y, deadline }) {
   return { P, read, done: all };
 }
 
+/* ---------- lines ESPN no longer carries (Dec 15, data audit #19) ----------
+   2023–24 and 2024–25 came back from ESPN with no spread or total. Both are already ours: college lines in p2000_cbb-ghist (checked on 2021–22
+   and 2022–23, where ESPN still had its own: the same within a point on 99.8% of 10,596 games) and the NBA's saved odds, one snapshot a day
+   before the first tip (the books' median). Only blanks are filled; a game is matched on both teams, the date and (college) the score. */
+export const FILL = [2024, 2025];
+const NBA_AB = { hawks: "ATL", celtics: "BOS", nets: "BKN", hornets: "CHA", bulls: "CHI", cavaliers: "CLE", mavericks: "DAL", nuggets: "DEN", pistons: "DET", warriors: "GS", rockets: "HOU", pacers: "IND", clippers: "LAC", lakers: "LAL",
+  grizzlies: "MEM", heat: "MIA", bucks: "MIL", timberwolves: "MIN", pelicans: "NO", knicks: "NY", thunder: "OKC", magic: "ORL", "76ers": "PHI", suns: "PHX", blazers: "POR", kings: "SAC", spurs: "SA", raptors: "TOR", jazz: "UTAH", wizards: "WSH" };
+const iC = k => BB_REF_COLS.indexOf(k), I = Object.fromEntries(BB_REF_COLS.map(k => [k, iC(k)]));
+/* college: [both teams' ESPN ids] → the games we have a line for */
+export function colLines(GH, y, sidOf) { const K = {}, L = (GH.lines || {})[y] || {}; for (const r of (GH.seasons || {})[y] || []) { const l = L[r[0]], h = sidOf[r[2]], a = sidOf[r[3]]; if (!l || !h || !a) continue;
+    (K[h + "|" + a] = K[h + "|" + a] || []).push([r[4], r[5], l[0], l[1]]); (K[a + "|" + h] = K[a + "|" + h] || []).push([r[5], r[4], l[0] == null ? null : -l[0] || 0, l[1]]) }
+  return row => { const x = (K[row[I.hId] + "|" + row[I.aId]] || []).find(q => q[0] === row[I.hs] && q[1] === row[I.as]); return x ? [x[2], x[3]] : null } }
+/* NBA: the last snapshot before the game's tip */
+export function nbaLines(H) { const K = {}, med = v => { v = v.filter(x => x != null && isFinite(x)).sort((a, b) => a - b); const n = v.length; return n ? n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2 : null }, ab = n => NBA_AB[String(n || "").toLowerCase().split(" ").pop()];
+  for (const D of Object.values((H && H.games) || {})) for (const x of D.g || []) { const h = ab(x.h), a = ab(x.a); if (!h || !a || !(Date.parse(D.ts) < Date.parse(x.ko))) continue; const B = Object.values(x.b || {}).filter(Array.isArray); if (!B.length) continue;
+    const k = h + "|" + a + "|" + String(x.ko).slice(0, 10); if (!K[k] || K[k][0] < D.ts) K[k] = [D.ts, med(B.map(b => b[0])), med(B.map(b => b[3]))] }
+  return row => { const x = K[row[I.home] + "|" + row[I.away] + "|" + row[I.date]]; return x ? [x[1], x[2]] : null } }
+export function fillLines(P, find) { let n = 0; for (const r of Object.values(P.g || {})) { if (r[I.spread] != null || r[I.total] != null) continue; const l = find(r); if (!l || (l[0] == null && l[1] == null)) continue; r[I.spread] = l[0]; r[I.total] = l[1]; n++ } return n }
+
 /* ---------- 3. totals ---------- */
 /* a season's tuple: games, games with fouls, fouls, road−home fouls, games with FTA, FTA, points, O/U games, overs, home games, home wins,
    home ATS games, home covers (older box scores sometimes lack fouls, so they keep their own count) */
@@ -82,17 +101,25 @@ export function buildTotals({ rows, lg, coachOf, teamNm }) {
   return { LG, refs: out, coaches: CR };
 }
 
-export async function refHist({ getPack, putPack, log, NEXT, curNba, hours = 4.5 }) {
+export async function refHist({ getPack, putPack, log, NEXT, curNba, getOdds = null, hours = 4.5 }) {
   const started = Date.now(), deadline = started + hours * 36e5; let reads = 0;
   /* 1. backfill, NBA first (smaller), then college newest first */
   const plan = []; for (let y = curNba - 2; y >= FIRST; y--) plan.push(["n", y]); for (let y = NEXT - 2; y >= FIRST; y--) plan.push(["c", y]);
   const raw = { c: {}, n: {} };
   for (const [lg, y] of plan) { const r = await backfillSeason({ getPack, putPack, log, lg, y, deadline }); raw[lg][y] = r.P; reads += r.read }
+  /* once per season: the lines ESPN dropped */
+  for (const lg of ["c", "n"]) for (const y of FILL) { const P = raw[lg][y]; if (!P || !P.done || P.ln) continue;
+    try { let find = null; if (lg === "c") { const GH = await getPack("p2000_cbb-ghist").catch(() => null), T = (await getPack(`p${NEXT}_cbb-teams`).catch(() => null)) || (await getPack(`p${NEXT - 1}_cbb-teams`).catch(() => null));
+        const sidOf = {}; for (const t of Object.values((T && T.teams) || {})) if (t.sid) sidOf[t.id] = String(t.sid); if (GH && GH.lines && Object.keys(GH.lines[y] || {}).length) find = colLines(GH, y, sidOf) }
+      else if (getOdds) { const H = await getOdds(y); if (H && H.n) find = nbaLines(H) }
+      if (!find) { log(`refhist ${lg} ${y}: no saved lines to fill from`); continue }
+      const n = fillLines(P, find); if (n) { P.ln = n; await putPack(`p${y}_cbb-refraw-${lg}`, P) } log(`refhist ${lg} ${y}: ${n} of ${Object.keys(P.g).length} games given our saved line`) } catch (e) { log(`refhist lines ${lg} ${y}: ${e.message}`) } }
   /* the last two seasons from the daily pack */
   const D = await getPack("p2000_cbb-refs").catch(() => null);
   const rows = { c: [], n: [] };
   for (const lg of ["c", "n"]) { for (const [y, P] of Object.entries(raw[lg])) for (const r of Object.values(P.g || {})) rows[lg].push({ season: +y, ...Object.fromEntries(BB_REF_COLS.map((k, i) => [k, r[i]])) });
     if (D && D.g && D.cols) for (const r of Object.values(D.g[lg] || {})) rows[lg].push(Object.fromEntries(D.cols.map((k, i) => [k, r[i]]))) }
+  for (const lg of ["c", "n"]) for (const r of rows[lg]) r.refs = [...new Set((r.refs || []).map(refNm))];   /* games kept before Dec 15 */
   /* old box lines without team ids borrow them from the same abbreviation in the same season or later */
   for (const lg of ["c", "n"]) { const id = {}; for (const r of [...rows[lg]].sort((a, b) => a.season - b.season)) { if (r.hId) id[r.home] = r.hId; if (r.aId) id[r.away] = r.aId }
     for (const r of rows[lg]) { if (!r.hId && id[r.home]) r.hId = id[r.home]; if (!r.aId && id[r.away]) r.aId = id[r.away] } }

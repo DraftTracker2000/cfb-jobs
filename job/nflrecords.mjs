@@ -16,7 +16,12 @@ const DEF = [["tkl", "Tackles", r => r.solo + r.ast], ["dsk", "Sacks", r => r.sk
    the logs now have the three games nflverse leaves out, from ESPN's box scores — job/nfl.mjs gapGames — and add up to the official 253 for 1,381 and
    87 for 1,048.) Lewis 2003: 2,066 yards
    (Hall of Fame). Turner 2008: 376 carries (StatMuse). The game logs themselves stay as they are; only these record totals change. */
-const BY_HAND = { "00-0020531|2011": { pyd: 5476, cmp: 468 }, "00-0019693|2003": { ryd: 2066, car: 387 }, "00-0022821|2008": { car: 376 } };
+export const BY_HAND = { "00-0020531|2011": { pyd: 5476, cmp: 468, att: 657 }, "00-0019693|2003": { ryd: 2066, car: 387 }, "00-0022821|2008": { car: 376 },
+  "00-0020531|2006": { pyd: 4418 }, "00-0020531|2007": { pyd: 4423 },   /* Brees (Dec 15): the logs add up to 4,424 and 4,428; ESPN and StatMuse have 4,418 and 4,423, and the Saints have 80,358 for his career */
+  "00-0019596|2004": { pyd: 3692 }, "00-0019596|2006": { pyd: 3529 },   /* Brady (Dec 15): the logs add up to 3,690 and 3,533; ESPN and StatMuse have 3,692 and 3,529 (89,214 for his career) */
+  "00-0022924|2006": { pyd: 3513 }, "00-0022924|2007": { pyd: 3154 }, "00-0022924|2008": { pyd: 3301 }, "00-0022924|2017": { pyd: 4251 },   /* Roethlisberger (Dec 15, data audit #50): the logs are 40 high over the four; 64,088 for his career (the Steelers, ESPN) */
+  "00-0023459|2011": { pyd: 4643 }, "00-0022942|2006": { pyd: 3388 }, "00-0022942|2008": { pyd: 4009 },   /* Rodgers (the Packers) and Rivers (63,984 for his career, ESPN): the logs are 7, 1 and 5 low */
+  "00-0026498|2011": { pyd: 5038, cmp: 421 } };   /* Stafford 2011 (Dec 15, data audit #5): Week 13 at New Orleans reads 36/51, 461 in the logs, the official line is 31/44, 408 — plays called back for pass interference are counted there */
 export async function buildNflRecords({ getPack, cur, first = 1999, log = console.log }) {
   const P = n => `p${cur}_nfl-${n}`;
   const PL = await getPack(P("players")), DP = await getPack(P("dplayers"));
@@ -49,7 +54,9 @@ export async function buildNflRecords({ getPack, cur, first = 1999, log = consol
      before the first game, the players files' status stands in */
   if (!act.size) for (const F of [PL, DP]) if (F && F.p && F.cols) { const iS = F.cols.indexOf("status"), iL = F.cols.indexOf("last");
     for (const [g, r] of Object.entries(F.p)) if (/^(ACT|RES|INA|DEV|EXE)$/.test(r[iS] || "") && +r[iL] >= cur - 1) act.add(g) }
-  for (const [k, v] of Object.entries(BY_HAND)) { const x = seasonO[k]; if (!x) continue; for (const [stat, val] of Object.entries(v)) x.v[stat] = val; x.v.scr = x.v.ryd + x.v.yds; x.v.stdn = x.v.rtd + x.v.td; x.hand = 1 }
+  for (const [k, v] of Object.entries(BY_HAND)) { const x = seasonO[k]; if (!x) continue;
+    const tm = Object.keys(x.team), fx = tm.length === 1 && fran[x.g + "|" + (FRAN[tm[0]] || tm[0])];   /* his franchise total moves by the same amount (Dec 15) */
+    for (const [stat, val] of Object.entries(v)) { if (fx) for (const q of { pyd: ["pyd"], ryd: ["ryd", "scr"] }[stat] || [stat]) if (fx.v[q] != null) fx.v[q] += val - (x.v[stat] || 0); x.v[stat] = val } x.v.scr = x.v.ryd + x.v.yds; x.v.stdn = x.v.rtd + x.v.td; x.hand = 1 }
   const st = {};
   for (const [bag, LIST, side, car] of [[seasonO, OFF, "off", careerO], [seasonD, DEF, "def", careerD]]) {
     for (const x of Object.values(bag)) { const C = car[x.g] = car[x.g] || {}; for (const [k, v] of Object.entries(x.v)) C[k] = (C[k] || 0) + v }

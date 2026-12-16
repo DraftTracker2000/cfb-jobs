@@ -313,10 +313,10 @@ async function main() {
   /* MODE=colgap: college missed-game check from box scores (job/colgap.mjs, Oct 24) */
   /* college season-stat holes (Nov 24 — the owner 3:17 pm: "data run is fine"): players CFBD's season totals leave out, rebuilt from its box
      scores, one pack per past season (job/cfbholes.mjs); the proxy adds them back. PROBE = seasons, e.g. 2010 or 2004-2025 (empty = 2004 to last season) */
-  if (MODE === "cfbrec") { const { buildCfbRecords } = await import("./cfbrecords.mjs"); const { gzipSync } = await import("node:zlib");
+  const cfbRecords = async () => { const { buildCfbRecords } = await import("./cfbrecords.mjs"); const { gzipSync } = await import("node:zlib");
     const now = new Date(), cur = now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     /* PROBE: "games" adds the single-game lists (week-by-week box scores, slow); "dry" builds and compares with the saved pack, uploads nothing */
-    const PF = (process.env.PROBE || "").split(",").map(x => x.trim()), getPackC = async n => { const r = await fetch(SITE + "/api/pack/" + n, { headers: { Authorization: "Bearer " + sess.token } }); return r.ok ? r.json() : null };
+    const PF = (MODE === "cfbrec" ? process.env.PROBE || "" : "").split(",").map(x => x.trim()), getPackC = async n => { const r = await fetch(SITE + "/api/pack/" + n, { headers: { Authorization: "Bearer " + sess.token } }); return r.ok ? r.json() : null };
     const O0 = await getPackC("p2000_cfb-records");
     const R = await buildCfbRecords({ site: SITE, token: sess.token, cur, games: PF.includes("games"), log: x => console.log(x) });
     if (!PF.includes("games") && O0 && O0.st) for (const [k, x] of Object.entries(R.st)) if (O0.st[k] && O0.st[k].gm && !x.gm) x.gm = O0.st[k].gm;   /* a plain weekly run keeps the single games the slow run made */
@@ -325,7 +325,8 @@ async function main() {
       const msg = `college records dry · lists already on the page that would change: ${diff.length ? diff.join(", ") : "none"} · ${(JSON.stringify(R).length / 1024).toFixed(0)} KB raw`; console.log(`::notice title=college records dry::${msg}`); await report(true, msg); return }
     const u = await api("PUT", "/api/pack/p2000_cfb-records", { raw: true, body: gzipSync(Buffer.from(JSON.stringify(R))), headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
     await api("PUT", "/api/pack-index", { body: { "p2000_cfb-records": { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
-    const msg = `college records · ${Object.keys(R.st).length} stats · ${R.first}–${R.through} · ${R.act.length} active in the career top 10s · ${(u.bytes / 1024).toFixed(0)} KB`; console.log(`::notice title=college records::${msg}`); await report(true, msg); return }
+    const msg = `college records · ${Object.keys(R.st).length} stats · ${R.first}–${R.through} · ${R.act.length} active in the career top 10s · ${(u.bytes / 1024).toFixed(0)} KB`; console.log(`::notice title=college records::${msg}`); if (MODE === "cfbrec") await report(true, msg) };
+  if (MODE === "cfbrec") { await cfbRecords(); return }
   if (MODE === "nflrec") { const { buildNflRecords } = await import("./nflrecords.mjs"); const { gzipSync } = await import("node:zlib");
     const now = new Date(), cur = now.getUTCMonth() >= 2 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
     const getPack = async n => { const r = await fetch(SITE + "/api/pack/" + n, { headers: { Authorization: "Bearer " + sess.token } }); return r.ok ? r.json() : null };
@@ -400,6 +401,9 @@ async function main() {
       const getIndex = async () => { try { const r = await fetch(SITE + "/api/pack-index", { headers: { Authorization: "Bearer " + sess.token } }); return r.ok ? (await r.json()).packs : null } catch { return null } };
       const d = await buildPunts({ site: SITE, token: sess.token, api, getIndex, log: x => console.log(x) }); const c = d.seasons[d.seasons.length - 1];
       console.log(`::notice title=punts::${c ? `${c.y}: ${c.plays} punts` : "nothing new"} · ${d.calls} CFBD calls`) } catch (e) { console.log(`::warning title=punts failed::${String(e && e.message || e).slice(0, 1500)}`) } }
+  /* the college record book (job/cfbrecords.mjs), every weekly run — its header always said so, but no schedule ran it: the lists stood still from Nov 25 to Dec 15
+     (data audit #11: Jeremiah Smith 44 touchdowns for 47). ~6 calls; the single games stay as the slow run made them; never fails the run */
+  if (MODE === "weekly") { try { await cfbRecords() } catch (e) { console.log(`::warning title=college records failed::${String(e && e.message || e).slice(0, 1500)}`) } }
   /* college tacklers, this season's file (Nov 29 — the owner: "Weekly, with the Tuesday run (Recommended)"): job/cfbtklrun.mjs, the same build
      as MODE=probe PROBE=cfbtkl; finished seasons are kept; a short rebuild keeps the live file; never fails the run */
   if (MODE === "weekly") { try { const { run } = await import("./cfbtklrun.mjs"); const d = await run({ site: SITE, log: x => console.log(x) });

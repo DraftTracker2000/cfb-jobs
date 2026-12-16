@@ -8,6 +8,7 @@
    3. The officials of each game from our own referee files (p<Y>_cbb-refraw-n, ESPN's game pages), matched by date and teams.
    Writes p2000_cbb-l2m { v, at, cols, lg: {season: row}, r: {official: {all: row, s: {season: row}}}, games, matched, src }
    row = [games, plays reviewed, CC, CNC, IC, INC]. */
+import { refNm } from "./lib/bbref.mjs";   /* one spelling an official (Dec 15) */
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
 const CSV = "https://raw.githubusercontent.com/atlhawksfanatic/L2M/master/1-tidy/L2M/L2M.csv";
 /* the compilation's team codes → ESPN's */
@@ -63,7 +64,7 @@ export async function l2m({ getPack, putPack, log }) {
   const refBy = {}, seasons = [...new Set(Object.values(games).map(g => seasonOf(g.d)))].sort();
   for (const s of seasons) { const P = await getPack(`p${s}_cbb-refraw-n`).catch(() => null); if (!P || !P.cols) continue; const C = Object.fromEntries(P.cols.map((c, i) => [c, i]));
     for (const row of Object.values(P.g || {})) { const d = String(row[C.date] || "").slice(0, 10), refs = row[C.refs]; if (!d || !refs || !refs.length) continue;
-      refBy[`${d}|${row[C.home]}|${row[C.away]}`] = refs } }
+      refBy[`${d}|${row[C.home]}|${row[C.away]}`] = [...new Set(refs.map(refNm))] } }
   const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const lg = {}, out = {}; let matched = 0;
   const bump = (A, g) => { A[0]++; for (let i = 0; i < 4; i++) A[i + 2] += g.k[i]; A[1] += g.k.reduce((a, b) => a + b, 0) };

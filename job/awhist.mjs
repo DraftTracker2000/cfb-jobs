@@ -1,6 +1,6 @@
 /* Award winners' seasons (Nov 24 — the owner, 11:36 pm, yes to the awards ideas: the reigning winner honored on each award card with his season,
    every past winner, what a winning season looks like, trophies by school, sweeps). The winners come from the site's own lists
-   (public/data/col-awards.json — 16 national college awards, 2000 on; public/data/nfl-awards.json — the five AP awards, 1999 on); this job
+   (public/data/col-awards.json — 20 national college awards, 2000 on; public/data/nfl-awards.json — the five AP awards, 1999 on); this job
    only adds each winner's season line and team:
    - college: CollegeFootballData's season totals (bowls in, holes filled by the proxy) for 2004 on, matched by name and school, plus the
      team's record that year; 2000–2003 winners keep no line (no season totals that far back);
@@ -9,6 +9,7 @@
    Output p2000_awards-hist: { v:1, at, col: { award: [[year, name, school, pos, line|null, "W-L"|""]] }, nfl: { award: [[year, name, gsis|"",
    team|"", pos|"", line|null]] }, miss: [...] }. line = { stat: value } with only the stats he has. Nothing else is read or changed. */
 
+import { BY_HAND } from "./nflrecords.mjs";
 const nk = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
 const ALIAS = { "Patrick Surtain II": "Pat Surtain II" };
 
@@ -30,7 +31,8 @@ export async function buildAwHist({ site, token, getPack, cur, log = console.log
     log(`awhist: college ${y} · ${Object.keys(by).length} player lines`) }
   const col = {};
   for (const [aw, L] of Object.entries(CA.national)) col[aw] = L.map(([y, n, sch, pos]) => { let line = null;
-    if (SY[y]) { const k = nk(n) + "|" + sch; let x = SY[y][k]; if (!x) { const c = Object.entries(SY[y]).filter(([kk]) => kk.startsWith(nk(n) + "|")); if (c.length === 1) x = c[0][1] }
+    /* offensive linemen, kickers and punters have no line here, and a name match could hand them a teammate's (Dec 15, data audit #72: the Outland, Rimington, Groza and Guy winners) */
+    if (SY[y] && !/^(C|G|OT|OL|K|P)$/.test(pos || "")) { const k = nk(n) + "|" + sch; let x = SY[y][k]; if (!x) { const c = Object.entries(SY[y]).filter(([kk]) => kk.startsWith(nk(n) + "|")); if (c.length === 1) x = c[0][1] }
       /* a different first name in CFBD's list (Cam → Cameron Ward, Ugo → Ugochukwu Amadi, KC → Kevin Concepcion): the same school and last name, when only one fits */
       if (!x) { const ln = w => nk(String(w).replace(/\b(Jr|Sr|II|III|IV|V)\b\.?/g, "").trim().split(/\s+/).pop()), want = ln(n), alt = { "Miami (FL)": "Miami", "Miami (OH)": "Miami (OH)" };
         const c = Object.values(SY[y]).filter(v => (v.t === sch || v.t === alt[sch]) && ln(v.n) === want); if (c.length === 1) x = c[0] }
@@ -39,8 +41,8 @@ export async function buildAwHist({ site, token, getPack, cur, log = console.log
 
   /* NFL */
   const PL = await getPack(`p${cur}_nfl-players`), DP = await getPack(`p${cur}_nfl-dplayers`);
-  const iP = F => F && F.cols ? F.cols.indexOf("pos") : -1, nmOf = {}, posOf = {};
-  for (const F of [PL, DP]) if (F && F.p) for (const [g, r] of Object.entries(F.p)) { nmOf[g] = nmOf[g] || r[0]; posOf[g] = posOf[g] || r[iP(F)] || "" }
+  const iP = F => F && F.cols ? F.cols.indexOf("pos") : -1, nmOf = {}, posOf = {}, rkOf = {};
+  for (const F of [PL, DP]) if (F && F.p) for (const [g, r] of Object.entries(F.p)) { nmOf[g] = nmOf[g] || r[0]; posOf[g] = posOf[g] || r[iP(F)] || ""; rkOf[g] = rkOf[g] || r[F.cols.indexOf("rookie")] || null }
   const byName = {}; for (const [g, n] of Object.entries(nmOf)) (byName[nk(n)] = byName[nk(n)] || []).push(g);
   const SEA = {};
   const season = async s => { if (SEA[s]) return SEA[s]; const out = {};
@@ -53,8 +55,9 @@ export async function buildAwHist({ site, token, getPack, cur, log = console.log
     return SEA[s] = out };
   const nfl = {};
   for (const [aw, L] of Object.entries(NA.awards)) { nfl[aw] = [];
-    for (const [y, n0] of L) { const n = ALIAS[n0] || n0, S = await season(y); const C = (byName[nk(n)] || []).filter(g => S[g]).sort((a, b) => S[b].gm.size - S[a].gm.size);
+    for (const [y, n0] of L) { const n = ALIAS[n0] || n0, S = await season(y); const C = (byName[nk(n)] || []).filter(g => S[g]).sort((a, b) => (/^[OD]ROY$/.test(aw) ? (rkOf[b] === +y) - (rkOf[a] === +y) : 0) || S[b].gm.size - S[a].gm.size);   /* a rookie award goes to the rookie (Dec 15, data audit #31): 2007 had two Adrian Petersons, and the Bears' back had more games */
       const g = C[0]; if (!g) { miss.push(`nfl ${aw} ${y} ${n0}`); nfl[aw].push([y, n0, "", "", "", null]); continue }
+      for (const [k, v] of Object.entries(BY_HAND[g + "|" + y] || {})) if (S[g].v[k] != null) S[g].v[k] = v;   /* the official totals where our logs are off, as the record book has them (Dec 15, data audit #75: Brees 2011 read 471 of 660 for 5,535) */
       const x = S[g], tm = Object.entries(x.tm).sort((a, b) => b[1] - a[1])[0][0];
       nfl[aw].push([y, n0, g, tm, posOf[g] || "", Object.fromEntries(Object.entries(x.v).map(([k, v]) => [k, Math.round(v * 10) / 10]).concat([["g", x.gm.size]]))]) } }
   log(`awhist: ${Object.values(col).flat().length} college winners (${Object.values(col).flat().filter(r => r[4]).length} with a line) · ${Object.values(nfl).flat().length} NFL (${Object.values(nfl).flat().filter(r => r[2]).length} matched) · missed ${miss.length}`);

@@ -12,6 +12,9 @@ import { csvRows } from "./lib/files.mjs";
 const SCHED = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv";
 const NFLI = "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_";
 const FIX = { STL: "LA", SD: "LAC", OAK: "LV" }, tk = t => FIX[t] || t;
+/* a new building the schedules file files under the old one's id (Dec 15, data audit #74): the Bills' new Highmark Stadium, across the road from the old one,
+   opened Sept 17, 2026 with natural grass; nflverse kept BUF00 (and has two of its games on turf). { id: [first season, surface] } */
+export const NEW_HOME = { BUF00: [2026, "grass"] };
 const NOT_HURT = /not injury|rest|^$|personal|illness|resting|non-football|nir/;
 const TYPES = ["soft", "knee", "ankle", "foot", "conc", "other"];
 export function injType(s) {
@@ -33,8 +36,9 @@ export async function buildStadiums({ from = 2009, to, text = null, fixes = null
   const G = [];
   for (let i = 1; i < S.length; i++) { const x = S[i], y = +x[c("season")];
     if (y < from || y > to || x[c("game_type")] !== "REG" || x[c("home_score")] === "" || x[c("home_score")] == null) continue;
-    G.push({ id: x[c("game_id")], y, w: +x[c("week")], home: tk(x[c("home_team")]), away: tk(x[c("away_team")]), sid: x[c("stadium_id")], stad: x[c("stadium")],
-      roof: x[c("roof")], surface: String(x[c("surface")] || "").trim().toLowerCase(), neutral: x[c("location")] === "Neutral" }) }
+    const nb = NEW_HOME[x[c("stadium_id")]], nw = nb && y >= nb[0];
+    G.push({ id: x[c("game_id")], y, w: +x[c("week")], home: tk(x[c("home_team")]), away: tk(x[c("away_team")]), sid: x[c("stadium_id")] + (nw ? "|" + nb[0] : ""), stad: x[c("stadium")],
+      roof: x[c("roof")], surface: nw ? nb[1] : String(x[c("surface")] || "").trim().toLowerCase(), neutral: x[c("location")] === "Neutral" }) }
   /* reports: season|team|week → all players; and → hurt players with their injury type */
   const rep = new Map(), hurt = new Map(), weeks = new Map(); let through = from;
   for (let y = from; y <= to; y++) {

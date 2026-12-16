@@ -5,13 +5,16 @@
      ESPN has a different start time      → the game takes ESPN's date (it shows on the right day, and on the team's schedule again)
      ESPN says postponed or canceled      → that status
      ESPN no longer has the game (404)    → "canceled"
-   Finals are left to CBBD. Nothing is dropped: the game stays in the list with the new date or status. */
+     ESPN has it final and CBBD still doesn't a day and a half on → final, with ESPN's score (Dec 15, data audit #18: Louisiana Tech 81,
+       Arkansas Baptist 63 sat at "scheduled" for six days, so Tech read 7–4 for 8–4)
+   Other finals are left to CBBD. Nothing is dropped: the game stays in the list with the new date or status. */
 const URL = id => `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=${id}`;
 export async function espnHeader(id, f = fetch) {
   for (let k = 0; k < 3; k++) {
     try { const r = await f(URL(id), { headers: { "User-Agent": "mycbbbigboard data job" } }); if (r.status === 404) return { gone: true };
       if (r.ok) { const d = await r.json(), c = ((d.header || {}).competitions || [])[0]; if (!c) return { gone: true };
-        return { date: c.date || null, st: ((c.status || {}).type || {}).name || "" } } } catch { }
+        const pts = k => { const t = (c.competitors || []).find(x => x.homeAway === k), v = t && t.score != null && t.score !== "" ? +t.score : NaN; return isFinite(v) ? v : null };
+        return { date: c.date || null, st: ((c.status || {}).type || {}).name || "", hs: pts("home"), as: pts("away") } } } catch { }
     await new Promise(r => setTimeout(r, 1500 * (k + 1)));
   }
   return null;   /* couldn't read it: leave the game as CBBD has it */
@@ -25,6 +28,7 @@ export async function fixStale(G, { log = () => { }, now = Date.now(), get = esp
     if (e.gone) { g.status = "canceled"; out.push(`${g.id} ${was}: ESPN no longer lists it → canceled`); continue }
     if (/POSTPONED/.test(e.st)) { g.status = "postponed"; out.push(`${g.id} ${was}: postponed`); continue }
     if (/CANCEL/.test(e.st)) { g.status = "canceled"; out.push(`${g.id} ${was}: canceled`); continue }
+    if (/FINAL/.test(e.st) && e.hs != null && e.as != null && e.hs !== e.as && Date.parse(g.startDate) < now - 36 * 36e5) { g.status = "final"; g.homePoints = e.hs; g.awayPoints = e.as; out.push(`${g.id} ${was}: final ${e.as}–${e.hs} from ESPN`); continue }
     const t = Date.parse(e.date);
     if (isFinite(t) && Math.abs(t - Date.parse(g.startDate)) > 3 * 36e5) { g.startDate = new Date(t).toISOString(); out.push(`${g.id} ${was} → ${g.startDate.slice(0, 16)} (ESPN's date)`) }
   }

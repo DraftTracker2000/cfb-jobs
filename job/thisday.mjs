@@ -13,6 +13,7 @@
    Writes p2000_thisday { v: 2, at, cols, d: { "MM-DD": [[kind, year, score, headline, line under it, sport], …] } } — the 14 best of each kind a day.
    No reads at ESPN; CFBD's finished seasons come from the proxy's kept answers (x-kept), so a rerun costs next to nothing. The Lab's
    Posts page (/lab/posts.html) picks from it each morning. MODE=thisday (job/build.mjs). */
+import { withMissing } from "./nbamissing.mjs";
 const KEEP = 14;
 /* NFL [place, nickname] by the code the season used */
 const NFLN = { ARI: ["Arizona", "Cardinals"], ATL: ["Atlanta", "Falcons"], BAL: ["Baltimore", "Ravens"], BUF: ["Buffalo", "Bills"], CAR: ["Carolina", "Panthers"], CHI: ["Chicago", "Bears"],
@@ -156,7 +157,7 @@ export async function buildThisDay({ site, token, getPack, getIndex, putPack, lo
   /* NBA player feats (the owner: "i like player feats"): the open sportsdataverse player box scores, 2003 on — 50+ points, 20+ assists, 25+
      rebounds, 10+ threes, a 30-point triple-double */
   const PPG = {};   /* season|name → [points, games], regular season — for the trades below */
-  for (let y = 2003; y <= nowYear; y++) { let R = null; try { const r = await fetch(`https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`, { redirect: "follow" }); files++; if (r.ok) R = csv(await r.text()) } catch (e) { } if (!R) continue;
+  for (let y = 2003; y <= nowYear; y++) { let R = null; try { const r = await fetch(`https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`, { redirect: "follow" }); files++; if (r.ok) R = csv(withMissing(y, await r.text())) } catch (e) { } if (!R) continue;
     const Hh = R[0], c = n => Hh.indexOf(n), I = { d: c("game_date"), nm: c("athlete_display_name"), tm: c("team_name"), tl: c("team_location"), ot: c("opponent_team_name"), ol: c("opponent_team_location"), ts: c("team_score"), os: c("opponent_team_score"), ha: c("home_away"), pts: c("points"), reb: c("rebounds"), ast: c("assists"), fgm: c("field_goals_made"), fga: c("field_goals_attempted"), tpm: c("three_point_field_goals_made"), st: c("season_type") };
     for (const x of R.slice(1)) { const pts = +x[I.pts] || 0, reb = +x[I.reb] || 0, ast = +x[I.ast] || 0, tpm = +x[I.tpm] || 0; if (+x[I.st] === 2 && x[I.nm]) { const k = y + '|' + x[I.nm], o = PPG[k] = PPG[k] || [0, 0]; if (x[I.fga] !== '' || pts) { o[0] += pts; o[1]++ } } if (pts < 50 && ast < 20 && reb < 25 && tpm < 10 && !(pts >= 30 && reb >= 10 && ast >= 10)) continue;
       const dt = String(x[I.d] || "").slice(0, 10); if (!dt) continue; const md = dt.slice(5, 10), yy = dt.slice(0, 4), ts = +x[I.ts], os = +x[I.os], home = x[I.ha] === "home", po = +x[I.st] === 3 ? " in the playoffs" : "";

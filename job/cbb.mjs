@@ -21,7 +21,7 @@
    lottery — from per-40 production, efficiency, role, size, class, recruiting rank and team strength. It's trained on seasons whose
    outcome is known (three drafts later) and tested on later seasons it never saw; the test is published with the board. */
 import { gzipSync } from "node:zlib";
-import { buildGames, ranges } from "./cbbgames.mjs";
+import { buildGames, ranges, etDay } from "./cbbgames.mjs";
 import { buildNcaaRuns } from "./cbbncaa.mjs";
 import { buildCombine } from "./cbbcombine.mjs";
 import { buildNbaStats } from "./cbbnbastats.mjs";
@@ -31,7 +31,7 @@ import { runPbp } from "./cbbpbp.mjs";
 import { buildCoachX } from "./cbbcoachx.mjs";
 import { buildOldDraft } from "./cbbolddraft.mjs";
 import { wikiSchoolKey } from "./cbbcoach.mjs";
-import { buildNba, buildNbaGames, refreshNbaOnCourt } from "./cbbnba.mjs";
+import { buildNba, buildNbaGames, refreshNbaOnCourt, beforeShot } from "./cbbnba.mjs";
 import { buildNbaFront } from "./cbbfront.mjs";
 import { fetchRosters, fetchSummary } from "./cbbespn.mjs";
 
@@ -185,13 +185,15 @@ export function zoneOf(x, y, range) {
   return a > 36 ? "mwL" : a < -36 ? "mwR" : "mt";
 }
 const ZI = Object.fromEntries(ZONES.map((z, i) => [z, i]));
+export const blankAggT = () => blankAgg();   /* for the tests */
 const blankAgg = () => ({ z: ZONES.map(() => [0, 0]), r: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], t: [[0, 0], [0, 0], [0, 0], [0, 0]], cl: [0, 0], ft: [0, 0], cft: [0, 0], ast: 0 });
 const RNG = { rim: 0, jumper: 1, three_pointer: 2 };
 const TYP = { DunkShot: 0, LayUpShot: 1, JumpShot: 2, TipShot: 3 };
+const shotPts = p => { const r = (p.shotInfo || {}).range; return r === "free_throw" || /FreeThrow/.test(p.playType || "") ? 1 : r === "three_pointer" ? 3 : 2 };
 /* add one shooting play to a player's (or team's) tally */
 export function addShot(A, p) {
   const s = p.shotInfo || {}; const made = s.made ? 1 : 0;
-  const clutch = p.period >= 2 && p.secondsRemaining != null && p.secondsRemaining <= 300 && Math.abs((p.homeScore || 0) - (p.awayScore || 0)) <= 5;
+  const clutch = p.period >= 2 && p.secondsRemaining != null && p.secondsRemaining <= 300 && Math.abs(beforeShot((p.homeScore || 0) - (p.awayScore || 0), p.isHomeTeam, made && p.isHomeTeam != null ? shotPts(p) : 0)) <= 5;   /* the score before the shot: the play's own score already has a made one in it (Dec 15, data audit #49) */
   if (s.range === "free_throw" || /FreeThrow/.test(p.playType || "")) { A.ft[0] += made; A.ft[1]++; if (clutch) { A.cft[0] += made; A.cft[1]++ } return }
   const loc = s.location || {}; const z = zoneOf(loc.x, loc.y, s.range);
   if (z) { A.z[ZI[z]][0] += made; A.z[ZI[z]][1]++ }
@@ -200,6 +202,25 @@ export function addShot(A, p) {
   if (made && s.assisted) A.ast++;
   if (clutch) { A.cl[0] += made; A.cl[1]++ }
 }
+
+/* the portal list put right (Dec 15, data audit #60). rows: [name, pos, stars, fromId, fromName, toId, toName, firstSeen, how].
+   · a man with no new school who has played this season for the school he entered from is back there: how = "back" (only once the season after that
+     window is on: in the spring everyone still has a line for his old school)
+   · a row from a school to itself is the source's second row for a man who has his real one
+   · the source's 373 is the University of Chicago, a Division III school; the Division I one it means is UIC (315): Cupps, Scroggins and Crawford
+     are in UIC's and Villanova's box scores
+   · PORTAL_BY_HAND: [window, name, the source's school id] → the right one (Drew Fuquay is in Coastal Carolina's box scores, not Western Kentucky's) */
+export const PORTAL_BY_HAND = { "2026|Drew Fuquay|350": 54 };
+const PORTAL_ID = { 373: 315 };
+export function fixPortal(rows, { y, S, played = [], nameOf = () => null }) {
+  const on = new Set(); if (S === y + 1) for (const r of played) if (r.g > 0) on.add(normName(r.nm) + "|" + r.tm);
+  let back = 0, self = 0, fixed = 0; const out = [];
+  for (const r0 of rows) { const r = r0.slice();
+    for (const i of [3, 5]) { const to = PORTAL_ID[r[i]] || (i === 5 && PORTAL_BY_HAND[y + "|" + r[0] + "|" + r[5]]); if (to) { r[i] = to; r[i + 1] = nameOf(to) || r[i + 1]; fixed++ } }
+    if (r[3] != null && r[3] === r[5] && rows.some(q => q !== r0 && q[0] === r0[0] && q[5] === r0[5] && q[3] !== q[5])) { self++; continue }
+    if (!r[5] && r[3] != null && on.has(normName(r[0]) + "|" + r[3])) { r[5] = r[3]; r[6] = r[4]; r[8] = "back"; back++ }
+    out.push(r) }
+  return { rows: out, back, self, fixed } }
 
 /* ---------- the logistic fits ---------- */
 export function fitLogistic(X, y, { l2 = 2e-3, epochs = 500, lr = .05, w0 } = {}) {
@@ -222,6 +243,16 @@ export function auc(scores, labels) {
 /* one player-season → the numbers the grade and the comparisons use */
 /* CBBD gives the turnover rate as a fraction (0.18): kept as a percent so one decimal still tells teams apart */
 const pctOf = x => x == null ? x : (x < 1 ? 100 * x : x);
+/* games the source is missing (Dec 15, data audit #14): CBBD's 2011–12 and 2012–13 season totals leave out about four games a player (Anthony
+   Davis 33 games and 158 blocks for 40 and 186), and a few hundred lines in other seasons are a game or two short. job/cbb-espn-totals.json has
+   ESPN's own season line for every player whose games there outnumber ours (8,618, read once). Only a line with more games than ours is taken, so
+   it changes nothing the second time, and never a player ESPN has fewer games for. The rates (usage, ratings) stay the source's; win shares grow
+   with the minutes. D = { cols, s: { season: { "espnId|teamId": [...] } } }. Returns how many lines it filled. */
+export function espnTotals(stats, D) { let n = 0; const C = D.cols, ig = C.indexOf("g"), im = C.indexOf("min"), r10 = v => v == null ? v : Math.round(v * 10) / 10;
+  for (const [y, M] of Object.entries(D.s || {})) for (const r of stats[y] || []) { const e = M[r.sid + "|" + r.tm]; if (!e || !(e[ig] > r.g)) continue;
+    const k = r.min > 0 ? e[im] / r.min : 1; for (const w of ["ws", "wso", "wsd"]) if (r[w] != null) r[w] = r10(r[w] * k);
+    C.forEach((c, i) => { r[c] = e[i] }); n++ }
+  return n }
 export function derive(s) {
   const g = s.g || 0, mn = s.min || 0, p40 = v => mn > 0 ? v * 40 / mn : 0;
   const fga = s.fga || 0, fta = s.fta || 0, tpa = s.tpa || 0;
@@ -268,7 +299,8 @@ export async function main() {
     await site("PUT", "/api/pack-index", { body: INDEX }); await site("POST", "/api/job/report", { body: { kind: MODE, ok: true, message: R.msg, started } }).catch(e => log("report failed: " + e.message)); return }
   /* refhist: the referee history backfill and its totals (job/cbbrefhist.mjs) — ESPN reads only, no CBBD calls */
   if (MODE === "refhist") { const nbaLive = (M >= 10 && now.getUTCDate() >= 20) || M >= 11 || M <= 6, curNba = M >= 10 ? (nbaLive ? Yr + 1 : Yr) : Yr;
-    const { refHist } = await import("./cbbrefhist.mjs"); const R = await refHist({ getPack, putPack, log, NEXT: UPCOMING, curNba });
+    const { refHist } = await import("./cbbrefhist.mjs"); const getOdds = async y => { if (!SESS) SESS = (await site("POST", "/api/job/session", { body: { who: "cbb" } })).token; const r = await fetch(`${SITE}/api/admin/odds?kind=hget&lines=1&sport=nba&season=${y}`, { headers: { Authorization: "Bearer " + SESS } }); return r.ok ? r.json() : null };   /* the NBA lines we saved (Dec 15), read only */
+    const R = await refHist({ getPack, putPack, log, NEXT: UPCOMING, curNba, getOdds });
     /* Nov 6: the NBA Last Two Minute reports by official, once a day (new reports from the league's site; the compilation is re-read) */
     try { const { gdate } = await import("./cbbgdate.mjs"); await gdate({ getPack, putPack, log, curNba, history: false }) } catch (e) { log("gdate: " + e.message) }
     /* When he's out, kept current with the referee history run each day (Nov 6) — two GitHub downloads */
@@ -341,6 +373,9 @@ export async function main() {
     for (let y = add ? add - 1 : HFROM - 1; y < S; y++) { const rc = await cb("/recruiting/players", { year: y }); H.rec[y] = rc.map(r => [normName(r.name), (r.committedTo || {}).id || null, r.rating, r.stars, r.ranking, r.heightInches, r.athleteId || null, r.position || null]) }
     H.recPos = 1; await putPack("p2000_cbb-hist", H);
   }
+  /* Dec 15: the games the source left out, from ESPN's season totals (espnTotals above); the cache is stored filled, so this writes once */
+  try { const { readFileSync } = await import("node:fs"); const n = espnTotals(H.stats, JSON.parse(readFileSync(new URL("./cbb-espn-totals.json", import.meta.url), "utf8")));
+    if (n) { await putPack("p2000_cbb-hist", H); log(`history cache: ${n} season lines filled from ESPN's totals`) } } catch (e) { log("espn totals: " + e.message) }
   /* Dec 1 (the owner, 5:41 pm: "fix everything. and if we have other areas that are doing the same rewrite mistakes runs then that's dumb"):
      the finished seasons' ratings are stored corrected — the impossible values blanked and every season on one scale (fixAdjScale, SRS from
      p2000_cbb-srs) — instead of kept as the source sent them and corrected again on every read. Once stored, the same steps change nothing. */
@@ -576,8 +611,10 @@ export async function main() {
     if (old && old.rows) for (const r of old.rows) seen[old.y + "|" + r[0] + "|" + r[3]] = r[7];
     let cyc = null; for (const y of [S + 1, S, S - 1]) { const L = y === S ? portal : await cb("/recruiting/portal", { year: y }).catch(() => []); if ((L || []).length >= 50) { cyc = { y, L }; break } }
     if (cyc) { const today = new Date().toISOString().slice(0, 10), rows = cyc.L.map(p => { const nm = (p.firstName + " " + p.lastName).trim(), o = p.origin || {}, d = p.destination || {};
-        return [nm, p.position || "", p.stars || null, o.id || null, o.name || "", d.id || null, d.name || "", seen[cyc.y + "|" + nm + "|" + (o.id || null)] || (p.transferDate ? String(p.transferDate).slice(0, 10) : today)] });
-      await putPack("p2000_cbb-portal", { y: cyc.y, at: Date.now(), rows }); log(`portal: ${cyc.y} window — ${rows.length} entered, ${rows.filter(r => !r[5]).length} still in the portal`) } }
+        return [nm, p.position || "", p.stars || null, o.id || null, o.name || "", d.id || null, d.name || "", seen[cyc.y + "|" + nm + "|" + (PORTAL_ID[o.id] || o.id || null)] || seen[cyc.y + "|" + nm + "|" + (o.id || null)] || (p.transferDate ? String(p.transferDate).slice(0, 10) : today)] });
+      const fx = fixPortal(rows, { y: cyc.y, S, played: inSeason ? rowsS : [], nameOf: id => (TEAM[id] || {}).school });
+      log(`portal: ${fx.back} back at the school they entered from (they've played for it this season), ${fx.self} double rows out, ${fx.fixed} schools put right`);
+      await putPack("p2000_cbb-portal", { y: cyc.y, at: Date.now(), rows: fx.rows }); log(`portal: ${cyc.y} window — ${fx.rows.length} entered, ${fx.rows.filter(r => !r[5]).length} still in the portal`) } }
   catch (e) { log("portal cycle: " + e.message) }
   const PORT = {}; for (const p of portal) { const nm = normName(p.firstName + " " + p.lastName), from = (p.origin || {}).id; const c = byNameTeam[nm + "|" + from]; if (c) PORT[c[0].id] = p }
   const lastRow = {}; for (const r of rowsS) if (!lastRow[r.id] || r.min > lastRow[r.id].min) lastRow[r.id] = r;
@@ -711,7 +748,7 @@ export async function main() {
     const gs = G.filter(g => g.season === S && (g.homeTeamId === id || g.awayTeamId === id) && g.status === "final");
     let w = 0, l = 0, cw = 0, cl = 0; const res = [];
     for (const g of gs.sort((p, q) => new Date(p.startDate) - new Date(q.startDate))) { const home = g.homeTeamId === id; const won = home ? g.homeWinner : g.awayWinner; won ? w++ : l++; if (g.conferenceGame && g.seasonType !== "postseason" && !g.tournament && !TOURN.has(g.id)) won ? cw++ : cl++;   /* conference record: not the conference tournament */
-      res.push([g.startDate.slice(0, 10), home ? g.awayTeamId : g.homeTeamId, g.neutralSite ? 0 : home ? 1 : -1, home ? g.homePoints : g.awayPoints, home ? g.awayPoints : g.homePoints, g.tournament || (g.seasonType === "postseason" ? "Post" : "")]) }
+      res.push([etDay(g.startDate), home ? g.awayTeamId : g.homeTeamId, g.neutralSite ? 0 : home ? 1 : -1, home ? g.homePoints : g.awayPoints, home ? g.awayPoints : g.homePoints, g.tournament || (g.seasonType === "postseason" ? "Post" : "")]) }
     const next = G.filter(g => g.season === NEXT && NEXT !== S && (g.homeTeamId === id || g.awayTeamId === id)).sort((p, q) => new Date(p.startDate) - new Date(q.startDate)).map(g => { const home = g.homeTeamId === id; return [g.startDate.slice(0, 16), home ? g.awayTeamId : g.homeTeamId, g.neutralSite ? 0 : home ? 1 : -1, g.status, home ? g.homePoints : g.awayPoints, home ? g.awayPoints : g.homePoints] });
     const u = ts.teamStats || {}, o = ts.opponentStats || {};
     teams[id] = { id, sid: t.sourceId ? String(t.sourceId) : undefined, nm: t.school, mascot: t.mascot, ab: t.abbreviation, c1: t.primaryColor, c2: t.secondaryColor, conf: t.conference || a.conference, venue: t.currentVenue, city: [t.currentCity, t.currentState].filter(Boolean).join(", "),

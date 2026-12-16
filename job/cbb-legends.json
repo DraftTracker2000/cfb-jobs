@@ -1,0 +1,375 @@
+{
+ "v": 1,
+ "what": "College basketball coaches from before our seasons who keep a page with their own career (the owner, Dec 15). ESPN's staff lists had filed other men's seasons under them. Careers: their Wikipedia info boxes, as our coach file held them Dec 15. By hand: Norm Sloan's 1974 title; a prep-school stop (Phelps) and an assistant's job (Sloan) left out. Not kept: Joe Litterio (the record is a baseball coach's), Bob Thomason (only his junior-college years). Changed Dec 15, 7:49 pm, the owner's yes (docs/plans/past-coach-header/SOURCES.md): Eddie Sutton 806-328 (AP), Jim Wooldridge 382-349 (AP through Kansas State, then Kansas State's page for UC Riverside), Bobby Knight's numbers checked against AP; Bill Hodges' career record is left out until an allowed source has it, and his page leads with 33-1 (Indiana State). src: who the record is credited to.",
+ "c": {
+  "71638": {
+   "nm": "Bobby Knight",
+   "wiki": {
+    "t": "Bob Knight",
+    "ov": [
+     902,
+     371
+    ],
+    "ncaa": null,
+    "titles": 3,
+    "ff": 5,
+    "stops": [
+     [
+      "1965–1971",
+      "Army"
+     ],
+     [
+      "1971–2000",
+      "Indiana"
+     ],
+     [
+      "2001–2008",
+      "Texas Tech"
+     ]
+    ],
+    "src": "the Associated Press"
+   }
+  },
+  "5151858": {
+   "nm": "Eddie Sutton",
+   "wiki": {
+    "t": "Eddie Sutton",
+    "ov": [
+     806,
+     328
+    ],
+    "ncaa": null,
+    "titles": 0,
+    "ff": 3,
+    "stops": [
+     [
+      "1966–1969",
+      "College of Southern Idaho"
+     ],
+     [
+      "1969–1974",
+      "Creighton"
+     ],
+     [
+      "1974–1985",
+      "Arkansas"
+     ],
+     [
+      "1985–1989",
+      "Kentucky"
+     ],
+     [
+      "1990–2006",
+      "Oklahoma State"
+     ],
+     [
+      "2007–2008",
+      "San Francisco"
+     ]
+    ],
+    "src": "the Associated Press (his 37 Division I seasons)"
+   }
+  },
+  "5151865": {
+   "nm": "Norm Sloan",
+   "wiki": {
+    "t": "Norm Sloan",
+    "ov": [
+     627,
+     395
+    ],
+    "ncaa": null,
+    "titles": 1,
+    "ff": 1,
+    "stops": [
+     [
+      "1951–1955",
+      "Presbyterian"
+     ],
+     [
+      "1956–1960",
+      "The Citadel"
+     ],
+     [
+      "1960–1966",
+      "Florida"
+     ],
+     [
+      "1966–1980",
+      "NC State"
+     ],
+     [
+      "1980–1989",
+      "Florida"
+     ]
+    ]
+   }
+  },
+  "5151862": {
+   "nm": "Ralph Miller",
+   "wiki": {
+    "t": "Ralph Miller",
+    "ov": [
+     657,
+     382
+    ],
+    "ncaa": null,
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1951–1964",
+      "Wichita"
+     ],
+     [
+      "1964–1970",
+      "Iowa"
+     ],
+     [
+      "1970–1989",
+      "Oregon State"
+     ]
+    ]
+   }
+  },
+  "4031321": {
+   "nm": "Tom Davis",
+   "wiki": {
+    "t": "Tom Davis (basketball coach)",
+    "ov": [
+     598,
+     355
+    ],
+    "ncaa": [
+     18,
+     11
+    ],
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1971–1977",
+      "Lafayette"
+     ],
+     [
+      "1977–1982",
+      "Boston College"
+     ],
+     [
+      "1982–1986",
+      "Stanford"
+     ],
+     [
+      "1986–1999",
+      "Iowa"
+     ],
+     [
+      "2003–2007",
+      "Drake"
+     ]
+    ]
+   }
+  },
+  "5151859": {
+   "nm": "Bill Frieder",
+   "wiki": {
+    "t": "Bill Frieder",
+    "ov": [
+     318,
+     197
+    ],
+    "ncaa": [
+     8,
+     6
+    ],
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1980–1989",
+      "Michigan"
+     ],
+     [
+      "1989–1997",
+      "Arizona State"
+     ]
+    ]
+   }
+  },
+  "5151863": {
+   "nm": "Bill Hodges",
+   "wiki": {
+    "t": "Bill Hodges",
+    "ov": null,
+    "ncaa": [
+     4,
+     1
+    ],
+    "titles": 0,
+    "ff": 1,
+    "stops": [
+     [
+      "1978–1982",
+      "Indiana State"
+     ],
+     [
+      "1986–1991",
+      "Georgia College"
+     ],
+     [
+      "1991–1997",
+      "Mercer"
+     ]
+    ],
+    "best": [
+     33,
+     1,
+     "1978–79 at Indiana State"
+    ],
+    "src": "Indiana State"
+   }
+  },
+  "71634": {
+   "nm": "Matt Doherty",
+   "wiki": {
+    "t": "Matt Doherty (basketball)",
+    "ov": [
+     170,
+     180
+    ],
+    "ncaa": null,
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1999–2000",
+      "Notre Dame"
+     ],
+     [
+      "2000–2003",
+      "North Carolina"
+     ],
+     [
+      "2005–2006",
+      "Florida Atlantic"
+     ],
+     [
+      "2006–2012",
+      "SMU"
+     ]
+    ]
+   }
+  },
+  "71374": {
+   "nm": "Jim Wooldridge",
+   "wiki": {
+    "t": "Jim Wooldridge",
+    "ov": [
+     382,
+     349
+    ],
+    "ncaa": [
+     0,
+     1
+    ],
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1985–1991",
+      "Central Missouri State"
+     ],
+     [
+      "1991–1994",
+      "Southwest Texas State"
+     ],
+     [
+      "1994–1998",
+      "Louisiana Tech"
+     ],
+     [
+      "2000–2006",
+      "Kansas State"
+     ],
+     [
+      "2007–2013",
+      "UC Riverside"
+     ]
+    ],
+    "src": "the Associated Press and Kansas State"
+   }
+  },
+  "71282": {
+   "nm": "Tim Carter",
+   "wiki": {
+    "t": "Tim Carter (basketball)",
+    "ov": [
+     238,
+     281
+    ],
+    "ncaa": [
+     0,
+     2
+    ],
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1994–1995",
+      "Nebraska–Omaha"
+     ],
+     [
+      "1995–2006",
+      "UTSA"
+     ],
+     [
+      "2007–2013",
+      "South Carolina State"
+     ]
+    ]
+   }
+  },
+  "71290": {
+   "nm": "Jeff Jackson",
+   "wiki": {
+    "t": "Jeff Jackson (basketball)",
+    "ov": [
+     106,
+     191
+    ],
+    "ncaa": null,
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "1996–1999",
+      "New Hampshire"
+     ],
+     [
+      "2006–2013",
+      "Furman"
+     ]
+    ]
+   }
+  },
+  "71461": {
+   "nm": "Mark Phelps",
+   "wiki": {
+    "t": "Mark Phelps",
+    "ov": [
+     77,
+     86
+    ],
+    "ncaa": null,
+    "titles": 0,
+    "ff": 0,
+    "stops": [
+     [
+      "2008–2013",
+      "Drake"
+     ]
+    ]
+   }
+  }
+ }
+}

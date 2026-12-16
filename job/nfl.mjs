@@ -178,6 +178,11 @@ export async function players(log, S) {
       num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, o.headshot || null, RJ[o.gsis_id] ?? fileJersey(o, last)];
   });
+  /* the drafted men the players file has no row for (Dec 15 — the owner's pick: "Count as zero starts"): 228 since 2001, so a class is every man it took. Only a pick nobody in
+     the file holds is added; the four of them who did start games keep their id, so their starts count */
+  if (drafted.length > 1000) try { const { readFileSync } = await import("node:fs"), M = JSON.parse(readFileSync(new URL("./nfl-draft-missing.json", import.meta.url), "utf8")), have = new Set(drafted.filter(d => d[5]).map(d => d[3] + "|" + d[5])); let n = 0;
+    for (const [id, nm, pos, y, r, pk, tm, last, col] of M.r) { if (y < FIRST || have.has(y + "|" + pk)) continue; drafted.push([id, nm, pos, y, r, pk, tm, last, null, null, col, null, null]); n++ }
+    log && log(`nfl: ${n} drafted players with no row in the players file added to their classes`) } catch (e) { log && log("nfl: drafted players file: " + e.message) }
   /* what a supplemental pick is measured against in the draft classes: the middle of his round that year (slot, the last field; the pick itself stays empty) */
   drafted = drafted.map(d => { if (d[5]) return d; const L = (rd[d[3] + "|" + d[4]] || []).sort((a, b) => a - b); return L.length ? [...d, L[L.length >> 1]] : null }).filter(Boolean);
   return { cols: PLAYER_COLS.slice(1), p: out, def, drafted, espn, kp, ol, olCols: ["born", "draftYear", "round", "pick", "name", "last", "pos"] };
@@ -1058,6 +1063,9 @@ export async function starts(S, G, log) {
       ((per[g] = per[g] || {})[k] = per[g][k] || []).push([o.player_id, v]) });
     const TOP = { QB: 1, RB: 1, WR: 3, TE: 1 };
     for (const g in per) { const gid = g.split("|")[0]; for (const k in per[g]) for (const [id] of per[g][k].sort((a, b) => b[1] - a[1]).slice(0, TOP[k])) (use[gid] = use[gid] || new Set()).add(id) } }
+  /* 2004 (Dec 15 — the owner: "so we have '03 but not '04 that doesnt make sense"): nflverse's 2004 charts are mostly 2003's (80% of the rows; Sean Taylor had 0 starts for his 13),
+     so that season's starters are the real ones, game by game, from ESPN's game rosters — job/nfl-starts-2004.json, read once */
+  let REAL = null; if (S === 2004) { try { const { readFileSync } = await import("node:fs"); REAL = JSON.parse(readFileSync(new URL("./nfl-starts-2004.json", import.meta.url), "utf8")).g } catch (e) { log && log("nfl: 2004 starters file: " + e.message) } }
   const snaps = {}, wk = {};
   rows(t, ["dt", "team", "pos_abb", "pos_rank", "club_code", "week", "game_type", "depth_team", "formation", "depth_position", "gsis_id", "position"], o => {
     if (!o.gsis_id) return;
@@ -1079,7 +1087,8 @@ export async function starts(S, G, log) {
     for (const [w, day, gid] of TG[tmE]) { let x = null;
       if (SN) { let d = null; for (const k of keys) { if (k.slice(0, 16) < day) d = k; else break } if (d) x = SN[d] } else if (W) x = W[w];
       const u = byGame[gid] = byGame[gid] || new Set(), tm = TD(tmE), qb = QBS[gid + "|" + tm]; if (qb) u.add(qb);
-      if (x) for (const z of x) { const q = z.startsWith("q:"), t = z.startsWith("x:"), id = q || t ? z.slice(2) : z; if (q && qb || t && !played.has(gid + "|" + id)) continue; const on = onTm[id + "|" + w]; if (on && !on.has(tm)) continue; if (didPlay(id, w, gid)) u.add(id) } } }
+      if (REAL) { for (const id of REAL[gid + "|" + tmE] || []) u.add(id) }
+      else if (x) for (const z of x) { const q = z.startsWith("q:"), t = z.startsWith("x:"), id = q || t ? z.slice(2) : z; if (q && qb || t && !played.has(gid + "|" + id)) continue; const on = onTm[id + "|" + w]; if (on && !on.has(tm)) continue; if (didPlay(id, w, gid)) u.add(id) } } }
   /* one count per player per game: the depth chart's starters and the usage leaders together */
   for (const gid in byGame) { const u = byGame[gid]; if (use[gid]) for (const id of use[gid]) u.add(id); for (const id of u) n[id] = (n[id] || 0) + 1 }
   const games = Math.max(0, ...Object.values(TG).map(a => a.length));

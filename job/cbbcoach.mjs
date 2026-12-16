@@ -59,6 +59,27 @@ export function repairLateHires(C, W, names) {
       if (!st) continue; const y0 = +(String(st[0]).match(/\d{4}/) || [0])[0];
       if (y0 >= y) { m[t] = p; n++ } } }
   return n }
+/* a whole season filed under the wrong man (Dec 15, data audit #29): for 2013–14 and again from 2022–23 on ESPN's staff list gives some teams a coach from another
+   era (Bobby Knight for Indiana's 2023–24, Norm Sloan for NC State's). We keep every coach's own season-by-season record (p2000_cbb-wikirec): when the credited man's
+   has no such team that season and exactly one other coach's covers the team's whole season (within 3 games), the season is his. Part-seasons are left alone (the
+   splits below handle those). played = { year: { teamId: games } }. Returns [[year, teamId, was, now]]. */
+export const SAME_COACH = { "71591": "69174" };   /* Joe Scott (Denver, Air Force) has two ESPN ids */
+export function repairByRecord(C, R, names, played) {
+  const out = []; if (!R || !R.c) return out;
+  for (const m of Object.values(C.seasons)) for (const t in m) if (SAME_COACH[m[t]]) m[t] = SAME_COACH[m[t]];
+  const at = {}; for (const [cid0, x] of Object.entries(R.c)) { const cid = SAME_COACH[cid0] || cid0; for (const r of x.r || []) { const k = r[0] + "|" + wikiSchoolKey(String(r[1] || "").replace(/&amp;/g, "&")), o = at[k] = at[k] || {}; if (!o[cid]) o[cid] = r[2] + r[3] } }
+  for (const [y, N] of Object.entries(played || {})) { const m = C.seasons[y]; if (!m) continue;
+    for (const [t, n] of Object.entries(N)) { const sch = wikiSchoolKey(String(names[t] || "").replace(/&amp;/g, "&")), L = sch && at[y + "|" + sch]; if (!L || n < 8 || L[m[t]] != null) continue;
+      const fit = Object.entries(L).filter(([, g]) => Math.abs(g - n) <= 3); if (fit.length !== 1) continue; out.push([y, t, m[t] || null, fit[0][0]]); m[t] = fit[0][0] } }
+  return out }
+/* seasons no rule can settle, by hand (CBBD team ids): [coach id or null, games] in order, with the interim's name */
+export const HAND_SPLIT = {
+  "2024|162": { who: "3032666", sp: [[null, 10], ["3032666", 999]], n: "Brandon Chambers and Vernon Hamilton" },   /* McNeese: Will Wade served a 10-game suspension, then went 22–2 (the school) */
+  "2026|2": { who: "69174", sp: [["69174", 17], [null, 999]], n: "Jon Jordan" },   /* Air Force: Joe Scott was 3–14 when he was put on leave, Jan 17; Joe Crispin was hired after the season */
+  "2025|271": { who: "6454", sp: [[null, 999]], n: "Ben Fletcher" } };   /* South Florida: Amir Abdur-Rahim died Oct 24, 2024, before the first game */
+/* coaches from before our seasons who keep a page with their own career (Dec 15 — the owner, on Bobby Knight; data audit #29): ESPN's staff list had filed other men's
+   seasons under them. job/cbb-legends.json. past: 1 = no seasons of ours; anyone who does have a season of ours is left alone */
+export function addPast(coaches, L) { let n = 0; for (const [cid, x] of Object.entries((L && L.c) || {})) { if (coaches[cid]) continue; coaches[cid] = { nm: x.nm, seasons: {}, tot: { seasons: 0, w: 0, l: 0, nw: 0, nl: 0, aw: 0, al: 0, net: null }, wiki: x.wiki, past: 1 }; n++ } return n }
 export function dedupeCoachSeasons(seasons) {
   const out = {}; const ys = Object.keys(seasons).map(Number).sort((a, b) => a - b);
   const teamOf = (y, cid) => { const m = seasons[y]; if (!m) return []; return Object.keys(m).filter(t => m[t] === cid) };
@@ -257,6 +278,7 @@ export function interimFromInfobox(w, known) {
   return pick ? pick[0] : null }
 export async function interimNames({ getPack, putPack, log, itm, names, coachNames }) {
   let P = await getPack("p2000_cbb-interim").catch(() => null); if (!P || !P.k) P = { k: {} }; let n = 0, got = 0;
+  for (const [k, h] of Object.entries(HAND_SPLIT)) if (itm[k]) P.k[k] = h.n;
   P.t = P.t || {};
   for (const [key, I] of Object.entries(itm)) { if (P.k[key] || (key in P.k && Date.now() - (P.t[key] || 0) < 30 * 864e5)) { I.n = P.k[key]; continue }
     const [y, tid] = key.split("|"), school = names[tid]; if (!school) continue; const szn = `${+y - 1}–${String(y).slice(2)}`;

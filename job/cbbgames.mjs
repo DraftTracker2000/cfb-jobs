@@ -18,9 +18,9 @@
    Altitude and time zones crossed were tried too and didn't help. */
 
 import { etDate } from "./cbbgdate.mjs";
-import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, repairLateHires, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
+import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
 /* a game's day in Eastern time (Dec 15, data audit #66): CBBD's start time is UTC, so a tip at 7 pm or later was filed a day late — the days of rest, the
-   AP rank going in and the "played yesterday" angle all read it. The pick's own inputs (extrasFor, xOf) still use the UTC day they were fitted on. */
+   AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
 export const etDay = d => etDate(d) || String(d || "").slice(0, 10);
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
 const r3 = x => x == null || !isFinite(x) ? null : Math.round(x * 1000) / 1000;
@@ -30,6 +30,13 @@ export function ranges(season, days) {
   while (d < end) { const e = new Date(d); e.setUTCDate(e.getUTCDate() + days); out.push([d.toISOString(), (e < end ? e : end).toISOString()]); d = e }
   return out;
 }
+/* the history file's dates are UTC days (it keeps no start times): job/cbb-night-games.json lists the games it has a day late, 2016–2026; seasons added later are saved
+   on their Eastern day (GH.et[y]). Returns the season's rows on their Eastern day; the file itself isn't changed. */
+export function easternRows(list, steps) { if (!steps || !list) return list; const S = new Set(); let p = 0; for (const d of steps.split(" ")) { p += parseInt(d, 36); S.add(p) }
+  return list.map(r => S.has(+r[0]) ? [r[0], new Date(Date.parse(r[1]) - 864e5).toISOString().slice(0, 10), ...r.slice(2)] : r) }
+/* a college pick is locked at tip-off, as the NBA's is (CLAUDE.md rule 17; Dec 15): a game that has started keeps the pick, margin and parts the last run before it showed.
+   kept = last run's games by id. Only games still to come are worked out again. */
+export const keepPick = (g, kept, now) => { const k = kept[g.id]; return k && k.p != null && (g.status === "final" || Date.parse(g.startDate) <= now) ? k : null };
 /* home-relative spread → did the home team cover? 1 / 0 / 0.5 (push) */
 export const homeCover = (hs, as, spread) => { const v = hs - as + spread; return v > 0 ? 1 : v < 0 ? 0 : .5 };
 /* pick the line to use: consensus if present, else the first provider with a spread */
@@ -70,7 +77,10 @@ export const pickCall = (P, x) => { const p = pickP(P, x), m = pickM(P, x); if (
    probe cbbrest: the rest gap in days leaned to the less-rested team because it was really a team's first game; the second slot is now
    1 for a team with no game before it this season, home − away. Better log loss and margin every blind season 2024–27, high-majors too.) list: rows [id, date, home, away, hs, as, neutral, conf, …] (unplayed games have hs null);
    seasons: every season's rows (for the home edge); box: { gid: { tid: [o3m, o3a, oftm, ofta, u3m, u3a, uftm, ufta] } }; lg: [3P%, FT%] */
-export function extrasFor(y, list, seasons, box, lg) {
+/* rated (Dec 15 — the owner: "Yes, fix it", data audit #66): the back-to-back slot counts only when we have a rating for both teams. Small schools we don't rate often
+   played the day before and lose by 13 more than expected anyway, which made being tired look worth 4 points; between rated teams it's about 2. Blind on 2023–26,
+   with the right days: 73.50 → 73.57% right of 25,057, tired-team games 72.0 → 73.6% of 671, margins the same. */
+export function extrasFor(y, list, seasons, box, lg, rated) {
   const hcaC = {}, hcaOf = tid => { if (tid in hcaC) return hcaC[tid]; let hs = 0, hn = 0, as = 0, an = 0;
     for (let z = y - 3; z < y; z++) for (const r of seasons[z] || []) { if (r[6] || !r[7] || r[4] == null) continue; if (r[2] === tid) { hs += r[4] - r[5]; hn++ } else if (r[3] === tid) { as += r[5] - r[4]; an++ } }
     if (hn < 10 || an < 10) return hcaC[tid] = null; const n = Math.min(hn, an); return hcaC[tid] = (hs / hn - as / an) / 2 * n / (n + 40) };
@@ -79,7 +89,7 @@ export function extrasFor(y, list, seasons, box, lg) {
   for (const r of L) { const [gid, date, h, a, hs, as, neu] = r, d = Date.parse(String(date).slice(0, 10)), home = neu ? 0 : 1;
     const rest = t => { const l = last[t]; return l == null ? 7 : Math.max(1, Math.min(7, Math.round((d - l) / 864e5))) }, rh = rest(h), ra = rest(a);
     const luck = t => { const o = lk[t]; return o && o.n >= 3 ? [o.d / o.n, o.o / o.n] : [0, 0] }, [dh, oh] = luck(h), [da, oa] = luck(a), hh = hcaOf(h);
-    out[gid] = [home * ((hh ?? hm) - hm) / 3, (last[h] == null ? 1 : 0) - (last[a] == null ? 1 : 0), (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0), (dh - da) / 5, (oh - oa) / 5];
+    out[gid] = [home * ((hh ?? hm) - hm) / 3, (last[h] == null ? 1 : 0) - (last[a] == null ? 1 : 0), rated && !(rated(h) && rated(a)) ? 0 : (rh === 1 ? 1 : 0) - (ra === 1 ? 1 : 0), (dh - da) / 5, (oh - oa) / 5];
     if (hs == null || as == null) continue; last[h] = d; last[a] = d;
     const B = box && box[gid]; if (B) for (const t of [h, a]) { const q = B[t]; if (!q || !q[1]) continue; const o = lk[t] = lk[t] || { n: 0, d: 0, o: 0 }; o.n++;
       o.d += 3 * (q[0] - p3 * q[1]) + ((q[2] || 0) - pf * (q[3] || 0)); o.o += 3 * (q[4] - p3 * q[5]) + ((q[6] || 0) - pf * (q[7] || 0)) } }
@@ -104,6 +114,14 @@ export function restDays(G) {
     R[g.id] = [g.homeTeamId, g.awayTeamId].map(t => { const l = last[t]; return l != null && d - l < 15 * 864e5 ? Math.round((d - l) / 864e5) : null }); last[g.homeTeamId] = d; last[g.awayTeamId] = d }
   return R }
 
+/* the pick's weights stay out of what members download (Dec 15 — the owner's pick: "Yes, take them out"; Oct 31: "we don't want to tell our weights anywhere"): this
+   season's go to p<S>_cbb-pick-model, which the server gives only to the admin and the jobs (src/api/packs.js, names ending -model), and last season's games pack, which still
+   had its own, is cleaned once the same way. The page reads only pick.test. */
+export async function weightsApart({ getPack, putPack, log, S, PK }) {
+  await putPack(`p${S}_cbb-pick-model`, { v: 1, at: Date.now(), season: S, ...PK });
+  try { const n = `p${S - 1}_cbb-games`, G = await getPack(n).catch(() => null); if (!G || !G.games || !G.pick || (!G.pick.w && !G.pick.mw)) return false;
+    const { test, ...W } = G.pick; await putPack(`p${S - 1}_cbb-pick-model`, { v: 1, at: Date.now(), season: S - 1, ...W }); await putPack(n, { ...G, pick: { test } }); log(`pick weights: taken out of ${n}`); return true } catch (e) { log("pick weights, last season: " + e.message); return false } }
+
 export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList, adj, own }) {
   /* ---- past seasons: results + lines (cached) ---- */
   let GH = full ? null : await getPack("p2000_cbb-ghist").catch(() => null);
@@ -114,8 +132,8 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     for (let y = add || 2008; y < S; y++) {
       const rows = [];
       for (const [a, b] of ranges(y, 31)) for (const g of await cb("/games", { season: y, startDateRange: a, endDateRange: b })) if (g.status === "final")
-        rows.push([g.id, g.startDate.slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null, g.seasonType === "postseason" ? 1 : 0, g.tournament || null]);
-      const seen = new Set(); GH.seasons[y] = rows.filter(r => !seen.has(r[0]) && seen.add(r[0]));
+        rows.push([g.id, etDay(g.startDate), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null, g.seasonType === "postseason" ? 1 : 0, g.tournament || null]);
+      const seen = new Set(); GH.seasons[y] = rows.filter(r => !seen.has(r[0]) && seen.add(r[0])); (GH.et = GH.et || {})[y] = 1;
     }
     for (let y = Math.max(2014, S - 4, add || 0); y < S; y++) { GH.lines[y] = {}; for (const [a, b] of ranges(y, 31)) for (const l of await cb("/lines", { season: y, startDateRange: a, endDateRange: b })) { const L = pickLine(l.lines); if (L && L.sp != null) GH.lines[y][l.gameId] = [L.sp, L.ou] } }
     await putPack("p2000_cbb-ghist", GH);
@@ -137,23 +155,25 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   const priorNet = (tid, season) => { const a = (adj[season - 1] || {})[tid]; return a ? a[0] : null };
   const xOf = (eh, ea, h, a, home, date, season) => { const ph = priorNet(h, season), pa = priorNet(a, season); return pickX(eh != null && ea != null ? eh - ea : 0, ph != null && pa != null ? ph - pa : 0, home, seasonFrac(date + "T00:00:00Z", season)) };
   const SH = await shootingCache({ cb, getPack, putPack, log, S, full, off }).catch(e => { log("shooting cache: " + e.message); return null });
-  const EXc = {}, SEAS = () => ({ ...GH.seasons, [S]: (curRowsAll || []).filter(r => r[4] != null) });
-  const exFor = (season, list) => EXc[season] = EXc[season] || extrasFor(season, list, SEAS(), SH && SH.s[season], SH && SH.lg[Math.min(season, S)]);
+  const NIGHT = await (async () => { try { const { readFileSync } = await import("node:fs"); return JSON.parse(readFileSync(new URL("./cbb-night-games.json", import.meta.url), "utf8")).s } catch (e) { log("night games: " + e.message); return {} } })();
+  const HET = Object.fromEntries(Object.entries(GH.seasons).map(([y, L]) => [y, GH.et && GH.et[y] ? L : easternRows(L, NIGHT[y])]));   /* past seasons on their Eastern day, for the pick's inputs */
+  const EXc = {}, SEAS = () => ({ ...HET, [S]: (curRowsAll || []).filter(r => r[4] != null) });
+  const exFor = (season, list) => EXc[season] = EXc[season] || extrasFor(season, list, SEAS(), SH && SH.s[season], SH && SH.lg[Math.min(season, S)], t => priorNet(t, season) != null);
   const rowsOf = (list, lines, season) => { const EX = exFor(season, list); return list.filter(r => r[4] != null && r[5] != null).map(r => ({ x: [...xOf(r[8], r[9], r[2], r[3], r[6] ? 0 : 1, r[1], season), ...(EX[r[0]] || [0, 0, 0, 0, 0])], y: r[4] > r[5] ? 1 : 0, m: r[4] - r[5], ln: lines && lines[r[0]] })) };
   const sY = Object.keys(GH.seasons).map(Number).sort();
   const testYs = [S - 1, S].filter(y => off || y < S);
-  const trainRows = sY.filter(y => y >= S - 8 && y < testYs[0]).flatMap(y => rowsOf(GH.seasons[y], null, y));
-  const curRows = G.filter(g => g.season === S && g.status === "final").map(g => [g.id, g.startDate.slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null, g.seasonType === "postseason" ? 1 : 0, g.tournament || null]);
-  const dayOf = Object.fromEntries(G.filter(g => g.season === S).map(g => [g.id, etDay(g.startDate)])), curRowsET = curRows.map(r => [r[0], dayOf[r[0]] || r[1], ...r.slice(2)]);   /* the same rows on their Eastern day, for what the pages show */
+  const trainRows = sY.filter(y => y >= S - 8 && y < testYs[0]).flatMap(y => rowsOf(HET[y], null, y));
+  const curRows = G.filter(g => g.season === S && g.status === "final").map(g => [g.id, etDay(g.startDate), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null, g.seasonType === "postseason" ? 1 : 0, g.tournament || null]);
+  const curRowsET = curRows;
   /* every game of the season in progress (and next season's schedule), played or not, for the Oct 11 inputs */
-  const asRow = g => [g.id, g.startDate.slice(0, 10), g.homeTeamId, g.awayTeamId, g.status === "final" ? g.homePoints ?? null : null, g.status === "final" ? g.awayPoints ?? null : null, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null];
+  const asRow = g => [g.id, etDay(g.startDate), g.homeTeamId, g.awayTeamId, g.status === "final" ? g.homePoints ?? null : null, g.status === "final" ? g.awayPoints ?? null : null, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, g.homeTeamEloStart ?? null, g.awayTeamEloStart ?? null];
   var curRowsAll = G.filter(g => g.season === S).map(asRow); const nextRowsAll = G.filter(g => g.season !== S).map(asRow);
   const curLines = Object.fromEntries(Object.entries(LINES).filter(([, L]) => L.sp != null).map(([k, L]) => [k, [L.sp, L.ou]]));
   exFor(S, curRowsAll);   /* the season in progress walks every game, played or not (cached for the rows below) */
   const P0 = fitPick(trainRows.map(r => [r.x, r.y, r.m]));
   const test = { train: `${Math.max(2008, S - 8)}–${testYs[0] - 1}`, seasons: [] };
   for (const y of testYs) {
-    const rows = rowsOf(y === S ? curRows : GH.seasons[y], y === S ? curLines : GH.lines[y], y);
+    const rows = rowsOf(y === S ? curRows : HET[y], y === S ? curLines : GH.lines[y], y);
     if (!rows.length) continue;
     let right = 0, brier = 0, withLine = 0, lineRight = 0, ourRight = 0, ats = 0, atsN = 0, mae = 0;
     for (const r of rows) { const p = pickP(P0, r.x); right += (p >= .5) === (r.y === 1) ? 1 : 0; brier += (p - r.y) ** 2; mae += Math.abs(pickM(P0, r.x) - r.m);
@@ -162,9 +182,9 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     test.seasons.push({ season: y, games: rows.length, pickRight: r3(right / rows.length), brier: r3(brier / rows.length), marginMiss: r1(mae / rows.length), withLine, lineFavRight: withLine ? r3(lineRight / withLine) : null, ourRightSameGames: withLine ? r3(ourRight / withLine) : null, atsDisagree3: atsN, atsWin: atsN ? r3(ats / atsN) : null });
   }
   /* the pick the site uses: the same fit, now including the test seasons */
-  const PK = fitPick([...trainRows, ...testYs.flatMap(y => rowsOf(y === S ? curRows : GH.seasons[y], null, y))].map(r => [r.x, r.y, r.m]));
+  const PK = fitPick([...trainRows, ...testYs.flatMap(y => rowsOf(y === S ? curRows : HET[y], null, y))].map(r => [r.x, r.y, r.m]));
   /* this season's finished games are shown with a pick from a fit that never saw them (the live fit includes them) */
-  const PKx = testYs.includes(S) ? fitPick([...trainRows, ...testYs.filter(y => y !== S).flatMap(y => rowsOf(GH.seasons[y], null, y))].map(r => [r.x, r.y, r.m])) : PK;
+  const PKx = testYs.includes(S) ? fitPick([...trainRows, ...testYs.filter(y => y !== S).flatMap(y => rowsOf(HET[y], null, y))].map(r => [r.x, r.y, r.m])) : PK;
   log(`pick test: ${test.seasons.map(t => `${t.season} ${Math.round(100 * t.pickRight)}% right (Vegas favourite ${t.lineFavRight != null ? Math.round(100 * t.lineFavRight) + "%" : "—"})`).join(" · ")}`);
   /* ---- series since 2008 ---- */
   const pairKey = (a, b) => a < b ? a + "|" + b : b + "|" + a;
@@ -189,7 +209,12 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   try { CI = await buildCoachIds({ getPack, putPack, log, teams: teamList, to: NEXT, full });
     { const Wp = await getPack("p2000_cbb-wiki").catch(() => null), nm0 = Object.fromEntries((teamList || []).map(t => [t.id, t.school]));
       const n = repairLateHires(CI, Wp && Wp.c, nm0); if (n) { log(`coaches: ${n} season(s) given back to the coach before a late hire`); await putPack("p2000_cbb-coachids", CI) } }
-    const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
+    /* whole seasons filed under another era's coach go to the man whose own record has them (Dec 15, data audit #29) */
+    try { const R1 = await getPack("p2000_cbb-wikirec").catch(() => null), nm1 = Object.fromEntries((teamList || []).map(t => [t.id, t.school])), pl = {};
+      for (const [y, rows] of Object.entries({ ...GH.seasons, [S]: curRows })) { const N = pl[y] = {}; for (const r of rows) if (r[4] != null && r[5] != null) for (const t of [r[2], r[3]]) N[t] = (N[t] || 0) + 1 }
+      const was0 = JSON.stringify(CI.seasons), fx = repairByRecord(CI, R1, nm1, pl); for (const [k, h] of Object.entries(HAND_SPLIT)) { const [y, t] = k.split("|"); if (CI.seasons[y]) CI.seasons[y][t] = h.who }
+      if (JSON.stringify(CI.seasons) !== was0) { log(`coaches: ${fx.length} season(s) given to the coach whose own record has them: ${fx.slice(0, 80).map(([y, t, a, b]) => `${y} ${nm1[t]} ${(CI.names || {})[a] || "nobody"} → ${(CI.names || {})[b] || b}`).join(", ")}`); await putPack("p2000_cbb-coachids", CI) } } catch (e) { log("coach records check: " + e.message) }
+    const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); for (const [k, h] of Object.entries(HAND_SPLIT)) sp[k] = h.sp; return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
     /* AP polls by week for every season of game data (finished seasons read once, p2000_cbb-polls) — for "against ranked teams" */
     const PL = await (async () => { let P = await getPack("p2000_cbb-polls").catch(() => null); if (!P || !P.s) P = { s: {} }; let got = 0;
       for (const y of [...Object.keys(GH.seasons).map(Number), S]) { if (y < 2009 || (P.s[y] && y < S)) continue;
@@ -213,29 +238,33 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     /* their whole careers season by season from the same pages (p2000_cbb-wikirec, read by the coach pages) */
     if (W) { const curSet = new Set(Object.values(CO.current)); await wikiRecords({ getPack, putPack, log, W, S, coaches: Object.entries(CO.coaches).map(([cid, X]) => ({ cid, seasons: X.seasons, names: nameOf, cur: curSet.has(cid) })) }).catch(e => log("wikipedia records: " + e.message)) }
     CI = { ...CI, seasons: dedupeCoachSeasons(CI.seasons) };   /* one team per coach per season everywhere, game cards too */
+    try { const { readFileSync } = await import("node:fs"); const n = addPast(CO.coaches, JSON.parse(readFileSync(new URL("./cbb-legends.json", import.meta.url), "utf8"))); log(`coaches: ${n} from before our seasons kept with their own careers`) } catch (e) { log("past coaches: " + e.message) }
     await putPack(`p${S}_cbb-coaches`, { season: S, next: NEXT, ...CO, bySeason: CI.seasons });
     log(`coaches: ${Object.keys(CO.coaches).length} with records, ${Object.keys(CO.current).length} current`) } catch (e) { log("coaches: " + e.message) }
   const coachOf = (tid, y) => { const m = CI && (CI.seasons[y] || CI.seasons[y - 1]); return m ? m[tid] || null : null };
   /* ---- games out ---- */
   /* rest: days since each team's previous game (the owner: travel and rest) */
   const REST = restDays(G);
+  const LOCK = {}; let locked = 0; try { const P0k = await getPack(`p${S}_cbb-games`); for (const g of (P0k && P0k.games) || []) if (g.p != null) LOCK[g.id] = { p: g.p, m: g.m, pm: g.pm } } catch (e) { log("last run's picks: " + e.message) } const nowT = Date.now();
   const OWNR = typeof own === "function" ? await own() : own || null;
   const games = G.filter(g => D1.has(g.homeTeamId) || D1.has(g.awayTeamId)).map(g => {
     const he = g.homeTeamEloStart ?? null, ae = g.awayTeamEloStart ?? null, home = g.neutralSite ? 0 : 1;
-    const x = [...xOf(he, ae, g.homeTeamId, g.awayTeamId, home, g.startDate.slice(0, 10), g.season), ...((g.season === S ? exFor(S, curRowsAll) : exFor(g.season, nextRowsAll))[g.id] || [0, 0, 0, 0, 0])];
+    const x = [...xOf(he, ae, g.homeTeamId, g.awayTeamId, home, etDay(g.startDate), g.season), ...((g.season === S ? exFor(S, curRowsAll) : exFor(g.season, nextRowsAll))[g.id] || [0, 0, 0, 0, 0])];
     const known = (he != null && ae != null) || (priorNet(g.homeTeamId, g.season) != null && priorNet(g.awayTeamId, g.season) != null);
     const PKg = g.season === S && g.status === "final" ? PKx : PK; const call = known ? pickCall(PKg, x) : null, p = call ? call.p : null, m = call ? call.m : null;
     /* what the pick is made of (Oct 11, #333 — "show the pick inputs"): our margin split into its parts, home team's points — Elo now,
        last season's adjusted net, home court, the team's own home edge, rest, and shooting luck; they add up to our margin */
     const pm = known && g.season === S ? (c => [c(1), c(2) + c(3), c(0) + c(4), c(5), c(6) + c(7), c(8) + c(9)].map(r1))(i => (call.mw[i] || 0) * (x[i] || 0)) : undefined;
+    const kept = keepPick(g, LOCK, nowT); if (kept) locked++;
     return { id: g.id, sid: g.sourceId ? String(g.sourceId) : undefined, s: g.season, d: g.startDate, tbd: g.startTimeTbd ? 1 : 0, h: g.homeTeamId, a: g.awayTeamId, hs: g.homePoints ?? null, as: g.awayPoints ?? null, st: g.status, n: g.neutralSite ? 1 : 0, c: g.conferenceGame ? 1 : 0,
       t: g.tournament || null, note: g.gameNotes || null, hh: Array.isArray(g.homePeriodPoints) && Array.isArray(g.awayPeriodPoints) && g.homePeriodPoints.length >= 2 ? [g.homePeriodPoints[0], g.homePeriodPoints[1], g.awayPeriodPoints[0], g.awayPeriodPoints[1]] : undefined, post: g.seasonType === "postseason" ? 1 : 0, hSeed: g.homeSeed ?? null, aSeed: g.awaySeed ?? null, venue: g.venue || null, city: [g.city, g.state].filter(Boolean).join(", "),
-      tv: TV[g.id] || null, rest: REST[g.id] || null, ln: LINES[g.id] || null, p: r3(p), m: r1(m), elo: [he != null ? Math.round(he) : null, ae != null ? Math.round(ae) : null],
+      tv: TV[g.id] || null, rest: REST[g.id] || null, ln: LINES[g.id] || null, p: kept ? kept.p : r3(p), m: kept ? kept.m : r1(m), elo: [he != null ? Math.round(he) : null, ae != null ? Math.round(ae) : null],
       hr: (g.season === S ? rankAt : rankAtN)(g.homeTeamId, etDay(g.startDate)), ar: (g.season === S ? rankAt : rankAtN)(g.awayTeamId, etDay(g.startDate)),
-      ser: seriesFor(g.homeTeamId, g.awayTeamId, etDay(g.startDate)), exc: r1(g.excitement), pm,
+      ser: seriesFor(g.homeTeamId, g.awayTeamId, etDay(g.startDate)), exc: r1(g.excitement), pm: kept ? kept.pm : pm,
       /* our own ratings' pick for a game not yet played (Oct 21; job/cbbrate.mjs) — the lab shows it */
       ...(OWNR && g.season === NEXT && g.status !== "final" ? (q => q ? { po: r3(q.p), mo: r1(q.m) } : {})(OWNR.pick(g.homeTeamId, g.awayTeamId, g.neutralSite ? 0 : 1)) : {}), co: [coachOf(g.homeTeamId, g.season), coachOf(g.awayTeamId, g.season)] };
   });
+  log(`picks: ${locked} kept from before tip-off`);
   /* ---- each team's record and ATS entering every game of season S (finals show where the teams stood that day) ---- */
   { const rec = {}; for (const g of games.filter(g => g.s === S).sort((a, b) => a.d.localeCompare(b.d))) {
       const R = id => rec[id] = rec[id] || [0, 0, 0, 0]; g.recIn = [R(g.h).slice(), R(g.a).slice()];
@@ -304,7 +333,8 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   /* every player's name with his logs (Oct 12 — Michigan's Ins & outs showed "?" for Howard Eisley Jr. and Charlie May: 12 and 19
      minutes all season, so in no other file the page reads); a finished season's logs written before this get them once */
   if (LG && !LG.names) { const st = await cb("/stats/player/season", { season: S }).catch(() => []); LG.names = Object.fromEntries(st.filter(r => r.name).map(r => [r.athleteId, r.name])); await putPack(`p${S}_cbb-logs`, LG); log(`logs: ${Object.keys(LG.names).length} names added`) }
-  await putPack(`p${S}_cbb-games`, { season: S, next: NEXT, off, pick: { ...PK, test }, games, splits: SPL });
+  await putPack(`p${S}_cbb-games`, { season: S, next: NEXT, off, pick: { test }, games, splits: SPL });
+  await weightsApart({ getPack, putPack, log, S, PK });
   log(`games: ${games.length} (${games.filter(g => g.ln).length} with a line, ${games.filter(g => g.tv).length} with TV)`);
   return { test, n: games.length, CO, CI };
 }

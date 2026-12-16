@@ -203,6 +203,8 @@ export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008,
    Shown on the site as "career", credited to Wikipedia with a link. */
 const WUA = { "User-Agent": "mycbbbigboard.com data job (college basketball stats site; contact via the site)" };
 const clean = s => String(s || "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/\{\{[^}]*\}\}/g, "").replace(/<[^>]+>/g, "").replace(/'''?/g, "").trim();
+/* markup the page's own writers left in a stop (data audit #114): years end at "|", a name at "}}", "&ndash;" is a dash. The page does the same to what's already saved */
+const tidyStop = (s, at) => clean(String(s || "").replace(/&[nm]dash;/g, "–").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")).split(at)[0].trim();
 export function parseCoachInfobox(w) {
   const line = k => { const m = w.match(new RegExp("\\|\\s*" + k + "\\s*=\\s*([^\\n]*)")); return m ? m[1] : "" };
   const wl = s => { let m = s.match(/\{\{\s*(?:Winning percentage|winpct|Win percentage)\s*\|\s*(\d+)\s*\|\s*(\d+)/i); if (m) return [+m[1], +m[2]]; m = clean(s).match(/(\d+)\s*[–-]\s*(\d+)/); return m ? [+m[1], +m[2]] : null };
@@ -211,9 +213,9 @@ export function parseCoachInfobox(w) {
   let titles = 0, ff = 0; for (const l of champ.split(/\n|<br\s*\/?>/)) { const t = clean(l); const years = (t.match(/\b(19|20)\d{2}\b/g) || []).length;
     if (/Final Four/i.test(t)) { const n = t.match(/^\*?\s*(\d+)\s*[×x]?\s/); ff += n ? +n[1] : years }
     else if (/NCAA Division I (men's basketball )?(tournament|champion)/i.test(t) && !/regional|Elite|Sweet/i.test(t)) { const n = t.match(/^\*?\s*(\d+)\s*[×x]?\s/); titles += n ? +n[1] : Math.max(1, years) } }
-  const stops = []; for (let i = 1; i <= 25; i++) { const yrs = clean(line("coach_years" + i)), tm = clean(line("coach_team" + i)); if (!yrs && !tm) continue; if (!tm || /assistant|associate|\bHS\b|high school|graduate|director|\(GA\)/i.test(tm)) continue;
+  const stops = []; for (let i = 1; i <= 25; i++) { const yrs = tidyStop(line("coach_years" + i), "|"), tm = tidyStop(line("coach_team" + i), "}}"); if (!yrs && !tm) continue; if (!tm || /^\s*\||=/.test(tm) || /assistant|associate|\bHS\b|high school|graduate|director|\(GA\)/i.test(tm)) continue;
     /* a role in brackets is kept only when it's a head job — Diebler's "Valparaiso (SA)" and "Ohio State (AHC)" are not stops; a state ("Miami (OH)") stays */
-    { const p = (tm.match(/\(([^)]*)\)\s*$/) || [])[1]; if (p != null && !(/interim|head coach|\bHC\b/i.test(p) && !/AHC|associate/i.test(p)) && !(/^[A-Z]{2}$/.test(p) && !/^(SA|GA)$/.test(p))) continue } stops.push([yrs, tm.replace(/\s*\((?![A-Z]{2}\))[^)]*\)\s*$/, "")]) }
+    { const p = (tm.match(/\(([^)]*)\)\s*$/) || [])[1]; if (p != null && !(/interim|head coach|\bHC\b/i.test(p) && !/AHC|assoc|asst/i.test(p)) && !(/^[A-Z]{2}$/.test(p) && !/^(SA|GA)$/.test(p))) continue } stops.push([yrs, tm.replace(/\s*\((?![A-Z]{2}\))[^)]*\)\s*$/, "")]) }
   return { ov, ncaa, titles, ff, stops };
 }
 /* Wikipedia's infobox can lag a season (Oct 10 audit: Greg Gard 237-128 there, 244-132 in our own Wisconsin games) or fail to parse

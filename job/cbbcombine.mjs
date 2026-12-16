@@ -25,10 +25,10 @@ export function combineRows(year, objs, espnOf = {}) {
   return out;
 }
 
-export async function readParquet(url) {
+export async function readParquet(url, columns) {   /* columns: only these (the big play files) */
   const r = await fetch(url, { redirect: "follow" }); if (r.status === 404) return null; if (!r.ok) throw new Error(`${r.status} ${url}`);
   const file = await r.arrayBuffer(), { parquetReadObjects } = await import("hyparquet");
-  return parquetReadObjects({ file, compressors: { ZSTD: input => new Uint8Array(zstdDecompressSync(input)) } });
+  return parquetReadObjects({ file, ...(columns ? { columns } : {}), compressors: { ZSTD: input => new Uint8Array(zstdDecompressSync(input)) } });
 }
 export async function crosswalk(seasons) {
   const map = {};

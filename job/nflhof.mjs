@@ -46,14 +46,15 @@ export function parseHof(w) {
   /* a player who now coaches or runs a team (Faulk, Deion, Lynch) has his playing position in career_position */
   const cp = unlink(clean(field(w, "career_position"))).trim(), pos = cp || unlink(clean(field(w, "position"))).trim();
   /* teams and their seasons — "As player" only */
-  let pt = clean(field(w, "pastteams") || field(w, "teams")); const co = pt.search(/As (?:a )?(?:head )?coach|As executive|'''Coach/i); if (co > 0) pt = pt.slice(0, co);
+  /* Wikipedia renamed the field in 2026 (pastteams → past_teams): the Dec 15 run found no teams for anyone and saved it */
+  let pt = clean(field(w, "past_teams") || field(w, "pastteams") || field(w, "teams")); const co = pt.search(/As (?:a )?(?:head )?coach|As executive|'''Coach/i); if (co > 0) pt = pt.slice(0, co);
   /* link targets dropped first: "[[Boston Braves (NFL)|Boston Braves / Redskins]] / [[Washington Redskins]] (1932–1937)" (Oct 30) */
   const T = []; for (const l0 of pt.split("\n")) { if (!/^\s*\*/.test(l0) || /practice squad|offseason|\*\s*\{\{\s*small/i.test(l0)) continue; const l = unlink(l0), k = l.search(/\s\(/), t = frOf(k >= 0 ? l.slice(0, k) : l); if (!t) continue;
     const par = k >= 0 ? l.slice(k) : "", y = seasons(par); if (/present/i.test(par)) y.push(NOW_SEASON());
     /* a stint marked with the infobox's footnote star ("* Offseason or practice squad member only": Chad Johnson, "Miami Dolphins (2012)*")
        stays in `t` as before but is tagged `off`, which only the snubs' Pro Bowl path reads (a named array property: JSON leaves it out of the pack) */
     if (y.length) { const e = [t, Math.min(...y), Math.max(...y)]; if (/\)\s*(?:\*|\{\{\s*sup\s*\|\s*\*\s*\}\}|<sup>\s*\*\s*<\/sup>)\s*$/i.test(l.trim())) e.off = 1; T.push(e) } }
-  let h = clean(field(w, "highlights")); const hc = h.search(/'''\s*As (?:a )?(?:head )?coach|'''\s*As executive|\n;\s*As (?:a )?(?:head )?coach|\n;\s*As (?:an )?executive/i); if (hc > 0) h = h.slice(0, hc);
+  let h = clean(field(w, "highlights")); const hc = h.search(/'''\s*\{\{\s*center\s*\|\s*(?:As )?(?:an? )?(?:head )?(?:coach|executive)|'''\s*As (?:a )?(?:head )?coach|'''\s*As executive|\n;\s*As (?:a )?(?:head )?coach|\n;\s*As (?:an )?executive/i); if (hc > 0) h = h.slice(0, hc);
   const A = []; for (const l0 of h.split("\n")) { if (!/^\s*\*/.test(l0)) continue; const l = unlink(l0); const kd = KIND.find(([re]) => re.test(l)); if (!kd || !kd[1]) continue;
     const k = kd[1], cnt = +((l.match(/(\d+)\s*×/) || [])[1] || 1), par = l.slice(l.indexOf("(") >= 0 ? l.indexOf("(") : l.length), ys = seasons(par, k === "sb" || k === "sbmvp");
     if (k === "dec" || k === "ann") { A.push([k, ys[0] || 0]); continue }
@@ -263,7 +264,10 @@ export async function findSnubs({ have, api, log = () => { }, nowY = new Date().
     lists: Object.fromEntries(Object.entries(TOP).map(([k, R]) => [k, { through: R.through, n: R.deep, top: R.L.slice(0, 1).concat(R.L.filter(x => x.r <= 25).slice(-1)).map(x => `${x.r}. ${x.nm} ${x.v}`) }])) };
   return { S, reads, meta } }
 
-export async function buildNflHof({ putPack, putIndex, extra = [], dry = false, log = console.log, wiki = api, pause = 400, snubYears = null, pbCands = null }) {
+/* why a build can't be trusted, or "" (409 players with 405 having teams and 40 snubs in the good file of Oct 31) */
+export function hofBroken(P) { const V = Object.values(P), hall = V.filter(p => p.hof >= 0), t = hall.filter(p => p.t && p.t.length).length, sn = V.length - hall.length;
+  return hall.length < 340 ? `only ${hall.length} players` : t < .95 * hall.length ? `only ${t} of ${hall.length} players have teams` : sn < 25 ? `only ${sn} snubs` : "" }
+export async function buildNflHof({ putPack, putIndex, extra = [], dry = false, log = console.log, wiki = api, pause = 400, snubYears = null, pbCands = null, broken = hofBroken }) {
   let reads = 0; const titles = new Set(); let cont = {};
   for (let g = 0; g < 5; g++) { const j = await wiki({ action: "query", list: "categorymembers", cmtitle: "Category:Pro Football Hall of Fame inductees", cmlimit: "500", cmnamespace: "0", ...cont }); reads++; if (!j) break;
     for (const m of (j.query && j.query.categorymembers) || []) if (!/^List of /.test(m.title)) titles.add(m.title); if (!j.continue) break; cont = j.continue }   /* (Refine 2, D2-05) the category's own list page isn't a person (it showed among the skipped every run) */
@@ -295,6 +299,8 @@ export async function buildNflHof({ putPack, putIndex, extra = [], dry = false, 
   for (const [nm, s] of Object.entries(SN.S)) { if (P[nm]) { clash.push(nm); continue } P[nm] = s }
   const pack = { v: 1, t: Date.now(), p: P, tt: TT };
   const gz = gzipSync(Buffer.from(JSON.stringify(pack)));
+  /* never save a broken read over a good file (Dec 15): nearly every player has teams, and the snubs come out every time */
+  const bad = broken(P); if (bad) throw new Error(`nflhof: ${bad} — not writing, the last good file stays`);
   if (!dry) { const u = await putPack("p1990_nfl-hof", gz); await putIndex({ "p1990_nfl-hof": { sha: u.sha, bytes: u.bytes, at: Date.now() } }) } else log("::notice title=nfl hof::dry run — nothing written");
   const V = Object.values(P), nh = V.filter(p => p.hof === 1).length, n = V.filter(p => p.hof >= 0).length, ns = V.filter(p => p.hof === -1).length;
   log(`::notice title=nfl hof list::${drop.length} off the not-yet-eligible list${drop.length ? ": " + drop.join("; ") : ""}`);

@@ -805,8 +805,13 @@ export async function main() {
   /* height and position (0 = PG … 4 = C) for matching defenders to attackers */
   pbpCtx.size = {}; { const PI = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 }; for (const h of hist) if (h.r.s <= S && (!pbpCtx.size[h.r.id] || h.r.s === S)) pbpCtx.size[h.r.id] = [(H.ht[h.r.id] || [])[0] || null, PI[h.d.p5] ?? 2] }
   /* the day's bad beats (Dec 3, job/cbbbeats.mjs): from the plays the pass below reads, against the lines in the games pack just written */
-  let BT = null, GBY = null; try { const { beatOf, BEATS_V } = await import("./cbbbeats.mjs"); const GP = await getPack(`p${S}_cbb-games`).catch(() => null); GBY = Object.fromEntries(((GP && GP.games) || []).map(g => [g.id, g]));
-    BT = await getPack(`p${S}_cbb-beats`).catch(() => null); if (!BT || BT.v !== BEATS_V || BT.season !== S) BT = { v: BEATS_V, season: S, b: {} };
+  let BT = null, GBY = null; try { const { beatOf, rejudge, BEATS_V } = await import("./cbbbeats.mjs"); const GP = await getPack(`p${S}_cbb-games`).catch(() => null); GBY = Object.fromEntries(((GP && GP.games) || []).map(g => [g.id, g]));
+    BT = await getPack(`p${S}_cbb-beats`).catch(() => null); if (!BT || BT.season !== S || !BT.b) BT = { v: BEATS_V, season: S, b: {} };
+    /* Dec 15: the list from before the 1-in-4 rule is judged again from the open play file, not re-read from CBBD */
+    if (Object.values(BT.b).some(b => b.h2 == null)) { const { REL, readParquet } = await import("./cbbcombine.mjs"), n0 = Object.keys(BT.b).length;
+      const rows = await readParquet(REL(`espn_mens_college_basketball_pbp/play_by_play_${S}.parquet`), ["game_id", "period_number", "clock_minutes", "clock_seconds", "home_score", "away_score"]).catch(e => (log("bad beats: play file " + e.message), null));
+      if (rows && rows.length) { const r = rejudge(BT, rows, Object.fromEntries(Object.values(GBY).map(g => [g.id, g.sid]))); log(`bad beats judged again: ${n0} → ${r.kept} kept, ${r.out} likely flips out, ${r.wait} not in the play file yet`) } }
+    BT.v = BEATS_V;
     pbpCtx.onGame = (gid, ps) => { const x = beatOf(GBY[gid], ps); if (x) BT.b[gid] = x } } catch (e) { log("bad beats: " + e.message) }
   const PB = await runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots: { addShot, blankAgg, ZONES }, pool, ctx: pbpCtx, summary: fetchSummary });
   if (BT) try { BT.at = Date.now(); await putPack(`p${S}_cbb-beats`, BT); log(`bad beats: ${Object.keys(BT.b).length} this season`) } catch (e) { log("bad beats: " + e.message) }

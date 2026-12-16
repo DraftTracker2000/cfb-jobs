@@ -49,7 +49,9 @@ const seasonOf = t => { const m = String(t).match(/(\d{4})\s*[–-]\s*(\d{2,4})/
 
 export async function buildAwards({ getPack, putPack, log = console.log, force = false, nowY }) {
   const old = await getPack("p2000_cbb-awards").catch(() => null);
-  if (!force && old && old.v === 2 && Date.now() - (old.t || 0) < 7 * 864e5) return old;
+  /* six days, not seven (Dec 15): the weekly run lands a few minutes either side of the last one, so a full week could skip every other Monday.
+     A saved name with a stray bar is read again right away (data audit #32) */
+  if (!force && old && old.v === 2 && Date.now() - (old.t || 0) < 6 * 864e5 && !(old.rows || []).some(r => /^\||\{\{/.test(String(r[2])))) return old;
   const rows = [], src = {}, skipped = []; const Y1 = nowY || new Date().getUTCFullYear();
   for (const [key, title] of AWARDS) { const w0 = await wiki(title); await sleep(2500); if (!w0) { skipped.push(title + " (not read)"); continue }
     /* Oct 28 (the owner: "yes" to the per-line check — probe awline: +36 winners, 0 dropped): a page that cites Sports Reference somewhere is

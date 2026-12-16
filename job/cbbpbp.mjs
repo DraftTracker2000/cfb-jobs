@@ -15,7 +15,7 @@
    Pack: p{S}_cbb-pbp (plus the season's p{S}_cbb-shots, written alongside). */
 
 import { etDate } from "./cbbgdate.mjs";
-export const PBP_V = 16;   /* 16: assisted dunks by pair (Nov 7) · 2: player names and teams kept · 3: win probability while on the floor · 4: on-court shares, competition and teammates (Oct 9) · 5: full-period minutes, misses charged, true go-ahead tries (Oct 10 audit) · 6: blocked misses charged too (Oct 10, second audit) · 7: play value = points above an average shot, weighted by the moment · 8: defense on/off and opponents' shots by zone while on the floor · 9: inferred matchups and a zone clue · 10: zone clue from links off the size matchup · 11: possession context (transition, putbacks, shot clock), fatigue, blocks and assists by range, foul trouble, timeouts · 12: rotation patterns, who subs for whom, real game length · 13: ESPN turnover locations, officials, attendance · 14: ESPN official paint / fast-break / off-turnover points · 15: free throws valued against half a possession (getting to the line counts) */
+export const PBP_V = 17;   /* 17: after-timeout trips (Dec 4 — the owner, 11:33 pm, on re-reading this season so they cover every game: "sure") · 16: assisted dunks by pair (Nov 7) · 2: player names and teams kept · 3: win probability while on the floor · 4: on-court shares, competition and teammates (Oct 9) · 5: full-period minutes, misses charged, true go-ahead tries (Oct 10 audit) · 6: blocked misses charged too (Oct 10, second audit) · 7: play value = points above an average shot, weighted by the moment · 8: defense on/off and opponents' shots by zone while on the floor · 9: inferred matchups and a zone clue · 10: zone clue from links off the size matchup · 11: possession context (transition, putbacks, shot clock), fatigue, blocks and assists by range, foul trouble, timeouts · 12: rotation patterns, who subs for whom, real game length · 13: ESPN turnover locations, officials, attendance · 14: ESPN official paint / fast-break / off-turnover points · 15: free throws valued against half a possession (getting to the line counts) */
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
 const PERIOD = p => p <= 2 ? 1200 : 300;
 const elapsedAt = (period, secLeft) => { let t = 0; for (let p = 1; p < period; p++) t += PERIOD(p); return t + PERIOD(period) - secLeft };
@@ -87,7 +87,7 @@ export function processGame(plays, P, T, opts = {}) {
   const unitsOn = { h: null, a: null };
   /* possession context: who has the ball, since when (game seconds), and how they got it */
   const gFouls = { h: 0, a: 0 }, gFta = { h: 0, a: 0 };
-  let pos = { s: null, el: 0, kind: "start", per: 0 }; let startersSet = false, prevFloor = { h: [], a: [] }; const stintIn = {}, offAt = {}, starters = new Set(), firstOut = new Set(), pf1 = {}, trouble = {}, tos = [];
+  let pos = { s: null, el: 0, kind: "start", per: 0 }; let startersSet = false, prevFloor = { h: [], a: [] }; const stintIn = {}, offAt = {}, starters = new Set(), firstOut = new Set(), pf1 = {}, trouble = {}, tos = []; let atoP = null;
   /* real time: the wallclock on the first and last plays */
   { const w0 = Date.parse(plays[0].wallclock || ""), w1 = Date.parse(plays[plays.length - 1].wallclock || ""); if (w0 && w1 && w1 > w0 && w1 - w0 < 5 * 3600e3) for (const t of [home, away]) { tm(t).wall[0]++; tm(t).wall[1] += (w1 - w0) / 60000 } }
   const RI = r => r === "rim" ? 0 : r === "three_pointer" ? 2 : 1;
@@ -223,7 +223,19 @@ export function processGame(plays, P, T, opts = {}) {
         else if (isFT && si.made) pos = { s: oth(xs), el, kind: "make", per: p.period };
         else if (DREB.test(pt)) pos = { s: xs, el, kind: "dreb", per: p.period };
         else if (OREB.test(pt)) pos = { s: xs, el, kind: "oreb", per: p.period };
-        else if (TOV.test(pt)) pos = { s: oth(xs), el, kind: "tov", per: p.period } } }
+        else if (TOV.test(pt)) pos = { s: oth(xs), el, kind: "tov", per: p.period } }
+      /* after a timeout (Dec 4 — the owner, 10:06 pm: "we don't know the plays they run exactly, but aftertimeout stats and tendencies and from where
+         is interesting"): the calling team's first possession after its own (non-official) timeout, until the other team has the ball — points, its
+         first shot by range and whether it went in, a turnover, a trip to the line. ato = [possessions, points, rim tries, rim makes, mid-range tries,
+         mid-range makes, three tries, three makes, turnovers, free-throw trips]. A timeout called while defending (the other team shoots or turns it
+         over first) isn't counted; nor one that runs past 45 seconds or into the next period. */
+      if (atoP && (p.period !== atoP.per || el - atoP.el > 45)) atoP = null;
+      if (atoP && xs) { const mine = xs === atoP.s;
+        if (!mine && (si || TOV.test(pt)) && !atoP.any) atoP = null;
+        else if (mine) { if (si && !isFT && !atoP.shot) { atoP.shot = [RI(si.range), si.made ? 1 : 0]; atoP.any = 1 } if (isFT) { atoP.ft = 1; atoP.any = 1 } if (TOV.test(pt)) { atoP.tov = 1; atoP.any = 1 } } }
+      if (atoP && atoP.any && pos.s && pos.s !== atoP.s) { const X = tm(atoP.s === "h" ? home : away), A = X.ato = X.ato || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        A[0]++; A[1] += Math.max(0, (atoP.s === "h" ? nh : na) - atoP.sc); if (atoP.shot) { A[2 + 2 * atoP.shot[0]]++; A[3 + 2 * atoP.shot[0]] += atoP.shot[1] } if (atoP.tov) A[8]++; if (atoP.ft) A[9]++; atoP = null }
+      if (/TimeOut/i.test(pt) && !/Official/i.test(pt) && xs) atoP = { s: xs, el, per: p.period, sc: xs === "h" ? nh : na, any: 0 } }
     /* the game's arc */
     hs = nh; as = na; const m = hs - as; if (m > maxH) maxH = m; if (m < minH) minH = m;
     const lead = Math.sign(m); if (lead !== 0 && lastLead !== 0 && lead !== lastLead) leadCh++; if (lead !== 0) lastLead = lead;
@@ -288,7 +300,7 @@ export function finishPbp(P, T, ctx = {}) {
     const totMin = Object.values(X.mins).reduce((a, b) => a + b, 0) / 5;
     teams[id] = { n: G.length, close: rec(g => Math.abs(g[3]) <= 5 || g[10]), clutch: rec(g => g[11]), ot: rec(g => g[10]), comeback10: G.filter(g => g[3] > 0 && g[5] >= 10).length, blown10: G.filter(g => g[3] < 0 && g[4] >= 10).length,
       trailHalf: rec(g => g[6] != null && g[6] < 0), leadHalf: rec(g => g[6] != null && g[6] > 0), bigComeback: Math.max(0, ...G.filter(g => g[3] > 0).map(g => g[5])), bigBlown: Math.max(0, ...G.filter(g => g[3] < 0).map(g => g[4])),
-      cpm: X.c.pm, cmin: r1(X.c.min), tz: X.tz, wall: X.wall[0] ? Math.round(X.wall[1] / X.wall[0]) : null, ph: X.ph, pot: X.pot, sc: X.sc, to: X.to, ftPlay: (() => { let on = 0, win = 0; for (const Q of Object.values(P)) if (Q._team == id && Q.ft2[2]) { on += Q.ft2[1]; win += Q.ft2[2] } return win ? Math.round(1000 * on / win) / 1000 : null })(), zone: X.zone && X.zone.length ? { mis: X.zm && X.zm[1] ? Math.round(1000 * (1 - X.zm[0] / X.zm[1])) / 1000 : null, g: X.zone.length, spread: Math.round(100 * X.zone.reduce((a, z) => a + z[0] * z[1], 0) / Math.max(1, X.zone.reduce((a, z) => a + z[0], 0))) / 100, links: X.zone.reduce((a, z) => a + z[0], 0) } : null, units, minShare: Object.entries(X.mins).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([pid, m]) => [+pid, r1(m), totMin ? Math.round(1000 * m / totMin) / 1000 : null]), games: G };
+      cpm: X.c.pm, cmin: r1(X.c.min), tz: X.tz, wall: X.wall[0] ? Math.round(X.wall[1] / X.wall[0]) : null, ph: X.ph, pot: X.pot, sc: X.sc, to: X.to, ato: X.ato || null, ftPlay: (() => { let on = 0, win = 0; for (const Q of Object.values(P)) if (Q._team == id && Q.ft2[2]) { on += Q.ft2[1]; win += Q.ft2[2] } return win ? Math.round(1000 * on / win) / 1000 : null })(), zone: X.zone && X.zone.length ? { mis: X.zm && X.zm[1] ? Math.round(1000 * (1 - X.zm[0] / X.zm[1])) / 1000 : null, g: X.zone.length, spread: Math.round(100 * X.zone.reduce((a, z) => a + z[0] * z[1], 0) / Math.max(1, X.zone.reduce((a, z) => a + z[0], 0))) / 100, links: X.zone.reduce((a, z) => a + z[0], 0) } : null, units, minShare: Object.entries(X.mins).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([pid, m]) => [+pid, r1(m), totMin ? Math.round(1000 * m / totMin) / 1000 : null]), games: G };
   }
   return { players, teams };
 }
@@ -303,14 +315,20 @@ export function easternDays(teams, G) { const at = new Map((G || []).map(g => [S
 export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots, pool, days, ctx, summary }) {
   /* PBP_V: bump when the engine changes what it adds up — the season is then read again from the start */
   let R = full ? null : await getPack(`p${S}_cbb-pbpraw`).catch(() => null);
-  if (!R || !R.P || R.v !== PBP_V) R = { v: PBP_V, season: S, P: {}, T: {}, gameIds: [], sh: { players: {}, teams: {}, def: {} }, done: false };
+  /* rebuild: an older version's sums are read again from the start; until every day is read, the published packs stay as they were (Dec 4) */
+  const older = !!(R && R.P && R.v !== PBP_V);
+  if (!R || !R.P || R.v !== PBP_V) R = { v: PBP_V, season: S, P: {}, T: {}, gameIds: [], sh: { players: {}, teams: {}, def: {} }, done: false, ...(older ? { rebuild: 1 } : {}) };
   if (R.done) { log(`pbp ${S}: complete`); return { skipped: true } }
   const have = new Set(R.gameIds);
   const finals = G.filter(g => g.season === S && g.status === "final" && !have.has(g.id));
   const dates = days || [...new Set(finals.map(g => g.startDate.slice(0, 10)))].sort();
   log(`pbp ${S}: ${dates.length} days to read`);
   let added = 0;
+  /* a time budget (Dec 4): a season read from the start stops taking new days after 70 minutes and saves what it has; the next run reads the rest
+     (the job stops at 120 minutes, and an unfinished read saves nothing) */
+  const t0 = Date.now(), BUDGET = 70 * 60e3; let late = 0;
   await pool(dates, 3, async dt => {
+    if (Date.now() - t0 > BUDGET) { late++; return }
     const plays = await cb("/plays/date", { date: dt }).catch(e => { log(`pbp ${S}: ${dt} skipped this run (${e.message.slice(0, 60)})`); return [] });   /* Oct 24: a day that times out is read again next run */
     const byGame = {}; for (const p of plays) { if (p.season !== S || have.has(p.gameId)) continue; (byGame[p.gameId] = byGame[p.gameId] || []).push(p) }
     /* ESPN's summary for each game: turnover locations, officials, attendance */
@@ -334,7 +352,9 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
     }
   });
   R.gameIds = [...have]; R.done = Date.now() > Date.UTC(S, 3, 20) && G.filter(g => g.season === S && g.status === "final").every(g => have.has(g.id) || !(D1.has(g.homeTeamId) || D1.has(g.awayTeamId)));
+  if (!late) delete R.rebuild;
   await putPack(`p${S}_cbb-pbpraw`, R);
+  if (R.rebuild) { log(`pbp ${S}: re-reading the season from the start (version ${PBP_V}) — ${late} days left for the next run; the published numbers stay as they were until it's done`); return { added, partial: true } }
   const out = finishPbp(R.P, R.T, ctx);
   for (const id of Object.keys(out.teams)) if (!D1.has(+id)) delete out.teams[id];
   easternDays(out.teams, G);
@@ -361,6 +381,6 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
   const keep = {}; for (const [id, A] of Object.entries(R.sh.players)) if (A.z.reduce((a, v) => a + v[1], 0) + A.r.reduce((a, v) => a + v[1], 0) >= 25 || A.ft[1] >= 25) keep[id] = A;
   const keepDef = {}; for (const [id, A] of Object.entries(R.sh.def || {})) if (A.z.reduce((a, v) => a + v[1], 0) >= 100) keepDef[id] = { z: A.z, r: A.r };
   await putPack(`p${S}_cbb-shots`, { season: S, zones: shots.ZONES, players: keep, def: keepDef, teams: R.sh.teams, avg, gameIds: [], through: new Date().toISOString().slice(0, 10), done: R.done, fromPbp: 1 });
-  log(`pbp ${S}: ${added} new games · ${Object.keys(out.players).length} players · ${Object.keys(out.teams).length} teams`);
+  log(`pbp ${S}: ${added} new games · ${Object.keys(out.players).length} players · ${Object.keys(out.teams).length} teams${late ? ` · ${late} days left for the next run (time budget)` : ""}`);
   return { added };
 }

@@ -60,6 +60,8 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
   let filled = 0; for (let y = FIRST; y <= Y; y++) if (!(years[y] && years[y].length >= 220) && fromPl[y]) { years[y] = fromPl[y].sort((a, b) => a[2] - b[2]); filled++ }
   log(`draft: ${Object.keys(years).length} drafts (${fetched} fetched from ESPN${filled ? `, ${filled} from the players file` : ""})`);
 
+  /* (data audit #88, Dec 16) quarterbacks: games he has a stat line in, or started — a backup is active every week and doesn't play (Andy Dalton read 239, he has played 181).
+     Others: the larger of active weeks and games with a stat line. */
   /* games: weeks on the active roster in a week his team played (nflverse weekly rosters, 2002 on — tracks the old games column at r .96–.99
      by position, 2002–18 picks); before 2002, games in the season stats. Each finished season is counted once and kept (p<Y>_nfl-actg). */
   const last = new Date().getUTCMonth() >= 8 ? curYear : curYear - 1;
@@ -83,7 +85,7 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
         [+o.games, +o.passing_yards, +o.passing_tds, +o.passing_interceptions, +o.rushing_yards, +o.rushing_tds, +o.receptions, +o.receiving_yards, +o.receiving_tds].forEach((v, i) => a[i] += v || 0) }
       if (y < last && Object.keys(Y1).length > 500) { SR.s[y] = Y1; srNew++ } }
     for (const [id, a] of Object.entries(Y1)) { const c = C[id] = C[id] || { to: 0, g: 0, py: 0, ptd: 0, pi: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0 };
-      const g = a[0]; if (g > 0) c.to = Math.max(c.to, y); if (y < 2002) c.g += g;
+      const g = a[0]; if (g > 0) c.to = Math.max(c.to, y); if (y < 2002) c.g += g; c.gs = (c.gs || 0) + g;
       c.py += a[1]; c.ptd += a[2]; c.pi += a[3]; c.ry += a[4]; c.rtd += a[5]; c.rec += a[6]; c.recy += a[7]; c.rectd += a[8] } }
   if (srNew && putPack) await putPack(`p${curYear}_nfl-statsreg`, SR);
   /* starts (our own pack): a season he started half his team's games counts as a starting season; games = the larger of stats and starts */
@@ -95,14 +97,16 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
   for (const y of Object.keys(years).map(Number).sort((a, b) => a - b)) for (const [s, rd, ov, team, nm, pos, col, eid] of years[y]) {
     /* ESPN's draft-page athlete id is its own prospect id, not the ESPN player id in the players file (Oct 6: matching on it put Alex Smith
        under someone else's id) — so: the players file's own draft year + pick, then name + draft year; the name has to agree either way */
+    const lst = s => nk(String(s || "").replace(/[\s,]+(jr|sr|ii|iii|iv|v)\.?$/i, "").trim().split(/\s+/).pop());
     const nmOk = g => g && bio[g] && (nk(bio[g].display_name) === nk(nm) || nk(bio[g].display_name).slice(-5) === nk(nm).slice(-5));
-    const c1 = (byPick[s + "|" + ov] || []).find(nmOk), c2 = (byName[nk(nm) + "|" + s] || []).length === 1 ? byName[nk(nm) + "|" + s][0] : "";
-    const id = (nmOk(c1) ? c1 : "") || c2 || "";
+    const c1 = (byPick[s + "|" + ov] || []).find(nmOk) || (byPick[s + "|" + ov] || []).find(g => bio[g] && lst(bio[g].display_name) === lst(nm)),   /* same year, same pick, same last name: Tank Dell is Nathaniel in the other file */
+       c2 = (byName[nk(nm) + "|" + s] || []).length === 1 ? byName[nk(nm) + "|" + s][0] : "";
+    const id = c1 || c2 || "";
     if (!id) miss.id++;
     const b = bio[id] || {}, c = C[id] || {}, bd = b.birth_date && Date.parse(b.birth_date);
     const age = bd ? Math.floor((Date.parse(`${s}-04-25`) - bd) / (365.25 * 864e5)) : "";
     const lastS = c.to || (+b.last_season > 0 && (c.g || SG[id]) ? +b.last_season : 0) || "";
-    rows.push([s, rd, ov, team, id, nm, pos, col, age, lastS, Math.max(c.g || 0, SG[id] || 0) || "", SS[id] || 0,
+    rows.push([s, rd, ov, team, id, nm, pos, col, age, lastS, Math.max(/^QB$/.test(pos) ? 0 : c.g || 0, c.gs || 0, SG[id] || 0) || "", SS[id] || 0,
       c.py || 0, c.ptd || 0, c.pi || 0, c.ry || 0, c.rtd || 0, c.rec || 0, c.recy || 0, c.rectd || 0, 0, 0]) }
   log(`draft: ${rows.length} picks, ${miss.id} without an NFL id (mostly picks who never made a roster)`);
   return [DRAFT_COLS.join(","), ...rows.map(r => r.map(esc).join(","))].join("\n");

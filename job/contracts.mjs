@@ -28,6 +28,14 @@ export function tradedWith(trades, name, a, b, Y) {
     if (!(pair.includes(a) && pair.includes(b))) continue;
     if ([...(t[3] || []), ...(t[4] || [])].some(s => { const x = norm(s); return x === nm || x.endsWith(" " + nm) })) return String(t[0]) }
   return null }
+/* A man who changes teams during a season with his contract (data audit #102, Dec 15): the new team pays the salary for the weeks he's there, the old team
+   keeps what it has paid and the signing bonus. Before, the new team was charged his whole year and the old team nothing (the 49ers read $351 million).
+   cap: his number by year · w0: his first week on the new team · sb: the signing bonus, when reported · n: the years it's spread over, at most five.
+   → { cap: the new team's numbers, left: what stays with the old team this year } */
+export function splitMove(cap, Y, w0, sb, n) {
+  if (cap[Y] == null) return null; const pro = sb && n ? Math.min(cap[Y], sb / Math.min(5, n)) : 0, out = {};
+  for (const y in cap) out[y] = +y === +Y ? Math.round((cap[y] - pro) * Math.max(0, Math.min(18, 19 - w0)) / 18) : Math.max(0, Math.round(cap[y] - pro));
+  return { cap: out, left: Math.round(cap[Y] - out[Y]) } }
 export async function contractPack(Y, log, extra = null, base = null, trades = null) {
   const r = await fetch(NFLV + Y + ".csv", { redirect: "follow" }); if (!r.ok) { log(`contracts: rosters ${r.status}`); return null }
   const R = csv(await r.text()), H = R[0], ix = k => H.indexOf(k);
@@ -43,7 +51,7 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
      used for the "terms never reported, counted at the minimum" estimate (Oct 2) */
   const seen = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue;
     const s = seen[x[iG]] = seen[x[iG]] || { ps: false, first: {} }; if (x[iS] === "DEV") s.ps = true; else if (!(x[iT] in s.first) || w < s.first[x[iT]]) s.first[x[iT]] = w }
-  const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [];
+  const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [], LEFT = {};
   /* each player's latest weekly roster row (Oct 26 data check: the weekly roster file has no rows for teams on a bye that week, so
      reading only the latest week left four whole teams out — Josh Allen had no contract while Buffalo was off) — the last two weeks */
   const LAST = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue; if (!LAST[x[iG]] || w > +R[LAST[x[iG]]][iW]) LAST[x[iG]] = i }
@@ -76,6 +84,10 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
     if (kind === "pending") { const s = seen[g] || { first: {} }, w0 = s.first[team] || 1, flag = d0 && d0.min && (!d0.team || d0.team === team);
       if (flag || s.ps || w0 > 1) { kind = "min"; est = 2; src = "min"; cap[Y] = Math.round((exp >= 4 ? minSalary(Y, 2) : minSalary(Y, exp)) * (19 - w0) / 18);
         note = "Terms never reported — counted at the league minimum for his experience" + (w0 > 1 ? `, from week ${w0} when he joined` : "") + "." } }
+    /* who had him before, this season (a trade or a claim brings the contract along) */
+    { const F = (seen[g] || { first: {} }).first, w0 = F[team], old = w0 > 1 ? Object.entries(F).filter(([t, w]) => t !== team && w < w0).sort((a, b) => b[1] - a[1])[0] : null, from = tr ? d0.team : old && (kind === "rookie" || kind === "udfa") ? old[0] : null;
+      if (from && w0) { const yr = String((d && d.years) || "").match(/\d{4}/g) || [], y0 = kind === "rookie" ? entry : +String((d && d.signed) || yr[0] || "").slice(0, 4) || null, y1 = kind === "rookie" ? entry + 3 : yr.length ? +yr[yr.length - 1] : null;
+        const M = splitMove(cap, Y, w0, sb, y0 && y1 && Y - y0 < 5 ? y1 - y0 + 1 : 0); if (M && M.left > 0) { cap = M.cap; (LEFT[from] = LEFT[from] || []).push([g, M.left]); note = (note ? note + " " : "") + `The number is ${team}'s share of ${Y}, from week ${w0}; ${from} carries the rest.` } } }
     p[g] = [x[iN], team, x[iP], st, kind, entry, pick, exp, cap, sb, est, src, lab, note, total, span, dt];
   }
   /* each team: what's known for each year, how many players are still pending, and the practice squad on its own */
@@ -84,6 +96,8 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
     if (kind === "ps") { T.ps += cap[Y] || 0; T.psN++ } else T.n++;
     if (kind === "pending" || kind === "terms") T.pending++; else if (kind === "option") T.option++;
     for (const y in cap) T.known[y] = (T.known[y] || 0) + cap[y] }
+  /* what a team still carries this year for men who left with their contracts (in known, and on its own as left) */
+  for (const t in LEFT) if (teams[t]) { const v = LEFT[t].reduce((a, r) => a + r[1], 0); teams[t].left = v; teams[t].known[Y] = (teams[t].known[Y] || 0) + v }
   const byKind = {}; for (const g in p) byKind[p[g][4]] = (byKind[p[g][4]] || 0) + 1;
   if (moved.length) log(`contracts: ${moved.length} entered deals no longer match the roster team: ${moved.map(m => m[1] + " " + m[2] + "→" + m[3] + (m[4] ? " (traded " + m[4] + ", deal carried)" : "")).join(", ")}`);
   log(`contracts: week ${wk} rosters, ${Object.keys(p).length} players — ${Object.entries(byKind).map(([k, n]) => k + " " + n).join(", ")}`);

@@ -347,13 +347,14 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
           await putPack("p2000_cbb-nbalogs-prev", { ...PV0, p: keep, v: 3 }).catch(e => log("nba logs prev: " + e.message)); log("nba logs prev: All-Star games taken out") } } }
       log(`nba logs ${y}: ${Object.keys(P).length} players`); break } } catch (e) { log("nba logs: " + e.message) }
   /* last season's per-game lines with offensive rebounds (Oct 21 — the nightly matchup lists need a full season behind each player while this
-     one is young): p2000_cbb-nbaprev = { season, cols, p: { espnId: [games, min, pts, reb, oreb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta] a game } }, built once */
+     one is young): p2000_cbb-nbaprev = { season, cols, p: { espnId: [games, min, pts, reb, oreb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta] a game } }, built once.
+     v2 (Dec 15, data audit #86): last season's was built before All-Star teams were left out, so 25 men had one to three games too many */
   try { const PV = await getPack("p2000_cbb-nbaprev").catch(() => null), y = curNba - 1;
-    if (!PV || PV.season !== y) { const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`));
+    if (!PV || PV.season !== y || PV.v !== 2) { const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`));
       if (txt) { const A = {}, R1 = rowsOf(txt), RT1 = realTeams(R1), CF1 = cupOfRows(R1); for (const r of R1) { if (+r.season_type !== 2 || !(+r.minutes > 0) || !RT1.has(r.team_abbreviation) || CF1.has(r.game_id)) continue; const a = A[r.athlete_id] = A[r.athlete_id] || new Array(14).fill(0); a[0]++;
           [r.minutes, r.points, r.rebounds, r.offensive_rebounds, r.assists, r.steals, r.blocks, r.field_goals_made, r.field_goals_attempted, r.three_point_field_goals_made, r.three_point_field_goals_attempted, r.free_throws_made, r.free_throws_attempted].forEach((v, i) => a[i + 1] += +v || 0) }
         const P = {}; for (const [id, a] of Object.entries(A)) if (a[0] >= 5) P[id] = [a[0], ...a.slice(1).map(v => Math.round(10 * v / a[0]) / 10)];
-        await putPack("p2000_cbb-nbaprev", { season: y, cols: ["g", "min", "pts", "reb", "oreb", "ast", "stl", "blk", "fgm", "fga", "tpm", "tpa", "ftm", "fta"], p: P }); log(`nba prev ${y}: ${Object.keys(P).length} players`) } } } catch (e) { log("nba prev: " + e.message) }
+        await putPack("p2000_cbb-nbaprev", { v: 2, season: y, cols: ["g", "min", "pts", "reb", "oreb", "ast", "stl", "blk", "fgm", "fga", "tpm", "tpa", "ftm", "fta"], p: P }); log(`nba prev ${y}: ${Object.keys(P).length} players`) } } } catch (e) { log("nba prev: " + e.message) }
   /* every NBA player on a current roster or who played the last two seasons gets a profile (Oct 11 — the owner: "multiple players are unclickable
      for the NBA"): his NBA seasons since 2009 — [season, team, gp, gs, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta, playoffs [gp, gs, min, pts] or null] */
   /* Oct 12 (the owner: career tags for NBA players who skipped college "seems like a yes"): every NBA player gets the same tag, against the league */

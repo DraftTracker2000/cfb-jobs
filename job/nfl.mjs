@@ -1004,7 +1004,12 @@ function roleIndex(L, pos) {
 
 /* ── each game's starting line (Sept 30: the OL position lift): the team's depth chart as it stood before kickoff,
    No. 1 at LT, LG, C, RG, RT. Depth charts are a team's own listing, so a late scratch can slip through. ── */
-async function olStarters(S, G, log) {
+export async function olStarters(S, G, log) {
+  /* 2004: nflverse's charts that year are mostly 2003's (57% of the linemen they list really started), so the line and the starting DBs are the real ones, from ESPN's game
+     rosters (job/nfl-ol-2004.json, read once; data audit #2's follow-up, Dec 16, docs/research/ol2004-dec16/) */
+  if (S === 2004) try { const { readFileSync } = await import("node:fs"), F = JSON.parse(readFileSync(new URL("./nfl-ol-2004.json", import.meta.url), "utf8")), out = {}, db = {}, T = t => ({ STL: "LA", SD: "LAC", OAK: "LV" }[t] || t);
+    for (const k in F.g) { const [g, t] = k.split("|"); (out[T(t)] = out[T(t)] || {})[g] = F.g[k]; if (F.db[k] && F.db[k].length) (db[T(t)] = db[T(t)] || {})[g] = F.db[k] }
+    return { cols: ["LT", "LG", "C", "RG", "RT"], g: out, names: F.names, db } } catch (e) { log && log("nfl: 2004 line file: " + e.message) }
   const t = await get(`depth_charts/depth_charts_${S}.csv`, log); if (!t) return null;
   /* two layouts: through 2024 one chart per week ("club_code, week, depth_team, depth_position"); from 2025 dated snapshots ("dt, team, pos_abb, pos_rank") */
   const snaps = {}, wk = {}, N = {}, dbS = {}, dbW = {};

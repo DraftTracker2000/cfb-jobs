@@ -29,7 +29,7 @@ export async function buildColNeeds({ cf, season: Y, log = console.log }) {
   const ST = {}, CONF = {}; for (const c of ["passing", "rushing", "receiving", "defensive"]) { const rows = await cf(`/stats/player/season?year=${Y}&seasonType=regular&category=${c}`) || [];
     for (const r of rows) { if (r.playerId == null) continue; const t = r.team; if (r.conference) CONF[t] = r.conference; const T = ST[t] = ST[t] || {}; const o = T[r.playerId] = T[r.playerId] || { n: r.player, pos: r.position, s: {} }; o.s[r.category + "_" + r.statType] = +r.stat || 0 } }
   const P = await cf(`/player/portal?year=${Y + 1}`) || [], pin = {}, pout = {};
-  for (const r of P) { const nm = `${r.firstName || ""} ${r.lastName || ""}`.trim(); if (r.origin) (pout[r.origin] = pout[r.origin] || new Set()).add(nz(nm)); if (r.destination) (pin[r.destination] = pin[r.destination] || []).push(r) }
+  for (const r of P) { const nm = `${r.firstName || ""} ${r.lastName || ""}`.trim(); if (r.origin && (r.destination || !/withdr/i.test(r.eligibility || ""))) (pout[r.origin] = pout[r.origin] || new Set()).add(nz(nm)); if (r.destination) (pin[r.destination] = pin[r.destination] || []).push(r) }
   const byT = {}; for (const r of rost[0]) (byT[r.team] = byT[r.team] || []).push(r);
   const t = {}; for (const team of Object.keys(byT)) { if (byT[team].length < 40) continue; t[team] = needsOf({ R: byT[team], ST: ST[team] || {}, yrs, outN: pout[team] || new Set(), inn: pin[team] || [] }) }
   log(`college needs ${Y}: ${Object.keys(t).length} teams · high needs ${Object.values(t).reduce((a, x) => a + Object.values(x).filter(v => v[0] === 2).length, 0)} · portal ${P.length} rows`);

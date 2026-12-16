@@ -315,7 +315,8 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   const now = Date.now(); let locked = 0;
   /* Oct 26 (the owner: "we also havent done how we will handle the nba cup"): the NBA Cup final is on the regular-season schedule but doesn't count
      in the standings — it's marked 2 in the playoffs column (the page's season sim and standings skip anything non-zero there) */
-  const SR = rowsOf(sched), CUPF = cupFinalIds(SR.flatMap(g => [[g.home_abbreviation, g.id, String(g.date || "").slice(0, 10), g.season_type], [g.away_abbreviation, g.id, String(g.date || "").slice(0, 10), g.season_type]]));
+  /* the night it was played, not the UTC date (Dec 16: an 8 pm ET final is the next day in UTC, so the final was never found by its date) */
+  const SR = rowsOf(sched), nightOf = g => g.game_date || (Number.isFinite(Date.parse(g.date)) ? new Date(g.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : ""), CUPF = cupFinalIds(SR.flatMap(g => [g.home_abbreviation, g.away_abbreviation].map(t => [t, g.id, nightOf(g), g.season_type])));
   const games = []; for (const g of SR) { const st = +g.season_type; if (st !== 2 && st !== 3 && st !== 5) continue;   /* 5 = play-in (Oct 21 audit) */ const h = g.home_abbreviation, a = g.away_abbreviation; if (!T[h] || !T[a]) continue;
     let pk = nbaPick({ net: T[h].pnet }, { net: T[a].pnet }, /true/i.test(g.neutral_site));
     if (Date.parse(g.date) <= now && LOCK[+g.id]) { pk = { p: LOCK[+g.id][0], m: LOCK[+g.id][1] }; locked++ }

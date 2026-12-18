@@ -1,0 +1,55 @@
+# What one part costs in Safari's engine (job/safaritest.mjs, the Speed Audit, Dec 18). Opens the live site as the site's probe, read-only, like
+# Memory profile, and turns one part off inside its own test browser only (nothing is saved to the site; nobody else sees it). Measurement only.
+# WebKit is Safari's engine on Linux: close to Safari, not the same numbers. Published from the site's private repo (tools/speed/safari/) — edit it there.
+name: Speed Safari
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        default: "both"
+        type: choice
+        options: ["both", "football", "basketball"]
+      browsers:
+        description: "webkit = Safari's engine; both = also Chrome, to compare"
+        default: "webkit"
+        type: choice
+        options: ["webkit", "both"]
+      variants:
+        description: "comma list, empty = all for the site (as-is is always in)"
+        default: ""
+        type: string
+      runs:
+        default: "4"
+        type: string
+      pages:
+        description: "pages to visit after opening, e.g. 'col PLAYERS board' (football) or 'BOARD' (basketball); empty = none"
+        default: ""
+        type: string
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(github.event.inputs.browsers == 'both' && '["webkit","chromium"]' || '["webkit"]') }}
+        site: ${{ fromJSON(github.event.inputs.sites == 'football' && '["football"]' || github.event.inputs.sites == 'basketball' && '["basketball"]' || '["football","basketball"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm install --no-save "playwright@>=1.0 <1.65"
+          ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps ${{ matrix.browser }}; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sleep 20; done
+          [ "$ok" = 1 ] || npx playwright install ${{ matrix.browser }}
+      - env:
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          BROWSER: ${{ matrix.browser }}
+          SITE: ${{ matrix.site }}
+          VARIANTS: ${{ github.event.inputs.variants }}
+          RUNS: ${{ github.event.inputs.runs || '4' }}
+          PAGES: ${{ github.event.inputs.pages }}
+        run: set -o pipefail; node job/safaritest.mjs | tee out.txt

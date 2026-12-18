@@ -8,6 +8,7 @@
    ("came back") and is read the same way. With PAGES, the pages are visited after the first reading and read again ("after pages").
    Variants take turns (run 1: a b c, run 2: b c a, …), so a slow minute on the site lands on all of them.
    A variant whose change didn't find its line in today's code is marked MISSED and its numbers mean nothing.
+   WALK=1 (Dec 18): one more as-is sample, not counted, that visits every page in the menu once, read after a clean-up each, then 2 minutes still; the pages that leave the most behind are listed.
    Env: JOB_TOKEN · SITE football|basketball · BROWSER webkit|chromium · VARIANTS comma list (default: all for the site) · RUNS (4) ·
         SETTLE seconds (20) · PAGES "col PLAYERS board;col TEAMS stand" (football) or "BOARD;CROT" (basketball) ·
         local test only: SESSION_TOKEN (skip the probe sign-in), FOOTBALL_URL / HOOPS_URL, AUDIT_DIR (the recorded copy's CDN files) */
@@ -20,6 +21,9 @@ const MB = b => (b / 1048576).toFixed(0), med = a => { const s = a.filter(x => x
 const OUT = []; const log = (...a) => { const l = a.join(" "); OUT.push(l); console.log(l) };
 
 const CSS_NOFX = "*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}";
+/* (Dec 18) the boards pin their header cells and first columns (position: sticky): 103 pinned cells on the college Players board, 42 on Leaders.
+   Safari's engine keeps a pinned part on a layer of its own, so this turns pinning off (the table scrolls as one) */
+const CSS_NOSTICKY = "th,td{position:static!important}";
 const CSS_NOANIM = "*,*::before,*::after{animation:none!important;transition:none!important}";
 const style = css => `document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=${JSON.stringify(css)};document.head.appendChild(s)});`;
 /* edit: [file pattern, find, replace] (find must be in the file, or the variant is MISSED) · empty: file patterns answered with nothing · init: code before the page's own
@@ -30,6 +34,7 @@ const V = {
     "no offline helper": { nosw: true },
     "no shadows or blurs": { init: style(CSS_NOFX) },
     "no animations": { init: style(CSS_NOANIM) },
+    "no pinned columns": { init: style(CSS_NOSTICKY) },
     "no teams pack (B's part)": { edit: [["/api/app\\.js", "classification=fbs`),teamLoad().catch(()=>null)]).then(([G])", "classification=fbs`),null]).then(([G])"], ["/assets/nav2\\.js", 'if (typeof teamLoad === "function") teamLoad()', "void 0"]] },
     "no stat of the day (C's part)": { edit: [["/assets/nav2\\.js", "async function sotdCol() {", "async function sotdCol() { return null;"]] },
     "no look sheet": { empty: ["/assets/nlook\\.css"] },
@@ -40,6 +45,7 @@ const V = {
     "no offline helper": { nosw: true },
     "no shadows or blurs": { init: style(CSS_NOFX) },
     "no animations": { init: style(CSS_NOANIM) },
+    "no pinned columns": { init: style(CSS_NOSTICKY) },
     "no new menu": { empty: ["/assets/nav2\\.js", "/cbb/nav2-bb\\.js"] },
     "no look sheet": { empty: ["/cbb/nlook\\.css"] },
     "no data at all": { nodata: true },
@@ -61,7 +67,7 @@ function procMem() { let tot = 0; for (const pid of readdirSync("/proc").filter(
 /* before each reading the page is asked to clean up (page.requestGC: Chrome's collectGarbage, WebKit's Heap.gc), twice */
 const low3 = async p => { const r = []; for (let i = 0; i < 3; i++) { if (i) await sleep(5000); for (let j = 0; j < 2; j++) { await p.requestGC().catch(() => { }); await sleep(400) } r.push(procMem()) } return Math.min(...r) };
 
-async function sample(name) {
+async function sample(name, doWalk) {
   const v = V[name], B = BR === "webkit" ? webkit : chromium, browser = await B.launch(BR === "chromium" ? { args: ["--enable-precise-memory-info"] } : {}), miss = new Set(), hit = new Set();
   try { const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-site-check": "1" }, serviceWorkers: v.nosw ? "block" : "allow" });
     await ctx.addCookies([{ name: "cfbs", value: tok, url: H }]); if (H !== F) await ctx.addCookies([{ name: "cfbs", value: tok, url: F }]);
@@ -74,18 +80,29 @@ async function sample(name) {
       for (const [re, find, rep] of v.edit || []) if (new RegExp(re).test(path)) { if (t.includes(find)) { t = t.split(find).join(rep); hit.add(find) } else miss.add(find.slice(0, 50)) }
       for (const [re, f] of v.fn || []) if (new RegExp(re).test(path)) { t = f(t); hit.add(re) }
       const h = { ...r.headers() }; for (const k of ["content-length", "content-encoding", "transfer-encoding"]) delete h[k]; return q.fulfill({ status: r.status(), headers: h, body: t }) });
-    const p = await ctx.newPage(); let errs = 0; p.on("pageerror", () => errs++);
+    const p = await ctx.newPage(); let errs = 0; p.on("pageerror", e => { errs++; const m = String(e && e.message || e).slice(0, 160); ERRS[m] = (ERRS[m] || 0) + 1 });
     const url = H + "/?ro=1", ready = async () => { for (let i = 0; i < 120; i++) { const ok = await p.evaluate(SITE === "basketball"
-        ? () => !document.querySelector("#panel .load") && document.querySelectorAll("#panel tbody tr").length > 10
+        ? () => !document.querySelector("#panel .load") && document.querySelectorAll("#panel *").length > 30   /* (Dec 18) basketball's Home has no table rows: run 50295308869 waited the full minute every time */
         : () => { const L = document.getElementById("load"); return !(L && L.offsetParent) && (typeof D !== "undefined" && D.pool && Object.keys(D.pool).length > 100 || typeof COL_LATER !== "undefined" && COL_LATER && !!window.__drawn) }).catch(() => false); if (ok) return true; await sleep(500) } return false };
     await p.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); const ok = await ready(); await sleep(SETTLE); const opened = await low3(p);
+    /* (Dec 18; the owner, 9:23 am: "safari remains a problem") WALK=1: on as-is only, every page in the menu once, each read after a clean-up, so what a page
+       leaves behind in Safari's engine shows on its own line; then 2 minutes still and one more reading. Its own sample after the counted ones, not counted */
+    let walk = null; if (doWalk) { walk = []; let last = opened;
+      const list = await p.evaluate(SITE === "basketball" ? () => Object.keys(TAB_OF).map(v => ({ v }))
+        : () => { const o = [{ lg: "col", sec: "HOME" }]; for (const lg of Object.keys(NAV)) for (const [sec, chips] of Object.entries(NAV[lg])) for (const c of (Array.isArray(chips) ? chips : [])) o.push({ lg, sec, chip: c[0] }); return o }).catch(() => []);
+      for (const g of list) { await p.evaluate(SITE === "basketball" ? x => go(x.v) : x => navGo(x.lg, x.sec, x.chip), g).catch(() => errs++); await sleep(+E.PW || 3000);
+        for (let j = 0; j < 2; j++) { await p.requestGC().catch(() => { }); await sleep(400) } const m = procMem(), el = await p.evaluate(() => document.getElementsByTagName("*").length).catch(() => 0);
+        walk.push({ pg: g.v || [g.lg, g.sec, g.chip].filter(Boolean).join(" "), m, d: m - last, el }); last = m }
+      await sleep(120000); walk.idle = await low3(p) }
     let pages = null; if (E.PAGES) { for (const pg of E.PAGES.split(";").map(s => s.trim()).filter(Boolean)) { await p.evaluate(SITE === "basketball" ? x => go(x) : x => navGo(...x.split(" ")), pg).catch(() => errs++); await sleep(4000) } await sleep(SETTLE); pages = await low3(p) }
     await p.goto(url + "&b=2", { waitUntil: "domcontentloaded", timeout: 90000 }); const ok2 = await ready(); await sleep(SETTLE); const back = await low3(p);
     const missed = [...miss, ...[...(v.empty || []), ...(v.fn || []).map(x => x[0])].filter(x => !hit.has(x))];
-    return { opened, pages, back, ok: ok && ok2, errs, missed } } finally { await browser.close().catch(() => { }); await sleep(1500) } }
+    return { opened, pages, back, ok: ok && ok2, errs, missed, walk } } finally { await browser.close().catch(() => { }); await sleep(1500) } }
 
 log(`${SITE} · ${BR} · ${RUNS} runs · settle ${SETTLE / 1000} s${E.PAGES ? " · pages: " + E.PAGES : ""} · ${H}`);
-const R = Object.fromEntries(want.map(w => [w, []]));
+const R = Object.fromEntries(want.map(w => [w, []])), ERRS = {};
+/* (Dec 18) the job's first browser reads high (run 50295308869: 555 MB against 503 to 507 after it), so one as-is sample is taken first and thrown away */
+{ const w = await sample("as-is").catch(e => ({ err: e.message })); log(`warm-up (not counted)        ${w.err ? "FAILED " + w.err : `opened ${MB(w.opened).padStart(5)} MB · came back ${MB(w.back).padStart(5)}`}`); for (const k in ERRS) delete ERRS[k] }
 for (let r = 0; r < RUNS; r++) for (let i = 0; i < want.length; i++) { const w = want[(i + r) % want.length]; let s; try { s = await sample(w) } catch (e) { s = { err: String(e.message).slice(0, 120) } }
   R[w].push(s); log(`run ${r + 1} ${w.padEnd(30)} ${s.err ? "FAILED " + s.err : `opened ${MB(s.opened).padStart(5)} MB${s.pages != null ? ` · after pages ${MB(s.pages).padStart(5)}` : ""} · came back ${MB(s.back).padStart(5)}${s.ok ? "" : " · NOT READY"}${s.errs ? ` · ${s.errs} page errors` : ""}${s.missed.length ? " · MISSED " + s.missed.join(" | ") : ""}`}`) }
 
@@ -95,5 +112,11 @@ const ks = ["opened", ...(E.PAGES ? ["pages"] : []), "back"], NAME = { opened: "
 const T = [`### ${SITE} · ${BR} · median of ${RUNS} runs, MB · as-is's own spread: ${ks.map(k => NAME[k].toLowerCase() + " " + MB(spread(k))).join(", ")}`, "", `| Variant | ${ks.map(k => NAME[k]).join(" | ")} | Note |`, `|---|${ks.map(() => "---|").join("")}---|`];
 for (const w of want) { const bad = R[w].some(s => s.missed && s.missed.length), nr = R[w].some(s => s.err || !s.ok), pe = Math.max(0, ...R[w].map(s => s.errs || 0));
   T.push(`| ${w} | ${ks.map(k => cell(w, k)).join(" | ")} | ${bad ? "MISSED: numbers mean nothing" : ""}${nr ? " some runs failed or not ready" : ""}${pe ? ` up to ${pe} page errors` : ""} |`) }
+T.push("", "Script errors on the page (all samples): " + (Object.keys(ERRS).length ? "" : "none")); for (const [m, n] of Object.entries(ERRS).sort((a, b) => b[1] - a[1])) T.push(`- ${n}× ${m}`);
+let WALKS = []; if (E.WALK) { const w = await sample("as-is", true).catch(e => ({ err: e.message })); if (w.err) log("walk FAILED " + w.err); else WALKS.push(w) }
+for (const [i, s] of WALKS.entries()) if (s.walk && s.walk.length) { const W = s.walk, top = W.slice().sort((a, b) => b.d - a.d).slice(0, 15), most = W.reduce((a, b) => b.m > a.m ? b : a);
+  T.push("", `#### as-is, its own sample (not counted above): every page once, each read after a clean-up · opened ${MB(s.opened)} MB → the most ${MB(most.m)} (${most.pg}) → after the last page ${MB(W[W.length - 1].m)} → 2 minutes still ${MB(W.idle)}`, "", "| Page | Added (MB) | Tab after (MB) | Elements |", "|---|---|---|---|");
+  for (const w of top) T.push(`| ${w.pg} | ${w.d > 0 ? "+" : ""}${MB(w.d)} | ${MB(w.m)} | ${w.el} |`);
+  log(`walk: ` + W.map(w => `${w.pg} ${MB(w.m)}`).join(" · ")) }
 log(""); for (const l of T) log(l);
 if (E.GITHUB_STEP_SUMMARY) appendFileSync(E.GITHUB_STEP_SUMMARY, T.join("\n") + "\n\n```\n" + OUT.slice(0, -T.length - 1).join("\n") + "\n```\n");

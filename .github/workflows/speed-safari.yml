@@ -21,6 +21,11 @@ on:
       runs:
         default: "4"
         type: string
+      walk:
+        description: "also visit every page once on as-is, read after a clean-up each (Dec 18)"
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
       pages:
         description: "pages to visit after opening, e.g. 'col PLAYERS board' (football) or 'BOARD' (basketball); empty = none"
         default: ""
@@ -52,4 +57,5 @@ jobs:
           VARIANTS: ${{ github.event.inputs.variants }}
           RUNS: ${{ github.event.inputs.runs || '4' }}
           PAGES: ${{ github.event.inputs.pages }}
+          WALK: ${{ github.event.inputs.walk == 'yes' && '1' || '' }}
         run: set -o pipefail; node job/safaritest.mjs | tee out.txt

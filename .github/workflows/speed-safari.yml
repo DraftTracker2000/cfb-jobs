@@ -27,7 +27,11 @@ on:
         type: choice
         options: ["no", "yes"]
       pages:
-        description: "pages to visit after opening, e.g. 'col PLAYERS board' (football) or 'BOARD' (basketball); empty = none"
+        description: "football: pages to visit after opening, split by ;  e.g. 'col PLAYERS board;col PLAYERS map'; empty = none"
+        default: ""
+        type: string
+      bbpages:
+        description: "basketball: pages to visit after opening, split by ;  e.g. 'BOARD;NMAP'; empty = none (Dec 18)"
         default: ""
         type: string
 permissions:
@@ -56,6 +60,7 @@ jobs:
           SITE: ${{ matrix.site }}
           VARIANTS: ${{ github.event.inputs.variants }}
           RUNS: ${{ github.event.inputs.runs || '4' }}
-          PAGES: ${{ github.event.inputs.pages }}
+          FB_PAGES: ${{ github.event.inputs.pages }}
+          BB_PAGES: ${{ github.event.inputs.bbpages }}
           WALK: ${{ github.event.inputs.walk == 'yes' && '1' || '' }}
         run: set -o pipefail; node job/safaritest.mjs | tee out.txt

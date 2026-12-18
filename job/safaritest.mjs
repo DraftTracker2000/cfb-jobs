@@ -10,12 +10,12 @@
    A variant whose change didn't find its line in today's code is marked MISSED and its numbers mean nothing.
    WALK=1 (Dec 18): one more as-is sample, not counted, that visits every page in the menu once, read after a clean-up each, then 2 minutes still; the pages that leave the most behind are listed.
    Env: JOB_TOKEN · SITE football|basketball · BROWSER webkit|chromium · VARIANTS comma list (default: all for the site) · RUNS (4) ·
-        SETTLE seconds (20) · PAGES "col PLAYERS board;col TEAMS stand" (football) or "BOARD;CROT" (basketball) ·
+        SETTLE seconds (20) · PAGES (or FB_PAGES / BB_PAGES, one per site, from the job) "col PLAYERS board;col TEAMS stand" (football) or "BOARD;CROT" (basketball) ·
         local test only: SESSION_TOKEN (skip the probe sign-in), FOOTBALL_URL / HOOPS_URL, AUDIT_DIR (the recorded copy's CDN files) */
 import { chromium, webkit } from "playwright";
 import { readFileSync, readdirSync, existsSync, appendFileSync } from "node:fs";
 
-const E = process.env, SITE = E.SITE || "football", BR = E.BROWSER || "webkit", RUNS = +E.RUNS || 4, SETTLE = (+E.SETTLE || 20) * 1000;
+const E = process.env, PAGES = E.PAGES || (( E.SITE || "football") === "basketball" ? E.BB_PAGES : E.FB_PAGES) || "", SITE = E.SITE || "football", BR = E.BROWSER || "webkit", RUNS = +E.RUNS || 4, SETTLE = (+E.SETTLE || 20) * 1000;
 const F = (E.FOOTBALL_URL || "https://mycfbbigboard.com").replace(/\/+$/, ""), H = SITE === "basketball" ? (E.HOOPS_URL || "https://mycbbbigboard.com").replace(/\/+$/, "") : F;
 const MB = b => (b / 1048576).toFixed(0), med = a => { const s = a.filter(x => x != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const OUT = []; const log = (...a) => { const l = a.join(" "); OUT.push(l); console.log(l) };
@@ -24,6 +24,11 @@ const CSS_NOFX = "*,*::before,*::after{box-shadow:none!important;text-shadow:non
 /* (Dec 18) the boards pin their header cells and first columns (position: sticky): 103 pinned cells on the college Players board, 42 on Leaders.
    Safari's engine keeps a pinned part on a layer of its own, so this turns pinning off (the table scrolls as one) */
 const CSS_NOSTICKY = "th,td{position:static!important}";
+/* (Dec 18) the walk had college Players → map adding 165 MB in Safari's engine (42 in Chrome) and the NBA map 162. Every map page is /from.html in a frame:
+   its base map is held on a layer of its own (will-change:transform), the zoom buttons and tip card blur what's behind them, and the heat dots and chalk
+   use blur filters. The styles reach inside the frame (Playwright's init scripts run in every frame). Use with PAGES that include the map. */
+const CSS_MAP_NOLAYER = ".stage svg.base{will-change:auto!important}";
+const CSS_MAP_NOFX = ".stage,.stage *,.zbtn,.tip{filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;mix-blend-mode:normal!important}";
 const CSS_NOANIM = "*,*::before,*::after{animation:none!important;transition:none!important}";
 const style = css => `document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=${JSON.stringify(css)};document.head.appendChild(s)});`;
 /* edit: [file pattern, find, replace] (find must be in the file, or the variant is MISSED) · empty: file patterns answered with nothing · init: code before the page's own
@@ -38,6 +43,9 @@ const V = {
     "no teams pack (B's part)": { edit: [["/api/app\\.js", "classification=fbs`),teamLoad().catch(()=>null)]).then(([G])", "classification=fbs`),null]).then(([G])"], ["/assets/nav2\\.js", 'if (typeof teamLoad === "function") teamLoad()', "void 0"]] },
     "no stat of the day (C's part)": { edit: [["/assets/nav2\\.js", "async function sotdCol() {", "async function sotdCol() { return null;"]] },
     "no look sheet": { empty: ["/assets/nlook\\.css"] },
+    "map: no own layer": { init: style(CSS_MAP_NOLAYER) },
+    "map: no glows or blurs": { init: style(CSS_MAP_NOFX) },
+    "no map": { empty: ["^/(lab/)?from\\.html$"] },
     "no data at all": { nodata: true },
   },
   basketball: {
@@ -48,6 +56,9 @@ const V = {
     "no pinned columns": { init: style(CSS_NOSTICKY) },
     "no new menu": { empty: ["/assets/nav2\\.js", "/cbb/nav2-bb\\.js"] },
     "no look sheet": { empty: ["/cbb/nlook\\.css"] },
+    "map: no own layer": { init: style(CSS_MAP_NOLAYER) },
+    "map: no glows or blurs": { init: style(CSS_MAP_NOFX) },
+    "no map": { empty: ["^/(lab/)?from\\.html$"] },
     "no data at all": { nodata: true },
   } }[SITE];
 const want = (E.VARIANTS || Object.keys(V).join(",")).split(",").map(s => s.trim()).filter(Boolean);
@@ -94,12 +105,12 @@ async function sample(name, doWalk) {
         for (let j = 0; j < 2; j++) { await p.requestGC().catch(() => { }); await sleep(400) } const m = procMem(), el = await p.evaluate(() => document.getElementsByTagName("*").length).catch(() => 0);
         walk.push({ pg: g.v || [g.lg, g.sec, g.chip].filter(Boolean).join(" "), m, d: m - last, el }); last = m }
       await sleep(120000); walk.idle = await low3(p) }
-    let pages = null; if (E.PAGES) { for (const pg of E.PAGES.split(";").map(s => s.trim()).filter(Boolean)) { await p.evaluate(SITE === "basketball" ? x => go(x) : x => navGo(...x.split(" ")), pg).catch(() => errs++); await sleep(4000) } await sleep(SETTLE); pages = await low3(p) }
+    let pages = null; if (PAGES) { for (const pg of PAGES.split(";").map(s => s.trim()).filter(Boolean)) { await p.evaluate(SITE === "basketball" ? x => go(x) : x => navGo(...x.split(" ")), pg).catch(() => errs++); await sleep(4000) } await sleep(SETTLE); pages = await low3(p) }
     await p.goto(url + "&b=2", { waitUntil: "domcontentloaded", timeout: 90000 }); const ok2 = await ready(); await sleep(SETTLE); const back = await low3(p);
     const missed = [...miss, ...[...(v.empty || []), ...(v.fn || []).map(x => x[0])].filter(x => !hit.has(x))];
     return { opened, pages, back, ok: ok && ok2, errs, missed, walk } } finally { await browser.close().catch(() => { }); await sleep(1500) } }
 
-log(`${SITE} · ${BR} · ${RUNS} runs · settle ${SETTLE / 1000} s${E.PAGES ? " · pages: " + E.PAGES : ""} · ${H}`);
+log(`${SITE} · ${BR} · ${RUNS} runs · settle ${SETTLE / 1000} s${PAGES ? " · pages: " + PAGES : ""} · ${H}`);
 const R = Object.fromEntries(want.map(w => [w, []])), ERRS = {};
 /* (Dec 18) the job's first browser reads high (run 50295308869: 555 MB against 503 to 507 after it), so one as-is sample is taken first and thrown away */
 { const w = await sample("as-is").catch(e => ({ err: e.message })); log(`warm-up (not counted)        ${w.err ? "FAILED " + w.err : `opened ${MB(w.opened).padStart(5)} MB · came back ${MB(w.back).padStart(5)}`}`); for (const k in ERRS) delete ERRS[k] }
@@ -108,7 +119,7 @@ for (let r = 0; r < RUNS; r++) for (let i = 0; i < want.length; i++) { const w =
 
 const col = (w, k) => R[w].filter(s => !s.err).map(s => s[k]), base = k => med(col("as-is", k)), spread = k => { const a = col("as-is", k); return a.length ? Math.max(...a) - Math.min(...a) : 0 };
 const cell = (w, k) => { const m = med(col(w, k)); if (m == null) return "–"; if (w === "as-is") return `${MB(m)} (${col(w, k).map(MB).join(" · ")})`; const d = m - base(k); return `${MB(m)} · ${d > 0 ? "+" : ""}${MB(d)}${Math.abs(d) <= spread(k) ? " (within as-is's own spread)" : ""}` };
-const ks = ["opened", ...(E.PAGES ? ["pages"] : []), "back"], NAME = { opened: "Opened", pages: "After pages", back: "Came back" };
+const ks = ["opened", ...(PAGES ? ["pages"] : []), "back"], NAME = { opened: "Opened", pages: "After pages", back: "Came back" };
 const T = [`### ${SITE} · ${BR} · median of ${RUNS} runs, MB · as-is's own spread: ${ks.map(k => NAME[k].toLowerCase() + " " + MB(spread(k))).join(", ")}`, "", `| Variant | ${ks.map(k => NAME[k]).join(" | ")} | Note |`, `|---|${ks.map(() => "---|").join("")}---|`];
 for (const w of want) { const bad = R[w].some(s => s.missed && s.missed.length), nr = R[w].some(s => s.err || !s.ok), pe = Math.max(0, ...R[w].map(s => s.errs || 0));
   T.push(`| ${w} | ${ks.map(k => cell(w, k)).join(" | ")} | ${bad ? "MISSED: numbers mean nothing" : ""}${nr ? " some runs failed or not ready" : ""}${pe ? ` up to ${pe} page errors` : ""} |`) }

@@ -1587,4 +1587,7 @@ for(const d of Object.keys(j.days).sort())console.log("CFBDCALLS "+JSON.stringif
   /* Dec 19 (read only, the OG): the 1:50 pm push is what members get — football has the 6-game rule, basketball's What to expect waits for its box */
   { name: "push1219fb", page: "/", ready: "body", widths: [1280], settle: 20000, run: `return {ok:typeof huntDtGames==="function",fn:typeof huntDtGames}` },
   { name: "push1219bb", page: "/cbb/", ready: "body", widths: [1280], settle: 20000, run: `return {ok:typeof toolPT==="function"&&/toolPT\\.gen/.test(String(toolPT)),fn:typeof toolPT}` },
+  /* Dec 19 (read only, the OG): our saved pick for Iowa at Tennessee (CFP first round) */
+  { name: "cfbpickiowa", node: `const H={headers:{Authorization:"Bearer "+TOKEN}};const r=await fetch(SITE+"/api/pack/p2026_cfbpicks",H);if(!r.ok)return {status:r.status};const j=await r.json();const g=j.g||{};const hit=Object.entries(g).filter(([k,v])=>/Iowa/.test(JSON.stringify(v))&&/Tennessee/.test(JSON.stringify(v)));
+console.log("PICKS keys "+Object.keys(g).length+" sample "+JSON.stringify(Object.entries(g).slice(-2)));for(const h of hit)console.log("PICKIOWA "+JSON.stringify(h));return {n:Object.keys(g).length,hits:hit.length}` },
 ];

@@ -1584,4 +1584,7 @@ return {ok:P.length>3000,players:P.length,byGrp:["O","D","L"].map(k=>k+":"+P.fil
   /* Dec 19 (read only, the OG for the Data Fixer's job 1): the CFBD/CBBD calls by day, endpoint and caller, 14 days — one line per day, JSON */
   { name: "cfbdcalls14", node: `const r=await fetch(SITE+"/api/admin/cfbd-calls?days=14",{headers:{Authorization:"Bearer "+(process.env.JOB_TOKEN||TOKEN)}});if(!r.ok)return {status:r.status};const j=await r.json();
 for(const d of Object.keys(j.days).sort())console.log("CFBDCALLS "+JSON.stringify({day:d,...j.days[d]}));return {from:j.from,days:Object.keys(j.days).length,total:Object.values(j.days).reduce((a,d)=>a+d.total,0)}` },
+  /* Dec 19 (read only, the OG): the 1:50 pm push is what members get — football has the 6-game rule, basketball's What to expect waits for its box */
+  { name: "push1219fb", page: "/", widths: [1280], settle: 6000, run: `return {ok:typeof huntDtGames==="function",fn:typeof huntDtGames}` },
+  { name: "push1219bb", page: "/cbb/", widths: [1280], settle: 6000, run: `return {ok:typeof toolPT==="function"&&/toolPT\\.gen/.test(String(toolPT)),fn:typeof toolPT}` },
 ];

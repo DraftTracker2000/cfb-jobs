@@ -29,6 +29,12 @@ const CSS_NOSTICKY = "th,td{position:static!important}";
    use blur filters. The styles reach inside the frame (Playwright's init scripts run in every frame). Use with PAGES that include the map. */
 const CSS_MAP_NOLAYER = ".stage svg.base{will-change:auto!important}";
 const CSS_MAP_NOFX = ".stage,.stage *,.zbtn,.tip{filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;mix-blend-mode:normal!important}";
+/* (Dec 18, run 50384270591) the map costs 208 MB (football, after the Players board) and 180 (NBA) in Safari's engine; its own layer and blurs explain at most 42.
+   Next split: drawing (the map's SVGs hidden, its script and data still load), size (the frame held to 600 px), and the work after its files arrive (the town list answered empty: the map then says "The map didn't load" and stops, so this one is the
+   frame, d3 and the files alone; checked in Chrome: as-is 379, stops 306, no map 300), and the detailed world map (countries-50m, 756 KB, loads at
+   open although it is meant for zooming in; answered empty, the map keeps the coarse one). */
+const CSS_MAP_NODRAW = ".stage svg{display:none!important}";
+const CSS_MAP_SHORT = "iframe.pmap{height:600px!important}";
 const CSS_NOANIM = "*,*::before,*::after{animation:none!important;transition:none!important}";
 const style = css => `document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=${JSON.stringify(css)};document.head.appendChild(s)});`;
 /* edit: [file pattern, find, replace] (find must be in the file, or the variant is MISSED) · empty: file patterns answered with nothing · init: code before the page's own
@@ -46,6 +52,10 @@ const V = {
     "map: no own layer": { init: style(CSS_MAP_NOLAYER) },
     "map: no glows or blurs": { init: style(CSS_MAP_NOFX) },
     "no map": { empty: ["^/(lab/)?from\\.html$"] },
+    "map: not drawn": { init: style(CSS_MAP_NODRAW) },
+    "map: short frame": { init: style(CSS_MAP_SHORT) },
+    "map: stops after its files": { empty: ["^/data/us-towns\\.json$"] },
+    "map: coarse world only": { empty: ["/world-atlas@[^/]+/countries-50m\\.json$"] },
     "no data at all": { nodata: true },
   },
   basketball: {
@@ -59,6 +69,10 @@ const V = {
     "map: no own layer": { init: style(CSS_MAP_NOLAYER) },
     "map: no glows or blurs": { init: style(CSS_MAP_NOFX) },
     "no map": { empty: ["^/(lab/)?from\\.html$"] },
+    "map: not drawn": { init: style(CSS_MAP_NODRAW) },
+    "map: short frame": { init: style(CSS_MAP_SHORT) },
+    "map: stops after its files": { empty: ["^/data/us-towns\\.json$"] },
+    "map: coarse world only": { empty: ["/world-atlas@[^/]+/countries-50m\\.json$"] },
     "no data at all": { nodata: true },
   } }[SITE];
 const want = (E.VARIANTS || Object.keys(V).join(",")).split(",").map(s => s.trim()).filter(Boolean);

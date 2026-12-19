@@ -1582,6 +1582,6 @@ for(const m of ["today","share","calib"])for(const [lab,ys] of [["2017-20",[2017
 const top10=m=>M[m][2025].slice(0,10).map(x=>x.n+" "+x.grp+(x.pk?" #"+x.pk:" UD")).join(", ");
 return {ok:P.length>3000,players:P.length,byGrp:["O","D","L"].map(k=>k+":"+P.filter(x=>x.grp===k).length).join(" "),dgCheck:agree+" of "+chk.length+" within 1",res,top10_2025:{today:top10("today"),calib:top10("calib")}}` },
   /* Dec 19 (read only, the OG for the Data Fixer's job 1): the CFBD/CBBD calls by day, endpoint and caller, 14 days — one line per day, JSON */
-  { name: "cfbdcalls14", node: `const r=await fetch(SITE+"/api/admin/cfbd-calls?days=14",{headers:{Authorization:"Bearer "+TOKEN}});if(!r.ok)return {status:r.status};const j=await r.json();
+  { name: "cfbdcalls14", node: `const r=await fetch(SITE+"/api/admin/cfbd-calls?days=14",{headers:{Authorization:"Bearer "+(process.env.JOB_TOKEN||TOKEN)}});if(!r.ok)return {status:r.status};const j=await r.json();
 for(const d of Object.keys(j.days).sort())console.log("CFBDCALLS "+JSON.stringify({day:d,...j.days[d]}));return {from:j.from,days:Object.keys(j.days).length,total:Object.values(j.days).reduce((a,d)=>a+d.total,0)}` },
 ];

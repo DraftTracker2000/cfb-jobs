@@ -44,3 +44,35 @@ export function rejudge(BT, rows, sidOf) {
     const K = beatKeep(BEAT_T.cbb, BEAT_T.max, x[0], x[1], b.sp, b.ou, { s0: b.sp != null ? st(x[0] - x[1], -b.sp) : 0, s1: b.s1, t0: b.ou != null ? st(x[0] + x[1], b.ou) : 0, t1: b.t1 });
     if (!K) { delete BT.b[gid]; out++; continue } delete b.w; Object.assign(b, K, { h2: x[0], a2: x[1] }); kept++ }
   BT.v = BEATS_V; return { kept, out, wait } }
+/* WHAT COULD'VE BEEN (Dec 19 — the owner, 4:23 pm: "yeah i’d want a what could’ve been section"; 5:28 pm, his rule "the recommended"): the side that
+   lost against the line took the game's last shot (free throws too) or made its last turnover, behind or tied just before it, within 3 of covering.
+   BT.w = { gameId: { d, h, a, hs, as, sp, t: 1 home / 0 away had the ball, m: that side's margin just before } }; BT.wc = { gameId: 1 } for each
+   finished game with a line that has been looked at, so it's judged once. */
+export const WCB_TO = /turnover|traveling|offensive foul|bad pass|lost ball|out of bounds|shot clock|3-second|double dribble|kicked ball|backcourt|palming|offensive charge/i;
+/* the rule on a game with a line: hasHome, the home lead just before → the row or null */
+export function wcbHit(g, hasHome, lead) { const sp = g && g.ln ? g.ln.sp : null; if (sp == null || g.hs == null || g.as == null || lead == null) return null;
+  const m = hasHome ? lead : -lead, fin = hasHome ? g.hs - g.as : g.as - g.hs, ln = hasHome ? sp : -sp; if (m > 0 || fin + ln >= 0) return null; const need = -(m + ln);
+  return need > 0 && need <= 3 ? { d: String(g.d || "").slice(0, 10), h: g.h, a: g.a, hs: +g.hs, as: +g.as, sp, t: hasHome ? 1 : 0, m } : null }
+/* from CBBD's plays (the play-by-play pass, new finished games): the last shot or turnover and the score on the play before it */
+export function wcbOf(g, plays) {
+  if (!g || !g.ln || g.ln.sp == null || g.hs == null || g.as == null) return { seen: 0 };
+  const L = (plays || []).filter(p => p.period >= 1).sort((a, b) => a.period - b.period || (+b.secondsRemaining || 0) - (+a.secondsRemaining || 0) || (a.id || 0) - (b.id || 0));
+  if (L.length < 20) return { seen: 0 }; const z = L[L.length - 1]; if (+z.homeScore !== +g.hs || +z.awayScore !== +g.as) return { seen: 0 };
+  let i = L.length - 1; while (i >= 0 && !(L[i].isHomeTeam != null && (L[i].shootingPlay || L[i].shotInfo || /Turnover/i.test(L[i].playType || "")))) i--;
+  if (i < 0) return { seen: 1, w: null }; const lead = i > 0 ? (+L[i - 1].homeScore || 0) - (+L[i - 1].awayScore || 0) : 0;
+  return { seen: 1, w: wcbHit(g, !!L[i].isHomeTeam, lead) } }
+/* this season so far, from the open play file (no CBBD calls). rows: [{ game_id, game_play_number, type_text, team_id, home_team_id, shooting_play,
+   home_score, away_score }] (ESPN ids); sidOf: our game id → ESPN's. At neutral sites ESPN and CBBD can name opposite home teams: the final says
+   which way round, and a game whose file doesn't end on our final is left to be looked at again. */
+export function wcbFill(BT, rows, GBY, sidOf) { BT.w = BT.w || {}; BT.wc = BT.wc || {};
+  const E = {}; for (const r of rows || []) (E[String(r.game_id)] = E[String(r.game_id)] || []).push(r);
+  let looked = 0, hits = 0; for (const [gid, g] of Object.entries(GBY)) { if (BT.wc[gid] || !g || !g.ln || g.ln.sp == null || g.hs == null || g.as == null) continue;
+    const gone = Date.parse(g.d) < Date.now() - 10 * 864e5;   /* a game the file still can't match after 10 days is let go, so the file isn't read every run for it */
+    const R = E[String(sidOf[gid])]; if (!R || R.length < 20) { if (gone) BT.wc[gid] = 2; continue } R.sort((a, b) => +a.game_play_number - +b.game_play_number);
+    let fh = 0, fa = 0; for (const r of R) { fh = Math.max(fh, +r.home_score || 0); fa = Math.max(fa, +r.away_score || 0) }
+    const flip = fh === +g.hs && fa === +g.as ? false : fh === +g.as && fa === +g.hs ? true : null; if (flip === null) { if (gone) BT.wc[gid] = 2; continue }
+    let i = R.length - 1; while (i >= 0 && !(R[i].team_id != null && String(R[i].team_id) !== "NA" && (R[i].shooting_play === true || R[i].shooting_play === "true" || WCB_TO.test(R[i].type_text || "")))) i--;
+    BT.wc[gid] = 1; looked++; if (i < 0) continue;
+    const eh = String(R[i].team_id) === String(R[i].home_team_id), lead = i > 0 ? (+R[i - 1].home_score || 0) - (+R[i - 1].away_score || 0) : 0;
+    const w = wcbHit(g, flip ? !eh : eh, flip ? -lead : lead); if (w) { BT.w[gid] = w; hits++ } }
+  return { looked, hits } }

@@ -201,6 +201,8 @@ export async function* csvStream(chunks) {
 /* one season's play-by-play → { games, avg, teams: { ABBR: { o, d, cl:[w,l] } }, series: [[date, home, away, hs, as]] } (regular season) */
 /* the home side's lead before a made shot: take its points back off the shooter's side (pts 0 = a miss). Shared with college's job/cbb.mjs */
 export const beforeShot = (lead, byHome, pts) => lead - (byHome ? pts : -pts);
+/* a turnover row in ESPN's play file (type_text), for the last possession */
+export const WCB_TO = /turnover|traveling|offensive foul|bad pass|lost ball|out of bounds|shot clock|3-second|double dribble|kicked ball|backcourt|palming|offensive charge/i;
 export async function nbaPbpSummary(rows) {
   let I = null; const G = {}, T = {}, avg = NBA_ZONES.map(() => [0, 0]), PL = {};
   /* on the floor (Oct 12 — the owner: the "where opponents shot with him on" court chart on the NBA defense tab, like college): the file has
@@ -236,14 +238,17 @@ export async function nbaPbpSummary(rows) {
   const team = ab => T[ab] = T[ab] || { o: NBA_ZONES.map(() => [0, 0]), d: NBA_ZONES.map(() => [0, 0]), cl: [0, 0] };
   for await (const f of rows) {
     if (!I) { const ix = n => f.indexOf(n); I = { st: ix("season_type"), gid: ix("game_id"), ha: ix("home_team_abbrev"), aa: ix("away_team_abbrev"), hid: ix("home_team_id"), tid: ix("team_id"), hs: ix("home_score"), as: ix("away_score"), per: ix("period_number"), rem: ix("start_game_seconds_remaining") >= 0 ? ix("start_game_seconds_remaining") : ix("end_game_seconds_remaining"),   /* the play's own clock (Dec 15, data audit #49): the end_ column is the next play's time, so shots just before 5:00 counted as clutch */
-      sh: ix("shooting_play"), sc: ix("scoring_play"), pa: ix("points_attempted"), a1: ix("athlete_id_1"), a2: ix("athlete_id_2"), x: ix("coordinate_x_raw"), y: ix("coordinate_y_raw"), dt: ix("game_date"), ty: ix("type_id") };
+      sh: ix("shooting_play"), sc: ix("scoring_play"), pa: ix("points_attempted"), tt: ix("type_text"), a1: ix("athlete_id_1"), a2: ix("athlete_id_2"), x: ix("coordinate_x_raw"), y: ix("coordinate_y_raw"), dt: ix("game_date"), ty: ix("type_id") };
       if (I.gid < 0 || I.x < 0 || I.pa < 0) throw new Error("NBA play-by-play columns changed: " + f.slice(0, 25).join(",")); continue }
     if (f[I.st] !== "2") continue;
     if (f[I.gid] !== gId) { if (gRows.length) onCourt(gRows); gRows = []; gId = f[I.gid] } gRows.push(f);
     const ha = f[I.ha], aa = f[I.aa]; if (!ha || !aa) continue;
     const g = G[f[I.gid]] = G[f[I.gid]] || { h: ha, a: aa, d: f[I.dt], hs: 0, as: 0, cl: false };
     const hs = +f[I.hs] || 0, as = +f[I.as] || 0; if (hs > g.hs) g.hs = hs; if (as > g.as) g.as = as;
-    const per = +f[I.per] || 0; if (per >= 4 && +f[I.rem] <= 300 && Math.abs(hs - as) <= 5) g.cl = true;   /* Oct 26 review: every overtime game counted as close; within 5 in OT too (as NBA.com's clutch) */
+    const per = +f[I.per] || 0; if (per >= 4 && +f[I.rem] <= 300 && Math.abs(hs - as) <= 5) g.cl = true;
+    /* What could've been (Dec 19 — the owner's rule, 5:28 pm, "the recommended"): the game's last shot (free throws too) or turnover — the side that
+       had the ball at the end — and the home lead just before it: lp = [1 home / 0 away, home lead] */
+    if (f[I.tid] && (f[I.sh] === "true" || (I.tt >= 0 && WCB_TO.test(f[I.tt])))) { const byH = f[I.tid] === f[I.hid]; g.lp = [byH ? 1 : 0, beforeShot(hs - as, byH, f[I.sh] === "true" && f[I.sc] === "true" ? +f[I.pa] || 0 : 0)] }   /* Oct 26 review: every overtime game counted as close; within 5 in OT too (as NBA.com's clutch) */
     if (f[I.sh] !== "true") continue; const pts = +f[I.pa];
     const off0 = f[I.tid] === f[I.hid] ? ha : aa, made0 = f[I.sc] === "true", clutch = per >= 4 && +f[I.rem] <= 300 && Math.abs(beforeShot(hs - as, off0 === ha, made0 ? pts : 0)) <= 5;   /* the score before the shot: the row's score already has a made one in it (Dec 15, data audit #49) */
     const S1 = I.a1 >= 0 ? pl(f[I.a1], off0) : null;
@@ -260,7 +265,8 @@ export async function nbaPbpSummary(rows) {
     if (g.cl) { const hw = g.hs > g.as; team(g.h).cl[hw ? 0 : 1]++; team(g.a).cl[hw ? 1 : 0]++ } }
   series.sort((x, y) => x[0].localeCompare(y[0]));
   for (const P of Object.values(PL)) for (const k of ["on", "gt", "co"]) if (P[k]) P[k][0] = Math.round(P[k][0]);
-  return { v: 4, games: series.length, avg, teams: T, series, players: PL };
+  const lp = {}; for (const [id, g] of Object.entries(G)) if (g.lp) lp[id] = g.lp;
+  return { v: 4, games: series.length, avg, teams: T, series, players: PL, lp };
 }
 async function nbaPbpSeason(y, log) {
   const r = await fetch(REL("espn_nba_pbp", `play_by_play_${y}.csv`), { redirect: "follow" }).catch(() => null);
@@ -389,7 +395,7 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
       for (const x of L) { const k = PN[x.defaultPositionId]; if (k) p5[String(x.id)] = k } log(`nba positions (ESPN fantasy ${yy}): ${Object.keys(p5).length}`); break } catch (e) { log("nba positions: " + e.message) } }
   for (const [id, X] of Object.entries(allp)) if (p5[id]) X.p5 = p5[id];
   const leg = nbaLegacyRows(allp);
-  await putPack(`p${S}_cbb-nbagames`, { leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, seriesCols: ["season", "date", "home", "away", "hs", "as"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
+  await putPack(`p${S}_cbb-nbagames`, { leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, seriesCols: ["season", "date", "home", "away", "hs", "as"], wcb: (cur && cur.lp) || null, wcbCols: ["home 1 / away 0 had the ball at the end", "home lead just before"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
   log(`nba games: ${games.length} games, ${Object.keys(T).length} teams`);
   return true;
 }

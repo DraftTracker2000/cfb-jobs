@@ -542,7 +542,7 @@ export async function woBuild(S, log) {
      games' rates × 10 (nflverse's pass_oe on 1st/2nd down, win chance 20–80%, quarters 1–3; 2006 on)]. */
 const HUNT_TM = { OAK: "LV", SD: "LAC", STL: "LA", LAR: "LA", JAC: "JAX" };
 export const HUNT_COLS = ["game_id", "season_type", "posteam", "defteam", "play_type", "pass_attempt", "sack", "qb_spike", "two_point_attempt", "qb_dropback", "epa", "passer_id", "rusher_id", "receiver_id",
-  "qb_hit", "qb_kneel", "qb_scramble", "complete_pass", "yards_gained", "pass_touchdown", "air_yards", "down", "ydstogo", "yardline_100", "score_differential", "wp", "qtr", "game_seconds_remaining", "pass_oe", "rush_touchdown"];
+  "qb_hit", "qb_kneel", "qb_scramble", "complete_pass", "yards_gained", "pass_touchdown", "air_yards", "down", "ydstogo", "yardline_100", "score_differential", "wp", "qtr", "game_seconds_remaining", "pass_oe", "rush_touchdown", "desc", "receiver", "rusher"];
 export const HUNT_DT = ["rb", "te", "ay", "ru", "wr", "sk"];   /* wr, sk (Dec 3 — the owner's pick "WR killer + Sack defense", tested prediction-first: tagged on weeks 1–9, held up in weeks 10–18 in 11 and 12 of 14 seasons) */
 const hb = (o, k) => { const m = o[k] = o[k] || {}; return m };
 export function huntAdd(HX, o) {
@@ -553,7 +553,15 @@ export function huntAdd(HX, o) {
     if (wp != null && wp >= .05 && wp <= .95 && !(q === 4 && gs < 300) && !(q === 2 && gs < 1920) && tg != null && yl != null && sd != null) {
       const yb = tg <= 1 ? 0 : tg <= 2 ? 1 : tg <= 3 ? 2 : tg <= 5 ? 3 : tg <= 10 ? 4 : 5, fb = Math.max(0, Math.min(9, Math.floor(yl / 10))), sb = Math.sign(sd) * (Math.abs(sd) > 8 ? 2 : 1) * (sd === 0 ? 0 : 1);
       const k = yb + "|" + fb + "|" + sb, go = /^(pass|run)$/.test(o.play_type) ? 1 : 0, L = HX.f4L[k] = HX.f4L[k] || [0, 0]; L[0]++; L[1] += go; const T4 = hb(HX.f4, tm), c = T4[k] = T4[k] || [0, 0]; c[0]++; c[1] += go } }
-  if (o.play_type !== "pass" && o.play_type !== "run") return; if (o.two_point_attempt === "1" || o.qb_spike === "1") return;
+  /* (Dec 19; the owner, 12:24 pm: "a lot of times it's in the play by play") injury notes: "LAC-15-L.McConkey was injured during the play",
+     "… has returned to the game", each at his team's last counted play */
+  const note = () => { const d = o.desc || ""; if (!/was injured|has returned/.test(d)) return; for (const m of d.matchAll(/([A-Z]{2,3})-\d+-([A-Za-z][A-Za-z.'\- ]+?) (was injured|has returned)/g)) { const t2 = HUNT_TM[m[1]] || m[1], L = HX.pl[g + "|" + t2]; (HX.inj[g + "|" + t2] = HX.inj[g + "|" + t2] || []).push([L ? L.n - 1 : -1, m[2].trim(), m[3] === "was injured" ? 1 : 0]) } };
+  if ((o.play_type !== "pass" && o.play_type !== "run") || o.two_point_attempt === "1" || o.qb_spike === "1") { note(); return }
+  /* (Dec 19) each offense-game's plays in order, with each target or carry and its receiving points: the top men and early exits for the RB, TE and WR killers */
+  { const L = HX.pl[g + "|" + tm] = HX.pl[g + "|" + tm] || { n: 0, L: [] }, k = L.n++;
+    if (o.play_type === "pass" && o.pass_attempt === "1" && o.sack !== "1" && rc) L.L.push([k, rc, 1, o.complete_pass === "1" ? 1 + .1 * (num(o.yards_gained) || 0) + (o.pass_touchdown === "1" ? 6 : 0) : 0]);
+    else if (o.play_type === "run" && o.qb_scramble !== "1" && ru) L.L.push([k, ru, 0, 0]);
+    if (rc && o.receiver) HX.nm[tm + "|" + o.receiver] = rc; if (ru && o.rusher) HX.nm[tm + "|" + o.rusher] = ru; note() }
   const T = HX.tg[tm] = HX.tg[tm] || {}, seen = x => { const m = T[x] = T[x] || [0, new Set()]; m[1].add(g); return m };
   for (const x of [ps, ru, rc]) if (x) seen(x);
   if (df) HX.gd[g + "|" + tm] = df;
@@ -571,10 +579,35 @@ export function huntOut(HX, POS = {}) {
   const pos = id => { const p = String(POS[id] || "").toUpperCase(); return p === "FB" || p === "HB" ? "RB" : p };
   /* defense styles: one value per defense-game, then each defense's season */
   const DG = {}, dg = (k, def, g, v, w = 1) => { const D = hb(hb(DG, k), def), x = D[g] = D[g] || [0, 0]; x[0] += v; x[1] += w };
-  for (const key in HX.rec) { const [t, id] = key.split("|"), P = pos(id); if (P !== "RB" && P !== "TE" && P !== "WR") continue; const G0 = HX.tg[t] && HX.tg[t][id]; if (!G0) continue; const gs = [...G0[1]], n = gs.length; if (n < 5) continue;
-    const fp = HX.rec[key], tot = gs.reduce((a, g) => a + (fp[g] || 0), 0); for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : P === "TE" ? "te" : "wr", def, g, (fp[g] || 0) - (tot - (fp[g] || 0)) / (n - 1)) } }
-  /* backs who appear in a game without a catch count too (0 points that game) */
-  for (const t in HX.tg) for (const id in HX.tg[t]) { const P = pos(id); if ((P !== "RB" && P !== "TE" && P !== "WR") || HX.rec[t + "|" + id]) continue; const gs = [...HX.tg[t][id][1]]; if (gs.length < 5) continue; for (const g of gs) { const def = HX.gd[g + "|" + t]; if (def) dg(P === "RB" ? "rb" : P === "TE" ? "te" : "wr", def, g, 0) } }
+  /* RB, TE and WR killers on the top man only (Dec 19; the owner, 11:36 and 11:42 am: "killing a backup should never qualify for a tag" · "rb should
+     count for the RB1 … wrs should be viewed one by one", WR1 picked 12:2x pm; tested docs/research/dt-dec19/): each offense-game's RB1, TE1 and WR1
+     = the man at that spot with the most looks (backs: carries + targets; TEs and WRs: targets) in the team's earlier games that season, among the
+     men who had a look in this one (the team's first game: this game's looks). If he leaves early (after his last look the team ran 10+ more plays,
+     he'd have had 5+ more looks at his usual rate, 4+ for a TE, and the next man at his spot, not the WR2, got 1+ more than his own usual; or the play-by-play
+     says he was injured, with no return note or look after it and 20+ of his team's plays left) that man's
+     receiving points from there count for the spot. Value: the spot's receiving PPR against the top man's own average in his other games as a
+     top man, 5+ such games. */
+  { const TG = {}; for (const key in HX.pl) { const [g, t] = key.split("|"); (TG[t] = TG[t] || []).push(g) }
+    const PS = { RB: "rb", TE: "te", WR: "wr" }, slot = [];
+    for (const t in TG) { const gs = TG[t].sort(), cop = {}, ctp = {}, M = {};
+      for (const g of gs) { const X = HX.pl[g + "|" + t], tp = X.n, per = {};
+        for (const [k, id, tg, p] of X.L) { const P = pos(id); if (!PS[P]) continue; const m = per[id] = per[id] || { id, P, op: 0, tg: 0, pts: 0, k1: -1 }; if (P === "RB" || tg) m.op++; if (tg) m.tg++; m.pts += p; m.k1 = k }
+        for (const m of Object.values(per)) { m.cop = cop[m.id] || 0; m.ctp = ctp[m.id] || 0; m.rate = m.ctp > 0 ? m.cop / m.ctp : m.op / (m.k1 + 1); const s2 = M[m.id] = M[m.id] || [0, 0]; s2[0] += m.op; s2[1] += tp }
+        for (const P of ["RB", "TE", "WR"]) { const L = Object.values(per).filter(m => m.P === P).sort((a, b) => b.cop - a.cop || b.op - a.op || (a.id < b.id ? -1 : 1)); if (!L.length) continue; const top = L[0];
+          slot.push({ g, t, P, top, tp, L, skip: P === "WR" && L[1] ? L[1].id : null }) }
+        for (const m of Object.values(per)) { cop[m.id] = m.cop + m.op; ctp[m.id] = m.ctp + tp } }
+      for (const x of slot) if (x.t === t) x.M = M }
+    const V = {}; for (const x of slot) { const { top, tp, L, M, g, t } = x, after = tp - (top.k1 + 1), exp = top.rate * after; let v = top.pts;
+      if (after >= 10 && exp >= (x.P === "TE" ? 4 : 5)) { const R = {}; for (const [k, id, tg, p] of HX.pl[g + "|" + t].L) { if (k <= top.k1 || id === top.id || id === x.skip || pos(id) !== x.P) continue; const q = R[id] = R[id] || [0, 0]; if (x.P === "RB" || tg) q[0]++; q[1] += p }
+        const best = Object.entries(R).sort((a, b) => b[1][0] - a[1][0] || (a[0] < b[0] ? -1 : 1))[0]; if (best) { const s2 = M[best[0]], rexp = s2 && s2[1] ? s2[0] / s2[1] * after : 0; if (best[1][0] - rexp >= 1) { v += best[1][1]; x.out = 1 } } }
+      /* else an injury note: he was hurt, no return note after it, no look after it, and 20+ of his team's plays left → the next man's points from that play */
+      if (!x.out) { const N = (HX.inj[g + "|" + t] || []).filter(n => HX.nm[t + "|" + n[1]] === top.id), w = N.filter(n => n[2]).pop();
+        if (w && !N.some(n => !n[2] && n[0] >= w[0] && N.indexOf(n) > N.indexOf(w)) && top.k1 <= w[0] + 1 && tp - (w[0] + 1) >= 20) { const R = {};
+          for (const [k, id, tg, p] of HX.pl[g + "|" + t].L) { if (k <= w[0] || id === top.id || id === x.skip || pos(id) !== x.P) continue; const q = R[id] = R[id] || [0, 0]; if (x.P === "RB" || tg) q[0]++; q[1] += p }
+          const b2 = Object.entries(R).sort((a, b) => b[1][0] - a[1][0] || (a[0] < b[0] ? -1 : 1))[0]; if (b2) v += b2[1][1] } }
+      (V[t + "|" + top.id + "|" + x.P] = V[t + "|" + top.id + "|" + x.P] || []).push([g, v]) }
+    for (const key in V) { const [t, , P] = key.split("|"), L = V[key], n = L.length; if (n < 5) continue; const tot = L.reduce((a, x) => a + x[1], 0);
+      for (const [g, v] of L) { const def = HX.gd[g + "|" + t]; if (def) dg(PS[P], def, g, v - (tot - v) / (n - 1)) } } }
   for (const key in HX.car) { const [t, id] = key.split("|"); if (pos(id) !== "RB") continue; const C = HX.car[key], gs = Object.keys(C); if (gs.length < 5) continue; const sc = gs.reduce((a, g) => a + C[g][0], 0), sy = gs.reduce((a, g) => a + C[g][1], 0);
     for (const g of gs) { const oc = sc - C[g][0]; if (oc < 40) continue; const def = HX.gd[g + "|" + t]; if (def) dg("ru", def, g, C[g][1] - C[g][0] * (sy - C[g][1]) / oc, C[g][0]) } }
   { const O = {}; for (const k in HX.ay) { const [g, t] = k.split("|"), a = HX.ay[k]; if (a[1] < 12) continue; const o = O[t] = O[t] || [0, 0]; o[0] += a[0]; o[1] += a[1] }
@@ -634,14 +667,14 @@ export function huntY2(YS, BORN = {}, ROOK = {}) {
     out[P] = { all: fit(rows), late: fit(rows.filter(r => r.rk >= mid)), lateFrom: mid, hold: fit(rows.filter(r => r.s >= last - 3)), holdFrom: last - 3 + 1 } }
   return out;
 }
-export const huntNew = () => ({ qg: {}, tg: {}, gd: {}, qp: {}, rec: {}, car: {}, ay: {}, pe: {}, f4: {}, f4L: {}, sk: {} });
+export const huntNew = () => ({ qg: {}, tg: {}, gd: {}, qp: {}, rec: {}, car: {}, ay: {}, pe: {}, f4: {}, f4L: {}, sk: {}, pl: {}, inj: {}, nm: {} });
 export async function huntSeason(S, log, POS) { const t = await get(`pbp/play_by_play_${S}.csv.gz`, log); if (!t) return null; const HX = huntNew(); rows(t, HUNT_COLS, o => huntAdd(HX, o)); return huntOut(HX, POS) }
 /* Seasons built this run (B[season] = huntOut) onto the last pack (H0). For each arrival season s with s − 1 and s both at hand:
    vac[s][team] = [targets the team had in s − 1 from players not on it in s, its targets in s − 1, the five biggest of them [gsis, targets]];
    mv[s] = every WR, TE or RB on one team in s − 1 and another in s (one team each season):
    [gsis, from, to, his share of the old team's targets × 1000, his share of the new team's × 1000, games then, games now, the new team's
    vacated share × 1000]. tg is kept for the last two seasons only (src), so the next run can redo this season's arrivals. */
-export const HUNT_V = 1;
+export const HUNT_V = 2;   /* 2 (Dec 19): RB, TE and WR killers on the top man (huntOut); a plain run leaves the v1 pack alone until an nflhistory run writes every season again */
 /* SRC0 = the job-only pack (p<Y>_nfl-huntsrc: ys[season] = the year-2 table); X = { born, rook } from the players pack. Returns the page's
    pack with y2 = huntY2 re-run on every season on file, and SRC (to write back) — use huntMerge(...).H / .SRC */
 export function huntMerge(H0, B, lastPlayed, POS = {}, SRC0 = null, X = {}) {
@@ -1235,6 +1268,16 @@ export const DST_COLS = ["yds", "sk", "int", "fr", "ff", "saf", "blk", "dtd", "s
    opponent's 37 or closer, second half or overtime, the score within 8, with the game's final (the file's own home_score / away_score: the running total on a
    game's last row was wrong in three old games). The rule is docs/research/patternhunt3/ifkicked.mjs's. text = a season's play-by-play (CSV) */
 export const IFK_COLS = ["coach", "season", "week", "type", "team", "opp", "home", "qtr", "clock", "ytg", "yl", "sd", "cv", "pf", "pa"];
+/* What could've been (Dec 19 — the owner, 4:23 pm: "yeah i’d want a what could’ve been section"; 5:28 pm, his rule "the recommended"): each game's last
+   possession from this season's play file — the drive of its last play from scrimmage (a down 1–4) and the score before that drive's first play.
+   Pack p<Y>_nfl-wcb = { v, at, s, g: { "AWY@HOM|week": [team, home score, away score] } }; the page judges it against the closing line (wcbCheck). */
+export function nflLastPoss(text) { const G = {};
+  rows(text, ["game_id", "week", "home_team", "away_team", "posteam", "down", "fixed_drive", "total_home_score", "total_away_score"], o => {
+    let g = G[o.game_id]; if (!g) g = G[o.game_id] = { k: `${o.away_team}@${o.home_team}|${o.week}`, ph: 0, pa: 0, dr: null, ds: [0, 0], last: null };
+    if (o.fixed_drive !== g.dr) { g.dr = o.fixed_drive; g.ds = [g.ph, g.pa] }
+    if ((num(o.down) || 0) >= 1 && o.posteam && o.posteam !== "NA") g.last = [o.posteam, g.ds[0], g.ds[1]];
+    const h = num(o.total_home_score), a = num(o.total_away_score); if (h != null) g.ph = h; if (a != null) g.pa = a });
+  const out = {}; for (const g of Object.values(G)) if (g.last) out[g.k] = g.last; return out }
 export function ifKicked(S, text) { const out = [];
   rows(text, ["game_id", "season_type", "week", "home_team", "away_team", "home_score", "away_score", "home_coach", "away_coach", "posteam", "down", "play_type", "two_point_attempt", "qtr", "time", "ydstogo", "yardline_100", "score_differential", "fourth_down_converted"], o => {
     if (o.down !== "4" || (o.play_type !== "run" && o.play_type !== "pass") || o.two_point_attempt === "1") return;
@@ -1629,6 +1672,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     const B = await pbp(s, log, POS);
     if (B) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), R = t ? ifKicked(s, t) : []; if (R.length) IFK[s] = R } catch (e) { log(`nfl: ifkicked ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     if (HUNT_ON && B) { try { HUNTB[s] = await huntSeason(s, log, POS) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } }   /* the same file pbp() just read (kept in MEMO) */
+    if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), W = t ? nflLastPoss(t) : null; if (W && Object.keys(W).length) { await put(P("wcb"), { v: 1, at: Date.now(), s, g: W }); log(`nfl: what could've been ${s}: ${Object.keys(W).length} games`) } } catch (e) { log(`nfl: wcb ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     /* the play-by-play bonuses onto each game log, then the logs are written */
     if (L) { const BN = (B && B.bon) || {}, at = LOG_COLS.indexOf("ptd40"); let nb = 0; for (const id in L.p) { const m = BN[id]; if (!m) continue; for (const row of L.p[id]) { const x = m[row[2]]; if (x) { for (let i = 0; i < BON_N; i++) row[at + i] = x[i]; nb++ } } }
       if (B) delete B.bon; log(`nfl: logs ${s}: bonuses on ${nb} player-games`); await put(P("logs-" + s), L) }

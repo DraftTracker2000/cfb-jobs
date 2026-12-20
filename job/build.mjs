@@ -446,6 +446,16 @@ async function main() {
     await api("POST", "/api/job/report", { body: { kind: "look", ok: L.ok, message: lookMsg(L), detail: L } });
     /* Oct 11: also put the result on the run itself, so it can be read from GitHub without opening the site */
     console.log(`::${L.ok ? "notice" : "warning"} title=look ${PAGE}::${lookMsg(L).replace(/[\r\n]+/g, " ")}`); return }
+  /* (Dec 19; the owner, 8:49 am: "we should just be pulling new data and game data") a catch-up with no FBS game started since 12 hours before
+     the last one (p<Y>_rcv's time, written by every catch-up and weekly run) stops here: one call. Without that time, or the game list, it runs as before */
+  if (SUNDAY_CATCHUP) { try { const now = new Date(), season = now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+      const ixr = await fetch(SITE + "/api/pack-index", { headers: { Authorization: "Bearer " + sess.token } }), ix = ixr.ok ? (await ixr.json()).packs : null, last = ix && ix[`p${season}_rcv`] && ix[`p${season}_rcv`].at;
+      const r = last ? await fetch(SITE + "/api/cfbd?path=" + encodeURIComponent(`/games?year=${season}&seasonType=both&classification=fbs`), { headers: { Authorization: "Bearer " + sess.token } }) : null;
+      const G = r && r.ok ? await r.json() : null;
+      if (Array.isArray(G) && G.length) { const since = last - 432e5, fresh = G.filter(g => g.completed && Date.parse(g.startDate) > since);
+        if (!fresh.length) { const msg = `catch-up skipped: no FBS game finished since the last one (${new Date(last).toISOString().slice(0, 16)} UTC)`; console.log(`::notice title=catch-up::${msg}`); await report(true, msg); return }
+        console.log(`::notice title=catch-up::${fresh.length} FBS game${fresh.length === 1 ? "" : "s"} since the last one: ${fresh.slice(0, 8).map(g => `${g.awayTeam} at ${g.homeTeam}`).join(", ")}${fresh.length > 8 ? " …" : ""}`) } }
+    catch (e) { console.log("catch-up check: " + e.message + " (runs as before)") } }
   /* college coaches' 4th-down calls this season (Nov 16, job/colcalls.mjs): Sunday catch-ups and the weekly run; never fails the run */
   if (SUNDAY_CATCHUP || MODE === "weekly") { try { const now = new Date(), season = now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
       const { colCallsSeason } = await import("./colcalls.mjs"); const R = await colCallsSeason({ site: SITE, token: sess.token, api, season });

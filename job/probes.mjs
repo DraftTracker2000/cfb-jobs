@@ -1590,4 +1590,8 @@ for(const d of Object.keys(j.days).sort())console.log("CFBDCALLS "+JSON.stringif
   /* Dec 19 (read only, the OG): our saved pick for Iowa at Tennessee (CFP first round) */
   { name: "cfbpickiowa", node: `const H={headers:{Authorization:"Bearer "+TOKEN}};const r=await fetch(SITE+"/api/pack/p2026_cfbpicks",H);if(!r.ok)return {status:r.status};const j=await r.json();const g=j.g||{};const hit=Object.entries(g).filter(([k,v])=>/Iowa/.test(JSON.stringify(v))&&/Tennessee/.test(JSON.stringify(v)));
 console.log("PICKS keys "+Object.keys(g).length+" sample "+JSON.stringify(Object.entries(g).slice(-2)));for(const h of hit)console.log("PICKIOWA "+JSON.stringify(h));return {n:Object.keys(g).length,hits:hit.length}` },
+  /* Dec 20 (read only, the OG): the NFL defense tags as members see them now, by tag, for the before → after of the nflhistory run */
+  { name: "dttags", page: "/", ready: "body", widths: [1280], settle: 15000, run: `return (async()=>{let X=null;for(let i=0;i<60&&!(X&&X.H);i++){X=askfHunt();if(!(X&&X.H))await new Promise(r=>setTimeout(r,1000))}
+if(!(X&&X.H))return {err:"no pack",X:String(X)};const {H,G}=X,S=CURYEAR,TT=Object.keys(H.s[S]&&H.s[S].qbk||H.s[S-1]&&H.s[S-1].qbk||{}).sort(),O={v:H.v,S,teams:TT.length,by:{}};
+for(const t of TT)for(const r of huntDtTags(H,G,t,S))if(r.src){(O.by[r.k]=O.by[r.k]||[]).push(t+(r.src.s<S?"*":""))}return O})()` },
 ];

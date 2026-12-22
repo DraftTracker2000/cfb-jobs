@@ -1,4 +1,4 @@
-/* ── who owns each future draft pick (Sam, Oct 1: "if we have transaction data how do we not have the pick data?")
+/* ── who owns each future draft pick (Oct 1: "if we have transaction data how do we not have the pick data?")
    ESPN's transaction feed (the same source as the injuries) writes every trade out in words: "Acquired DB Joey Porter Jr. from Pittsburgh in
    exchange for a 2027 sixth-round draft pick and a 2028 second-round draft pick." We read every trade since 2024, pull out the future picks that
    moved and which way, and replay them in date order starting from every team holding its own picks. Both teams usually log the same trade,

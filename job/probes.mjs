@@ -1597,5 +1597,8 @@ for(const t of TT)for(const r of huntDtTags(H,G,t,S))if(r.src){(O.by[r.k]=O.by[r
   /* Dec 21 (read only, the OG for the Baseball Builder): any baseball pack already in the index? */
   /* Dec 22 (read only): baseball's packs open for the job and nobody else (no sign-in, a plain signed-in session, the job's token) */
   { name: "mlbdoor", node: `const o={};for(const n of ["p2000_mlb-careers","p2000_mlb-parks","p2000_mlb-hands"]){o[n]=[];for(const h of [{},{Authorization:"Bearer "+TOKEN},{Authorization:"Bearer "+process.env.JOB_TOKEN}]){const r=await fetch(SITE+"/api/pack/"+n,{headers:h});const t=await r.text();o[n].push(r.status+" "+t.length)}}return o` },
+  /* Dec 22 (read only): the ▲▼ by each NFL defense rank on the live page: how many of the 32 × 6 moved since last week, and this week's biggest movers */
+  { name: "dvarrows", page: "/", ready: "body", widths: [1280], settle: 15000, run: `return (async()=>{let X=null;for(let i=0;i<60&&!(X&&X.H);i++){X=askfHunt();if(!(X&&X.H))await new Promise(r=>setTimeout(r,1000))}
+if(!(X&&X.H))return {err:"no pack"};const {H}=X,S=CURYEAR,P=huntDtPrev(H,S),O={S,dtw:H.s[S].dtw,k:{},big:[]};for(const k of HUNT_DTK){const L=huntDtSeason(H,S,k)||[];let u=0,d=0,z=0;for(const x of L){const pv=P[k]&&P[k][x.t];if(!pv)continue;pv>x.rk?u++:pv<x.rk?d++:z++;O.big.push([Math.abs(pv-x.rk),k,x.t,pv,x.rk])}O.k[k]=[L.length,u,d,z]}O.big=O.big.sort((a,b)=>b[0]-a[0]).slice(0,6);return O})()` },
   { name: "mlbpacks", node: `const r=await fetch(SITE+"/api/pack-index",{headers:{Authorization:"Bearer "+TOKEN}});const j=await r.json();const k=Object.keys(j.packs||{});return {all:k.length,mlb:k.filter(x=>/mlb|retro|lahman|baseball/i.test(x))}` },
 ];

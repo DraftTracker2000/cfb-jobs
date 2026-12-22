@@ -1,5 +1,5 @@
 /* What one part costs in Safari's engine (the Speed Audit, Dec 18). The owner, Dec 17, 10:19 pm: "gotta measure safari. thats the culprit".
-   For the jobs repo: publish as job/safaritest.mjs with .github/workflows/speed-safari.yml (both in tools/speed/safari/ here).
+   For the jobs repo: published by tools/sync-jobs.mjs (this file, and its workflow in tools/jobs-repo/speed-safari.yml).
    The jobs repo is public, so this holds no copy of the site: it opens the LIVE site, signed in as the site's own probe, read-only (?ro=1),
    exactly as job/memprofile.mjs does. A "variant" turns one part off inside this test browser only, by changing what the site sends before the
    page reads it (a line of the script, a file answered empty, a style added). Nothing is saved to the site and nobody else sees any of it.

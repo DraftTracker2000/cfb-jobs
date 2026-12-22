@@ -1,0 +1,68 @@
+# The live-game check (job/fclive.mjs, Dec 22): once a week for each sport, one live game's card on the site beside ESPN's numbers for the
+# same game, for 25 minutes: score, down and spot, ball, timeouts, missing plays, and how long a play takes to reach the card. It only reads.
+# No game on: it ends by itself. Pictures and the whole record come back as the run's artifact and on the fc-live branch.
+name: Live game check
+on:
+  schedule:
+    - cron: "40 18 * * 0"    # NFL: Sunday 1:40 pm Eastern (2:40 in summer time), the early games
+    - cron: "40 20 * * 6"    # college football: Saturday 3:40 pm
+    - cron: "40 1 * * 4"     # NBA: Wednesday 8:40 pm
+    - cron: "40 1 * * 3"     # college basketball: Tuesday 8:40 pm
+  workflow_dispatch:
+    inputs:
+      lg:
+        description: "col, nfl, nba or cbb"
+        default: "nba"
+        type: string
+      game:
+        description: "an ESPN game id or a team's letters (empty: it picks)"
+        default: ""
+        type: string
+      mins:
+        default: "25"
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: fc-live
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm install --no-save "playwright@>=1.0 <1.65"
+          ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps chromium; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sleep 20; done
+          [ "$ok" = 1 ] || npx playwright install chromium
+      - env:
+          SITE_URL: https://mycfbbigboard.com
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          CRON: ${{ github.event.schedule }}
+          LG_IN: ${{ github.event.inputs.lg }}
+          GAME: ${{ github.event.inputs.game }}
+          MINS: ${{ github.event.inputs.mins || '25' }}
+        run: |
+          case "$CRON" in "40 18 * * 0") LG=nfl;; "40 20 * * 6") LG=col;; "40 1 * * 4") LG=nba;; "40 1 * * 3") LG=cbb;; *) LG="$LG_IN";; esac
+          case "$LG" in col|nfl|nba|cbb) ;; *) echo "lg must be col, nfl, nba or cbb"; exit 1;; esac
+          export LG; mkdir -p fclive; set -o pipefail; node job/fclive.mjs | tee "fclive/$LG.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fc-live
+          path: fclive
+          if-no-files-found: ignore
+      # the artifact host isn't reachable from the chats' workspace: the same files on the fc-live branch, one folder a run
+      - name: Save on the fc-live branch
+        if: always()
+        run: |
+          [ -n "$(ls fclive 2>/dev/null)" ] || exit 0
+          d="$(date -u +%Y%m%d-%H%M)"
+          git config user.name "fc-live"; git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin fc-live >/dev/null; then git fetch origin fc-live; git worktree add out origin/fc-live; cd out; git checkout -B fc-live origin/fc-live
+          else git worktree add --detach out; cd out; git checkout --orphan fc-live; git rm -rqf . ; git clean -fdq; fi
+          mkdir -p "$d" && cp "$GITHUB_WORKSPACE"/fclive/* "$d"/ && git add "$d" && git commit -qm "live game check $d" && git push origin fc-live

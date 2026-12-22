@@ -19,6 +19,29 @@ export function summary(name, j) {
   return { key: k, errors: P.errors || [], lines: out };
 }
 
+/* every tag the site would show, by name (Dec 22: the counts alone can't be checked): team tags for the pack's latest season, and every coach, player or class marked "shows"
+   → { "defense.wr_killer|Syracuse": "tag -21.4" } */
+export function tagsOf(P) {
+  const out = {}, val = x => typeof x === "number" ? String(Math.round(x * 100) / 100) : "";
+  const walk = (o, path) => { if (!o || typeof o !== "object") return;
+    const c = Array.isArray(o.cols) ? o.cols : null, si = c ? c.indexOf("shows") : -1;
+    if (si >= 0) for (const k in o) { const v = o[k]; if (k === "cols" || !v || typeof v !== "object") continue;
+      if (Array.isArray(v) && Array.isArray(v[0])) { for (const r of v) if (r[si] === true) out[`${path}|${r[0]}${c[1] === "team" ? " (" + r[1] + ")" : ""}`] = "shows"; continue }
+      const T = Object.entries(v).filter(([, R]) => Array.isArray(R) && Array.isArray(R[0]) && R[0].length === c.length); if (!T.length) continue;
+      const yi = c.indexOf("season"), sd = c.indexOf("side"), vi = c.indexOf("value"), last = Math.max(...T.flatMap(([, R]) => R.map(r => r[yi] || 0)));
+      for (const [t, R] of T) for (const r of R) if (r[si] === true && r[yi] === last) out[`${path}|${t}`] = `${sd >= 0 ? r[sd] === 1 ? "tag " : "other end " : ""}${val(r[vi])}` }
+    for (const k in o) { const v = o[k]; if (!v || typeof v !== "object" || k === "cols" || k === "counts" || k === "family") continue;
+      if (!Array.isArray(v) && v.shows === true) out[`${path}|${k}`] = val(v.v ?? v.est) || "shows"; else if (!Array.isArray(v)) walk(v, path ? path + "." + k : k) } };
+  walk(P, ""); return out;
+}
+/* old and new side by side: which tags leave, which arrive, which stay, a line for each kind of tag */
+export function tagDiff(A, B) {
+  const a = tagsOf(A || {}), b = tagsOf(B || {}), fam = {}, side = v => /^other end/.test(v) ? "other end" : "tag";
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const [f, n] = k.split("|"), F = fam[f] = fam[f] || { gone: [], new: [], same: [] };
+    if (!(k in b)) F.gone.push(`${n} (${a[k]})`); else if (!(k in a)) F.new.push(`${n} (${b[k]})`); else if (side(a[k]) !== side(b[k])) { F.gone.push(`${n} (${a[k]})`); F.new.push(`${n} (${b[k]})`) } else F.same.push(`${n} (${a[k]} → ${b[k]})`) }
+  return Object.entries(fam).sort().map(([f, F]) => ({ f, ...F }));
+}
+
 async function main() {
   const dir = process.argv[2], SITE = (process.env.SITE_URL || "").replace(/\/+$/, ""), JOB = process.env.JOB_TOKEN || "", DRY = process.env.DRY === "1";
   if (!SITE || !JOB) throw new Error("SITE_URL and JOB_TOKEN are required");
@@ -32,6 +55,10 @@ async function main() {
       if (r.ok) { const old = await r.json(), oe = ((old[s.key] || {}).errors || []).length; if (oe < s.errors.length) hold = `held back: ${s.errors.length} section errors vs ${oe} in the copy on the site` } } catch (e) { } }
     const head = `${name} · ${(txt.length / 1e3).toFixed(0)} KB (${(gz.length / 1e3).toFixed(0)} KB gzipped)${s.errors.length ? ` · errors: ${s.errors.join("; ")}` : ""}${hold ? " · " + hold : ""}${DRY ? " · dry run, not written" : ""}`;
     console.log(`::${s.errors.length ? "warning" : "notice"} title=findings ${name}::${(head + " ‖ " + s.lines.join(" ‖ ")).slice(0, 4000)}`);
+    try { const r = await fetch(`${SITE}/api/pack/${name}`, { headers: { Authorization: "Bearer " + sess.token } }), old = r.ok ? await r.json() : null;
+      if (old) { const D = tagDiff(old[s.key], j[s.key]); console.log(`findings ${name}: tags by name against the site's copy (built ${new Date((old[s.key] || {}).built || 0).toISOString().slice(0, 16)})`);
+        for (const F of D) { console.log(`findings ${name} ${F.f}: ${F.gone.length} leave, ${F.new.length} arrive, ${F.same.length} stay`); for (const k of ["gone", "new", "same"]) for (let i = 0; i < F[k].length; i += 30) console.log(`   ${k}: ${F[k].slice(i, i + 30).join(" · ")}`) } }
+      else console.log(`findings ${name}: no copy on the site to compare with (${r.status})`) } catch (e) { console.log(`findings ${name}: names not compared (${e.message})`) }
     if (DRY || hold) continue;
     const r = await fetch(`${SITE}/api/pack/${name}`, { method: "PUT", body: gz, headers: { Authorization: "Bearer " + JOB, "x-encoding": "gzip", "Content-Type": "application/json" } });
     if (!r.ok) throw new Error(`PUT ${name} → ${r.status} ${(await r.text()).slice(0, 200)}`);

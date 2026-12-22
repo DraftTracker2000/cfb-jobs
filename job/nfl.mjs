@@ -668,7 +668,17 @@ export function huntY2(YS, BORN = {}, ROOK = {}) {
   return out;
 }
 export const huntNew = () => ({ qg: {}, tg: {}, gd: {}, qp: {}, rec: {}, car: {}, ay: {}, pe: {}, f4: {}, f4L: {}, sk: {}, pl: {}, inj: {}, nm: {} });
-export async function huntSeason(S, log, POS) { const t = await get(`pbp/play_by_play_${S}.csv.gz`, log); if (!t) return null; const HX = huntNew(); rows(t, HUNT_COLS, o => huntAdd(HX, o)); return huntOut(HX, POS) }
+/* (Dec 22, the owner, 7:47 am, on the ▲▼ by each defense rank: "i like just the arrows") dtp = the same dt worked out from only the games before the latest
+   full week (dtw), the same way, so the page can say which way each defense's rank moved since last week. The week is game_id's second part. A week
+   counts once 12 of its games are in (a week has 13 to 16): after only a Thursday or Saturday game the arrows still compare with the week before it
+   (the Looks Audit, Dec 22), and don't wait for Monday night */
+const HUNT_WKG = 12;
+const huntWk = g => +String(g || "").split("_")[1] || 0;
+export async function huntSeason(S, log, POS) { const t = await get(`pbp/play_by_play_${S}.csv.gz`, log); if (!t) return null; const HX = huntNew(), R = [], WG = {}; let W = 0;
+  rows(t, HUNT_COLS, o => { huntAdd(HX, o); if (o.season_type === "REG") { R.push(o); (WG[huntWk(o.game_id)] = WG[huntWk(o.game_id)] || new Set()).add(o.game_id) } });
+  for (const w in WG) if (+w > W && WG[w].size >= HUNT_WKG) W = +w;
+  const B = huntOut(HX, POS); if (W > 1) { try { const HP = huntNew(); for (const o of R) if (huntWk(o.game_id) < W) huntAdd(HP, o); B.dtp = huntOut(HP, POS).dt; B.dtw = W } catch (e) { log && log(`nfl: hunt ${S} last week's dt: ${e.message}`) } }
+  return B }
 /* Seasons built this run (B[season] = huntOut) onto the last pack (H0). For each arrival season s with s − 1 and s both at hand:
    vac[s][team] = [targets the team had in s − 1 from players not on it in s, its targets in s − 1, the five biggest of them [gsis, targets]];
    mv[s] = every WR, TE or RB on one team in s − 1 and another in s (one team each season):
@@ -684,7 +694,7 @@ export function huntMerge(H0, B, lastPlayed, POS = {}, SRC0 = null, X = {}) {
   try { H.y2 = huntY2(SRC.ys, X.born || {}, X.rook || {}); H.y2.at = Object.keys(SRC.ys).length } catch (e) { H.y2 = null }
   Object.defineProperty(H, "SRC", { value: SRC, enumerable: false });
   for (const k of ["s", "vac", "mv", "src", "fin"]) H[k] = H[k] || {};
-  for (const s in B) { if (!B[s]) continue; H.s[s] = { qbk: B[s].qbk, te: B[s].te, qp: B[s].qp, dt: B[s].dt, ct: B[s].ct }; if (+s < lastPlayed) H.fin[s] = 1 }
+  for (const s in B) { if (!B[s]) continue; H.s[s] = { qbk: B[s].qbk, te: B[s].te, qp: B[s].qp, dt: B[s].dt, ct: B[s].ct }; if (B[s].dtp) { H.s[s].dtp = B[s].dtp; H.s[s].dtw = B[s].dtw } if (+s < lastPlayed) H.fin[s] = 1 }
   const tgOf = s => (B[s] && B[s].tg) || H.src[s] || null, one = T => { const at = {}; for (const t in T) for (const id in T[t]) (at[id] = at[id] || []).push(t); return at };
   for (const s0 of Object.keys(B)) for (const s of [+s0, +s0 + 1]) { const A = tgOf(s - 1), N = tgOf(s); if (!A || !N) continue;
     const V = H.vac[s] = {}, tot = T => Object.values(T).reduce((a, x) => a + x[0], 0);
@@ -698,7 +708,7 @@ export function huntMerge(H0, B, lastPlayed, POS = {}, SRC0 = null, X = {}) {
   for (const s in B) if (B[s] && B[s].tg) H.src[s] = B[s].tg;
   for (const s of Object.keys(H.src)) if (+s < lastPlayed - 1) delete H.src[s];
   H.dtCols = HUNT_DT; H.qpCols = ["pressured dropbacks", "their EPA × 100", "clean dropbacks", "their EPA × 100", "sacks on pressured dropbacks", "his team (most games)"]; H.ctCols = ["4th downs", "went for it", "expected go × 100", "games (early-down pass rate)", "sum of game pass rate over expected × 10"];
-  H.note = "s[season] = { qbk[defense] = [EPA a dropback vs the QB's own level × 1000 (negative = QBs played below their own level), QB-games, dropbacks, game-to-game spread × 1000], te[team] = [targets to TEs, all targets], qp[passer] (qpCols), dt[defense] = for each of dtCols (rb, te: opposing backs' / TEs' receiving PPR a game vs their own; ay: opposing air yards a throw vs their own; ru: opposing backs' yards a carry vs their own) [season value × 100, games, game spread × 100], ct[team] (ctCols) } · vac[s][team] = [targets in s − 1 by players not on the team in s, team targets in s − 1, top five [gsis, targets]] · mv[s] = [gsis, from, to, share before × 1000, share after × 1000, games before, games after, new team's vacated share × 1000] (WR/TE/RB on one team each season) · src = the last two seasons' targets and games by team and player · fin[s] = built after the season ended · regular season, nflverse play-by-play";
+  H.note = "s[season] = { qbk[defense] = [EPA a dropback vs the QB's own level × 1000 (negative = QBs played below their own level), QB-games, dropbacks, game-to-game spread × 1000], te[team] = [targets to TEs, all targets], qp[passer] (qpCols), dt[defense] = for each of dtCols (rb, te: opposing backs' / TEs' receiving PPR a game vs their own; ay: opposing air yards a throw vs their own; ru: opposing backs' yards a carry vs their own) [season value × 100, games, game spread × 100], dtp = the same from only the games before week dtw (the latest week with 12 or more games in; for the ▲▼), ct[team] (ctCols) } · vac[s][team] = [targets in s − 1 by players not on the team in s, team targets in s − 1, top five [gsis, targets]] · mv[s] = [gsis, from, to, share before × 1000, share after × 1000, games before, games after, new team's vacated share × 1000] (WR/TE/RB on one team each season) · src = the last two seasons' targets and games by team and player · fin[s] = built after the season ended · regular season, nflverse play-by-play";
   return H;
 }
 /* Coaches' calls (Nov 16 — the owner, 7:31–7:32 pm: "yes. dan campbell in particular has left a lot of points on the board" · "yes it should be

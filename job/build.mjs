@@ -68,15 +68,15 @@ import { buildStaff } from "./staff.mjs";
 const SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 const JOB = process.env.JOB_TOKEN || "";
 /* a mode not on this list used to fall through to "live" — Oct 7, a "dgtest" run published a live build from the Lab page. Unknown now fails. */
-const MODES = ["colneeds", "boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge", "sitemap"];
+const MODES = ["colneeds", "boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge", "sitemap", "mlb"];
 if (process.env.MODE && !MODES.includes(process.env.MODE)) { console.error("Unknown MODE " + process.env.MODE); process.exit(1) }
 const MODE = process.env.MODE || "live";
 const NOFRESH = ["probe", "look", "crawl", "study", "release"].includes(MODE) || /test$/.test(MODE);
-const PACKS_ONLY = ["extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj", "sitemap"];   // these write packs only; the shared data version is unchanged
+const PACKS_ONLY = ["extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj", "sitemap", "mlb"];   // these write packs only; the shared data version is unchanged
 /* the Sunday-afternoon catch-up is a "live" run that also rebuilds this season's player files and the coaches/teams data,
    so it gets far longer than a game-day run */
 const SUNDAY_CATCHUP = MODE === "live" && process.env.CATCHUP === "1";
-const LIMIT_MIN = SUNDAY_CATCHUP ? 120 : { cavail: 10, crawl: 75, probe: 40, extras: 30, honors: 30, live: 45, weekly: 150, history: 340, views: 200, qb: 120, avail: 30, coaches: 150, cdef: 90, dgtest: 60, oltest: 90, grtest: 60, sitemap: 150, nfl: 30, nflpick: 20, cfbpick: 25, fproj: 15, colang: 20, nflstad: 15, nflhistory: 120, nfldraft: 60, colgap: 150, punt: 60, prefetch: 180, study: 300, pbpfill: 300 }[MODE];
+const LIMIT_MIN = SUNDAY_CATCHUP ? 120 : { cavail: 10, crawl: 75, probe: 40, extras: 30, honors: 30, live: 45, weekly: 150, history: 340, views: 200, qb: 120, avail: 30, coaches: 150, cdef: 90, dgtest: 60, oltest: 90, grtest: 60, sitemap: 150, nfl: 30, nflpick: 20, cfbpick: 25, fproj: 15, colang: 20, nflstad: 15, nflhistory: 120, nfldraft: 60, colgap: 150, punt: 60, prefetch: 180, study: 300, pbpfill: 300, mlb: 60 }[MODE];
 /* prefetch always runs on the Lab page: the hook it needs (window.__PREFETCH) is a Lab builder */
 const PAGE = MODE === "prefetch" || MODE === "pbpfill" || MODE === "cfbpick" || MODE === "fproj" ? "/lab/" : ["/", "/lab/", "/lab/?nav2"].includes(process.env.PAGE_PATH) ? process.env.PAGE_PATH : "/";                                  // the lab page (/lab/) can be used here to try a builder before it's pushed
 if (PAGE.includes("?") && MODE !== "crawl" && MODE !== "look") { console.error(`PAGE_PATH ${PAGE} (the new header) is for the look check and the crawl only`); process.exit(1) }   /* Nov 10 */
@@ -107,6 +107,11 @@ const report = async (ok, message, detail) => { if (CF0 != null) { try { CFTOK =
   return api("POST", "/api/job/report", { body: { kind: MODE, ok, message: (message + (used != null ? ` · ${used.toLocaleString()} CFBD calls during the run (${left.toLocaleString()} left this month)` : CFERR ? ` · CFBD counter: ${CFERR}` : "") + stageLine()).slice(0, 1200), detail: { ...(detail || {}), cfbd: used != null ? { used, left } : undefined, stages: Object.fromEntries(Object.entries(STAGES).map(([k, v]) => [k, Math.round(v / 1000)])) }, started } }).catch(e => console.error("report failed:", e.message)) };
 
 async function main() {
+  /* MODE=mlb (Dec 22, docs/boards/baseball.md): baseball's tables, parks and hands from Retrosheet's yearly release (job/mlb.mjs). By hand, once a
+     year; "dry" builds and checks and writes nothing. No page, no paid API; its packs are the admin's and the job's only. */
+  if (MODE === "mlb") { const dry = process.env.PREFETCH_DRY === "1", { runMlb } = await import("./mlb.mjs");
+    try { await runMlb({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlb failed::" + m.replace(/[\r\n]+/g, " ")); await report(false, "baseball tables: " + m); throw e }
+    await report(true, "baseball tables" + (dry ? " · dry run, nothing written" : "")); return }
   /* MODE=boardsum (Nov 10): the board's summary on its own, from the version that's live now (job/boardsum.mjs) */
   if (MODE === "boardsum") { const { chromium } = await import("playwright"), { boardSum } = await import("./boardsum.mjs");
     const r = await boardSum({ site: SITE, jobToken: JOB, page: process.env.PAGE_PATH === "/lab/" ? "/lab/" : "/", chromium, log: x => console.log(x) });

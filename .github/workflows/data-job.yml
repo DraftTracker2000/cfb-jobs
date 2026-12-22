@@ -10,7 +10,7 @@ on:
         description: "live · catchup · weekly · look · qb · views · avail · coaches · cdef · nfl · nflhistory · nfldraft · history · full"
         default: live
         type: choice
-        options: [live, colneeds, boardsum, release, cavail, look, crawl, sitemap, probe, extras, honors, catchup, weekly, qb, views, avail, coaches, cdef, dgtest, oltest, grtest, nfl, nflhistory, nfldraft, history, full, colgap, cfbholes, nflrec, cfbrec, style, punt, prefetch, nflhof, study, pbpfill, nflpick, cfbpick, thisday, nflstad, colang, fproj, recmap, awhist, nfledge]
+        options: [live, colneeds, boardsum, release, cavail, look, crawl, sitemap, probe, extras, honors, catchup, weekly, qb, views, avail, coaches, cdef, dgtest, oltest, grtest, nfl, nflhistory, nfldraft, history, full, colgap, cfbholes, nflrec, cfbrec, style, punt, prefetch, nflhof, study, pbpfill, nflpick, cfbpick, thisday, nflstad, colang, fproj, recmap, awhist, nfledge, mlb]
       page:
         description: "Which version of the site runs the build: / (live) or /lab/ · /lab/?nav2 = the new header"
         default: "/"
@@ -21,7 +21,7 @@ on:
         default: ""
         type: string
       dry:
-        description: "MODE=prefetch / nflhof / pbpfill / release: a dry run — prefetch lists what it would ask CFBD for; nflhof reads and reports but writes nothing; pbpfill lists the seasons, pack sizes and CFBD calls"
+        description: "MODE=prefetch / nflhof / pbpfill / release / mlb: a dry run — prefetch lists what it would ask CFBD for; nflhof reads and reports but writes nothing; pbpfill lists the seasons, pack sizes and CFBD calls"
         default: false
         type: boolean
       seasons:
@@ -39,7 +39,7 @@ permissions:
 # Projection runs (packs only, nothing published) now wait in their own group: the newest still replaces an older one, and none bumps
 # another mode. (The basketball job already runs beside this one the same way.)
 concurrency:
-  group: ${{ inputs.mode == 'fproj' && 'data-job-fproj' || 'data-job' }}
+  group: ${{ inputs.mode == 'fproj' && 'data-job-fproj' || inputs.mode == 'mlb' && 'data-job-mlb' || 'data-job' }}   # mlb (Dec 22): baseball's yearly run, packs only, never in the football runs' way
   cancel-in-progress: false
 
 jobs:
@@ -80,7 +80,7 @@ jobs:
           node-version: 24
 
       - name: Install the headless browser
-        if: steps.mode.outputs.skip != '1' && steps.mode.outputs.mode != 'cavail'
+        if: steps.mode.outputs.skip != '1' && steps.mode.outputs.mode != 'cavail' && steps.mode.outputs.mode != 'mlb'
         run: |
           npm install --no-save "playwright@>=1.0 <1.65"
           # Nov 11: the runners' Ubuntu mirror stopped resolving (apt font packages failed, the 15:07 UTC data run died here) — try 3 times, then

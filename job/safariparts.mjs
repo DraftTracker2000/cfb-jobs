@@ -21,7 +21,12 @@ const V = {
   "without the test's own copies": { quiet: true },
   "phone size, without the test's own copies": { phone: true, quiet: true },
   "phone size, without the test's own copies, cleaned up": { phone: true, quiet: true, gc: true } };
-const want = (E.VARIANTS || Object.keys(V).join(";")).split(";").map(s => s.trim()).filter(Boolean); for (const w of want) if (!V[w]) { console.error("no variant " + w); process.exit(1) }
+/* one page opened and left again and again (REOPEN = how many times): does each visit leave a copy behind? Named in VARIANTS, never in the default list.
+   "emptied first": the map's frame is sent to an empty page just before it is left, so its own page is closed properly and not only cut out of ours */
+const MAP = SITE === "basketball" ? ["NMAP"] : ["col", "PLAYERS", "map"], OTHER = SITE === "basketball" ? ["NTEAMS"] : ["col", "TEAMS", "stand"];
+const AGAIN = { "map, again and again": { page: MAP }, "map, again and again, emptied first": { page: MAP, blank: true }, "standings, again and again": { page: OTHER } };
+for (const k in AGAIN) V[k] = { phone: true, quiet: true, again: AGAIN[k] };
+const want = (E.VARIANTS || Object.keys(V).filter(k => !V[k].again).join(";")).split(";").map(s => s.trim()).filter(Boolean); for (const w of want) if (!V[w]) { console.error("no variant " + w); process.exit(1) }
 const SUM = [];
 for (const name of want) { const v = V[name], browser = await (BR === "webkit" ? webkit : chromium).launch(), row = { name }; log(`\n## ${name}`);
   try { const ctx = await browser.newContext({ ...(v.phone ? (({ defaultBrowserType, ...d }) => d)(devices["iPhone 14"]) : { viewport: { width: 1440, height: 900 } }), extraHTTPHeaders: { "x-site-check": "1" } });
@@ -39,6 +44,11 @@ for (const name of want) { const v = V[name], browser = await (BR === "webkit" ?
     await p.goto(H + "/?ro=1", { waitUntil: "domcontentloaded", timeout: 90000 }); await ready(); await sleep(12000); await stop("opened", true); if (v.gc) { await clean(); await stop("opened, cleaned up", true) }
     const hush = async () => { if (!S) return; const x = await say("Network.disable"); if (x.err) log("   (couldn't switch the listening off: " + x.err + ")"); await sleep(1500); await clean() };
     if (v.quiet) { await hush(); await stop("opened, the test's copies gone", true) }
+    if (v.again) { const nav = g => p.evaluate(g => { try { g.length > 1 ? navGo(...g) : go(g[0]) } catch (e) { return String(e) } }, g), home = SITE === "basketball" ? ["HOMEP"] : ["col", "HOME"], L = []; await nav(OTHER); await sleep(4000); await nav(home); await sleep(3000); await clean(); L.push(total());
+      for (let i = 0; i < (+E.REOPEN || 6); i++) { const e = await nav(v.again.page); if (e) log("   (" + e.slice(0, 100) + ")"); await sleep(7000); const on = total(), fr = p.frames().length;
+        if (v.again.blank) { await p.evaluate(() => { const f = document.querySelector("iframe.pmap"); if (f) f.contentWindow.location.replace("about:blank") }); await sleep(600) }
+        await nav(home); await sleep(2500); await clean(); L.push(total()); log(`   visit ${i + 1}: open ${MB(on)} MB (${fr} page${fr === 1 ? "" : "s"} inside), left and cleaned up ${MB(L[i + 1])} MB`) }
+      row.opened = L[0]; row["after every page"] = L[L.length - 1]; await sleep(60000); await clean(); await stop("then a minute still", true); const h = await heap(); if (h && h.all) log(`   script heap: ${MB(h.all)} MB · ` + h.top.map(([k, x]) => `${k} ${MB(x)}`).join(", ")); SUM.push(row); continue }
     const list = await p.evaluate(SITE === "basketball" ? () => Object.keys(TAB_OF).map(k => [k]) : () => { const o = []; for (const lg in NAV) for (const s in NAV[lg]) for (const c of NAV[lg][s] || []) o.push([lg, s, c[0]]); return o }); let most = 0, at = "", half = 0; const W = [];
     for (const g of list) { await p.evaluate(g => { try { g.length > 1 ? navGo(...g) : go(g[0]) } catch (e) { } }, g).catch(() => { }); await sleep(PW); if (v.gc) await clean(); const t = total(); W.push(g.join(" ") + " " + MB(t)); if (t > most) { most = t; at = g.join(" ") } if (++half === list.length >> 1) await stop("half the pages", true) }
     row.most = most; log(`most ${MB(most)} MB, on ${at}`); log("   page by page: " + W.join(" · ")); await stop("after every page", true); await clean(); await stop("then cleaned up", true);

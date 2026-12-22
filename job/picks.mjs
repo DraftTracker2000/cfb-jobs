@@ -1,4 +1,4 @@
-/* ── who owns each future draft pick (Oct 1: "if we have transaction data how do we not have the pick data?")
+/* ── who owns each future draft pick (Sam, Oct 1: "if we have transaction data how do we not have the pick data?")
    ESPN's transaction feed (the same source as the injuries) writes every trade out in words: "Acquired DB Joey Porter Jr. from Pittsburgh in
    exchange for a 2027 sixth-round draft pick and a 2028 second-round draft pick." We read every trade since 2024, pull out the future picks that
    moved and which way, and replay them in date order starting from every team holding its own picks. Both teams usually log the same trade,
@@ -53,7 +53,7 @@ export function pkSentence(c, T) {
 /* where ESPN's own line is wrong, each checked against the club or a game-day report (Dec 22, the Data Checker's list): [date, a man in it, what's wrong, from, to].
    "off": the trade was called off (a failed physical, or a club backing out) · "turn": the line has it backwards, he went from … to … · "skip": that club's line that day is muddled and another line tells it right */
 const PK_HAND = [
-  ["2016-08-24", "Stork", "off"], ["2019-06-13", "Roberts", "off"], ["2020-08-03", "Hall", "off"], ["2022-08-09", "Shaheen", "off"], ["2026-03-07", "Crosby", "off"],
+  ["2016-08-24", "Stork", "off"], ["2019-06-13", "Roberts", "off"], ["2020-08-03", "Hall", "off"], ["2022-08-09", "Shaheen", "off"], ["2026-03-07", "Crosby", "off"], ["2026-11-10", "Henley", "off"],   /* Denver backed out Nov 11 over his physical (NFL.com, AP); checked Dec 22 */
   ["2017-08-29", "Flowers", "turn", "CIN", "NE"], ["2019-08-30", "Blough", "turn", "CLE", "DET"], ["2022-11-01", "Smith", "turn", "CHI", "BAL"], ["2023-03-15", "Moore", "skip"]];
 /* the trade sentences of one transaction, put right → [{ o, get, give }]; more: this season's backwards ones, found from the rosters */
 export function pkRead(x, T, date, more = []) {

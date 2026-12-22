@@ -7,6 +7,7 @@
    usage: node job/findings.mjs <dir with the built .json files> */
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { guardWrites } from "./impossible.mjs";
 
 export function summary(name, j) {
   const k = Object.keys(j)[0], P = j[k] || {}, out = [];
@@ -43,6 +44,7 @@ export function tagDiff(A, B) {
 }
 
 async function main() {
+  guardWrites();   /* BB-4 (Dec 22): no pack with an impossible number goes out, whichever file sends it (job/impossible.mjs) */
   const dir = process.argv[2], SITE = (process.env.SITE_URL || "").replace(/\/+$/, ""), JOB = process.env.JOB_TOKEN || "", DRY = process.env.DRY === "1";
   if (!SITE || !JOB) throw new Error("SITE_URL and JOB_TOKEN are required");
   const files = readdirSync(dir).filter(f => /^p\d{4}_[a-z0-9-]+\.json$/.test(f));

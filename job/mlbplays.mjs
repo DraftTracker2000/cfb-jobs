@@ -12,7 +12,17 @@
    Only full play-by-play (.EV files) is read, not the games deduced from newspapers (.ED); `cover` says how much of each season that is.
    Self-check: each batter's season added up over both pitching hands is held against his line in job/mlbtables.mjs. */
 import fs from "node:fs"; import path from "node:path";
-import { csv, NOTICE } from "./mlbtables.mjs";
+import { csv, NOTICE, HAND_FIX } from "./mlbtables.mjs";
+
+/* THE PARK, where the box file has it wrong (Dec 22, the Data Checker held all 220,038 to Retrosheet's game logs: 135 differ). Each was looked up:
+   - 1911 Giants: the box file says Hilltop Park all year. The Polo Grounds burned after the first two games; the Giants were at Hilltop April 15 to
+     May 30 (Retrosheet's own park list) and home from June 28.
+   - May 30, 1912, Athletics at New York: Polo Grounds. Sep 1, 1915, Reds at Braves: Braves Field, open since Aug 18.
+   - Sep 7, 1931, Senators at Red Sox, both games: Fenway; that year's 15 games at Braves Field were all on Sundays, and this was a Monday.
+   The rest the box file has right, and the log wrong (BOX_RIGHT): the 2026 Rays, back at Tropicana Field; Boston's last game of 2026, there too;
+   May 5, 1901, moved after the Cardinals' park burned; Sep 24, 1899, Louisville's home game in St. Louis, its own park closed since Sep 2. */
+export const siteFix = (id, box) => /^NY11911/.test(id) ? (id.slice(7, 11) <= "0413" ? "NYC10" : id.slice(7, 11) >= "0628" ? "NYC14" : box) : { NYA191205300: "NYC14", BSN191509010: "BOS08", BOS193109071: "BOS07", BOS193109072: "BOS07" }[id] || box;
+const BOX_RIGHT = id => /^TBA2026/.test(id) || ["BOS202609270", "SLN190105050", "LS3189909242"].includes(id);
 
 export const ZONES = ["LL", "LF", "LC", "CF", "RC", "RF", "RL"];
 /* a location code → direction */
@@ -37,16 +47,21 @@ const PK = ["PA", "AB", "H", "2B", "3B", "HR", ...ZONES.map(z => "HR " + z)];
 
 export function buildMlbPlays(REPO, { from = 1895, to = 2100, tables = null, keepPA = false, log = () => {} } = {}) {
   const t0 = Date.now(), S = path.join(REPO, "seasons"), years = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d)).map(Number).filter(y => y >= from && y <= to).sort((a, b) => a - b);
-  const bio = {}; { const L = fs.readFileSync(path.join(REPO, "reference", "biofile0.csv"), "latin1").split(/\r?\n/), H = csv(L[0]); for (const l of L.slice(1)) { if (!l) continue; const c = csv(l); bio[c[0]] = [c[H.indexOf("bats")], c[H.indexOf("throws")]] } }
+  const bio = {}; { const L = fs.readFileSync(path.join(REPO, "reference", "biofile0.csv"), "latin1").split(/\r?\n/), H = csv(L[0]); for (const l of L.slice(1)) { if (!l) continue; const c = csv(l); const x = HAND_FIX[c[0]] || ["", ""]; bio[c[0]] = [x[0] || c[H.indexOf("bats")], x[1] || c[H.indexOf("throws")]] } }
   const PARK = {}; { const L = fs.readFileSync(path.join(REPO, "reference", "ballparks.csv"), "utf8").split(/\r?\n/); for (const l of L.slice(1)) { if (!l) continue; const c = csv(l); PARK[c[0]] = { nm: c[1], aka: c[2], city: c[3], st: c[4] } } }
-  const parks = {}, where = {}, games = {}, bat = {}, pit = {}, pk = {}, cover = {}, hands = {}, pas = {}, counts = { games: 0, noPark: 0, unknownPark: {}, pa: 0, noSide: 0, noHand: 0, check: { rows: 0, ok: 0, off: [] } };
+  const parks = {}, where = {}, games = {}, bat = {}, pit = {}, pk = {}, cover = {}, hands = {}, pas = {}, counts = { games: 0, noPark: 0, unknownPark: {}, pa: 0, noSide: 0, noHand: 0, twoHands: [], siteFixed: 0, siteOff: [], check: { rows: 0, ok: 0, off: [] } };
   const add = (T, k, h, p, side) => { const r = (T[k] = T[k] || {})[h] = T[k][h] || Array(SPL.length).fill(0); r[0]++; if (p.ab) r[1]++; const i = { S: 2, D: 2, T: 2, HR: 2 }[p.r]; if (i) r[2]++; if (p.r === "D") r[3]++; if (p.r === "T") r[4]++; if (p.r === "HR") r[5]++; if (p.r === "W" || p.r === "IW") r[6]++; if (p.r === "K") r[7]++; if (p.r === "HP") r[8]++; const s = spray(p.z, side); if (s) r[SPL.indexOf(s)]++ };
   for (const y of years) { const dir = path.join(S, String(y)), files = fs.readdirSync(dir), ros = {}, site = {};
-    for (const f of files.filter(f => /\.ROS$/i.test(f))) for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { const c = l.split(","); if (!c[0]) continue; const o = ros[c[0]] = ros[c[0]] || ["", ""]; if (/^[LRB]$/.test(c[3])) o[0] = o[0] || c[3]; if (/^[LRB]$/.test(c[4])) o[1] = o[1] || c[4] }
+    /* the game logs: each game's park a second time, and which teams were in the leagues that year */
+    const LOG = {}, club = new Set(); { const gl = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gl) for (const l of fs.readFileSync(path.join(dir, gl), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); LOG[c[6] + c[0] + c[1]] = c[16]; club.add(c[3]); club.add(c[6]) } }
+    /* a man's hands that season (Dec 22): 21 times his rosters disagree, nearly always an All-Star roster against his own club's (it had Bob Veale
+       throwing right and Cedric Mullins switch-hitting in 2021). The one the people file agrees with wins; if it agrees with none, his club's */
+    { const say = {}; for (const f of files.filter(f => /\.ROS$/i.test(f))) { const own = club.has(f.slice(0, 3)) ? 0 : 1; for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { const c = l.split(","); if (!c[0]) continue; const o = say[c[0]] = say[c[0]] || [[new Set(), new Set()], [new Set(), new Set()]]; [3, 4].forEach((j, i) => { if (/^[LRB]$/.test(c[j])) o[i][own].add(c[j]) }) } }
+      for (const [id, o] of Object.entries(say)) ros[id] = [0, 1].map(i => { const all = new Set([...o[i][0], ...o[i][1]]), S = all.size > 1 && o[i][0].size ? o[i][0] : all, b = bio[id] && bio[id][i]; if (all.size > 1) counts.twoHands.push(`${y} ${id} ${i ? "throws" : "bats"} ${[...all].join("/")}`); return all.has(b) ? b : [...S][0] || "" }) }
     const handOf = (id, i) => (ros[id] && ros[id][i]) || (bio[id] && /^[LRB]$/.test(bio[id][i]) ? bio[id][i] : "");
     /* every regular-season game and its park */
     const GY = games[y] = [], cv = cover[y] = { g: 0, plays: 0, bip: 0, dir: 0 };
-    for (const f of files.filter(f => /\.EB[ANF]$/i.test(f)).sort()) { let g = null; const fl = () => { if (!g) return; counts.games++; cv.g++; if (!g.site) { counts.noPark++; return } if (!PARK[g.site]) counts.unknownPark[g.site] = (counts.unknownPark[g.site] || 0) + 1;
+    for (const f of files.filter(f => /\.EB[ANF]$/i.test(f)).sort()) { let g = null; const fl = () => { if (!g) return; { const s = siteFix(g.id, g.site); if (s !== g.site) { counts.siteFixed++; g.site = s } if (LOG[g.id] && LOG[g.id] !== g.site && !BOX_RIGHT(g.id)) counts.siteOff.push(`${g.id} box ${g.site} log ${LOG[g.id]}`) } counts.games++; cv.g++; if (!g.site) { counts.noPark++; return } if (!PARK[g.site]) counts.unknownPark[g.site] = (counts.unknownPark[g.site] || 0) + 1;
         site[g.id] = g.site; const P = parks[g.site] = parks[g.site] || { y0: y, y1: y, n: 0 }; P.y1 = y; P.n++; const w = ((where[y] = where[y] || {})[g.home] = where[y][g.home] || {}); w[g.site] = (w[g.site] || 0) + 1;
         GY.push([g.date.slice(5).replace("/", ""), +g.num || 0, g.vis, g.home, g.site, /night/i.test(g.dn || "") ? "N" : /day/i.test(g.dn || "") ? "D" : ""]) };
       for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { if (l.startsWith("id,")) { fl(); g = { id: l.slice(3).trim() } } else if (g && l.startsWith("info,")) { const c = l.split(","), v = (c[2] || "").trim(); if (c[1] === "site") g.site = v; else if (c[1] === "date") g.date = v; else if (c[1] === "number") g.num = v; else if (c[1] === "visteam") g.vis = v; else if (c[1] === "hometeam") g.home = v; else if (c[1] === "daynight") g.dn = v } } fl() }

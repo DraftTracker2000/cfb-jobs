@@ -1,4 +1,4 @@
-/* ── the contracts pack (Sam, Oct 2): every player on an NFL roster or practice squad now, and what he counts on the cap this year and the
+/* ── the contracts pack (Oct 2): every player on an NFL roster or practice squad now, and what he counts on the cap this year and the
    next three. Step 1: what the rules decide on their own — drafted rookies (the rookie scale), undrafted rookies and practice-squad players
    (minimums), plus any veteran deal entered from a public report (data/nfl-contracts.json, one record per deal with its source link).
    Everyone else is "terms pending" until his deal is entered. Rosters: nflverse's weekly rosters (the NFL's own roster feed). ── */
@@ -50,7 +50,7 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
   /* deals the admin entered on the site (contract upkeep, src/api/condeals.js) win over the file's — they're the newer report */
   if (extra && typeof extra === "object") { const n = Object.keys(extra).length; for (const g in extra) { const { at, by, ...d } = extra[g]; deals[g] = d } if (n) log(`contracts: ${n} deal${n === 1 ? "" : "s"} entered on the site`) }
   /* when each player first shows up on his current team this season, and whether he's been on a practice squad —
-     used for the "terms never reported, counted at the minimum" estimate (Sam, Oct 2) */
+     used for the "terms never reported, counted at the minimum" estimate (Oct 2) */
   const seen = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue;
     const s = seen[x[iG]] = seen[x[iG]] || { ps: false, first: {} }; if (x[iS] === "DEV") s.ps = true; else if (!(x[iT] in s.first) || w < s.first[x[iT]]) s.first[x[iT]] = w }
   const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [], LEFT = {}, raised = [], moreRaise = [];
@@ -72,7 +72,7 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
     if (d0 && !d0.min && (!d || tr)) moved.push([g, x[iN], d0.team, team].concat(tr ? [tr] : []));
     if (d) { kind = d.cap && Object.keys(d.cap).length ? "vet" : "terms"; for (const y of years) if (d.cap && d.cap[y] != null) cap[y] = d.cap[y]; sb = d.sb ?? null; est = d.estAll ? 2 : d.est ? 1 : 0; src = d.src || null; lab = d.srcLabel || null; note = d.note || null; total = d.total ?? null; span = d.years || null; dt = d.type || null;
       /* a second deal with the team that drafted him, signed while his rookie deal still ran (first-rounders: through the option year) — an
-         extension (Oct 26 — Sam: Ja'Marr Chase's deal isn't a "veteran deal") */
+         extension (Oct 26 — the owner: Ja'Marr Chase's deal isn't a "veteran deal") */
       if (tr) note = `Traded from ${d0.team} (${tr}) — his deal came with him.` + (note ? " " + note : "");
       if (!dt && iDC >= 0 && x[iDC] && x[iDC] === team && entry && pick) { const sy = +String(d.signed || d.years || "").slice(0, 4); if (sy && sy <= entry + (pick <= 32 ? 4 : 3)) dt = "ext"; else if (!sy && exp >= 4) dt = "second" } }
     else if (st === "DEV") { kind = "ps"; cap[Y] = psWeekly(Y, exp) * 18 }

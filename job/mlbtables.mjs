@@ -32,6 +32,9 @@ function teamNames(REPO) { const T = {};
   const RENAME = { ANA: y => y >= 2005 ? "Los Angeles Angels" : null, TBA: y => y >= 2008 ? "Tampa Bay Rays" : null, CLE: y => y <= 1902 ? "Cleveland Blues" : y <= 1914 ? "Cleveland Naps" : y <= 2021 ? "Cleveland Indians" : null };
   return (code, y) => { if (RENAME[code] && RENAME[code](y)) return RENAME[code](y); const L = T[code] || []; const t = L.find(x => y >= x.y0 && y <= x.y1) || L[L.length - 1]; return t ? `${t.city} ${t.nick}`.trim().replace(/\bSt\.(?=\S)/g, "St. ") : code } }
 
+/* Hands the people file has wrong (Dec 22, the Data Checker's find): fourteen men whose every season's roster says otherwise, and a second
+   source agrees with the rosters. [bats, throws], "" = as the file has it. By hand. */
+export const HAND_FIX = { broud101: ["", "L"], grifm101: ["L", ""], batef101: ["", "R"], millb113: ["R", ""], clarn101: ["L", ""], ryanj102: ["", "R"], vailb101: ["R", ""], rondh101: ["L", ""], martp002: ["L", ""], greea002: ["", "L"], peted002: ["R", ""], marcr001: ["B", ""], duraj001: ["", "R"], barnc002: ["", "L"] };
 /* "Jr." as people know them (Dec 22). Retrosheet's people file has no "known as" field, and its December 2026 release added "Jr." to 20
    players whose November file didn't have it. Two are known that way (Lourdes Gurriel Jr., Victor Mesa Jr.); these 18 are not (Brooks
    Robinson, Eddie Mathews, Harmon Killebrew, CC Sabathia, Eppa Rixey …), so they show as the November file showed them. By hand. */
@@ -40,17 +43,6 @@ export const jrOf = (id, full) => /\bJr\.?$/.test(full || "") && !NOT_JR.has(id)
 const num = s => { const n = +s; return Number.isFinite(n) ? n : -1 };
 /* a game log field: blank means not known (1895–97's logs have no team totals), not zero */
 const gn = s => s === "" || s == null ? -1 : num(s);
-
-/* Numbers that can't be true, looked for in every row before anything is written (Dec 22). Returns { what: [count, first few] } — empty when clean */
-export function impossible(packs) {
-  const out = {}, hit = (k, id, r) => { (out[k] = out[k] || [0, []])[0]++; if (out[k][1].length < 5) out[k][1].push(`${id} ${r[0]} ${r[1]}`) };
-  const go = (P, c, rules) => { const ix = Object.fromEntries(c.map((k, i) => [k, i])); for (const [id, L] of Object.entries(P)) for (const r of L) { const g = k => r[ix[k]], gaps = " " + r[r.length - 1] + " ";
-    for (const [k, need, f] of rules) if (!need.some(x => gaps.includes(` ${x} `)) && f(g)) hit(k, id, r);
-    for (let i = 3; i < c.length; i++) if (typeof r[i] === "number" && !(r[i] >= 0)) hit("below zero", id, r) } };
-  const bat = [["AB > PA", [], g => g("AB") > g("PA")], ["H > AB", [], g => g("H") > g("AB")], ["2B+3B+HR > H", [], g => g("2B") + g("3B") + g("HR") > g("H")], ["HR > R", [], g => g("HR") > g("R")], ["IBB > BB", ["BB"], g => g("IBB") > g("BB")], ["SO > PA", [], g => g("SO") > g("PA")], ["G > 165", [], g => g("G") > 165]];
-  const pit = [["ER > R", [], g => g("ER") > g("R")], ["GS > G", [], g => g("GS") > g("G")], ["CG > GS", [], g => g("CG") > g("GS")], ["SHO > CG", [], g => g("SHO") > g("CG")], ["W+L > G", [], g => g("W") + g("L") > g("G")], ["HR > H", [], g => g("HR") > g("H")], ["IBB > BB", ["BB"], g => g("IBB") > g("BB")], ["EROUTS > OUTS", [], g => g("EROUTS") > g("OUTS")], ["EROUTS < OUTS, no gap", ["ER"], g => g("EROUTS") < g("OUTS")]];
-  go(packs["p2000_mlb-bat"].p, packs["p2000_mlb-bat"].c, bat); go(packs["p2000_mlb-pit"].p, packs["p2000_mlb-pit"].c, pit);
-  go(packs["p2000_mlb-post"].b, packs["p2000_mlb-post"].cb, bat); go(packs["p2000_mlb-post"].p, packs["p2000_mlb-post"].cp, pit); return out }
 
 export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log } = {}) {   /* 1895: the first season whose box scores are complete (Dec 22 — the owner, 12:41 am: "up to you on the question"; 1876–94 have none in the copy) */
   const t0 = Date.now(), S = path.join(REPO, "seasons"), tName = teamNames(REPO);
@@ -136,7 +128,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
 
   /* people (only those in a line we kept) */
   const bio = {}; { const L = fs.readFileSync(path.join(REPO, "reference", "biofile0.csv"), "latin1").split(/\r?\n/), H = csv(L[0]);
-    for (const ln of L.slice(1)) { if (!ln) continue; const c = csv(ln), o = {}; H.forEach((h, i) => o[h] = c[i] || ""); bio[o.id] = o } }
+    for (const ln of L.slice(1)) { if (!ln) continue; const c = csv(ln), o = {}; H.forEach((h, i) => o[h] = c[i] || ""); const hf = HAND_FIX[o.id]; if (hf) { o.bats = hf[0] || o.bats; o.throws = hf[1] || o.throws } bio[o.id] = o } }
   const d8 = s => /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : (s || "");
   const ids = new Set(); for (const K of Object.values(rows)) for (const k of Object.keys(K)) ids.add(k.split("|")[0]);
 
@@ -174,5 +166,5 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
     "p2000_mlb-careers": { ...head, cb: ["first", "last", ...BAT, "gaps"], cp: ["first", "last", ...PIT, "gaps"], b: careers.b, p: careers.p },
     "p2000_mlb-teams": { ...head, c: ["team", "name", "lg", "W", "L", "T", "RS", "RA", "home W", "home L"], y: teams },
     "p2000_mlb-search": { ...head, c: ["id", "name", "first", "last", "pos", "team"], r: search } };
-  counts.impossible = impossible(packs); counts.secs = Math.round((Date.now() - t0) / 1000); counts.players = ids.size;
+  counts.secs = Math.round((Date.now() - t0) / 1000); counts.players = ids.size;
   return { packs, counts } }

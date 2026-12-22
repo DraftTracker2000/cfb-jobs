@@ -64,6 +64,7 @@ import { buildInjImpact, uploadInjImpact } from "./injimpact.mjs";
 import { buildCollegeAvail, uploadCollegeAvail, archiveCollegeAvail } from "./cavail.mjs";
 import { buildNfl } from "./nfl.mjs";
 import { buildStaff } from "./staff.mjs";
+import { guardWrites } from "./impossible.mjs";
 
 const SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 const JOB = process.env.JOB_TOKEN || "";
@@ -107,6 +108,7 @@ const report = async (ok, message, detail) => { if (CF0 != null) { try { CFTOK =
   return api("POST", "/api/job/report", { body: { kind: MODE, ok, message: (message + (used != null ? ` · ${used.toLocaleString()} CFBD calls during the run (${left.toLocaleString()} left this month)` : CFERR ? ` · CFBD counter: ${CFERR}` : "") + stageLine()).slice(0, 1200), detail: { ...(detail || {}), cfbd: used != null ? { used, left } : undefined, stages: Object.fromEntries(Object.entries(STAGES).map(([k, v]) => [k, Math.round(v / 1000)])) }, started } }).catch(e => console.error("report failed:", e.message)) };
 
 async function main() {
+  guardWrites();   /* BB-4 (Dec 22): no pack with an impossible number goes out, whichever file sends it (job/impossible.mjs) */
   /* MODE=mlb (Dec 22, docs/boards/baseball.md): baseball's tables, parks and hands from Retrosheet's yearly release (job/mlb.mjs). By hand, once a
      year; "dry" builds and checks and writes nothing. No page, no paid API; its packs are the admin's and the job's only. */
   if (MODE === "mlb") { const dry = process.env.PREFETCH_DRY === "1", { runMlb } = await import("./mlb.mjs");

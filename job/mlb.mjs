@@ -4,7 +4,7 @@
    3. write the thirteen packs p2000_mlb-… with the job token. They are the admin's and the job's only (src/api/packs.js, `_mlb-`, Dec 21).
    dry = build and report, write nothing. Nothing here calls a paid API. */
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { gzipSync } from "node:zlib";
-import { buildMlbTables } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs";
+import { buildMlbTables } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs"; import { checkPack, say } from "./impossible.mjs";
 
 const REPO_URL = process.env.MLB_REPO || "https://github.com/chadwickbureau/retrosheet";   /* MLB_REPO: a local copy, for a dry run */
 const MAX_OFF = 20;   /* Dec 21 build: 3 of 217,642 games with a team line differ from the game logs (one RBI or one double play, Retrosheet's own two files) */
@@ -18,14 +18,16 @@ export async function runMlb({ site, jobToken, dry = false, from = 1895, log = c
     const { packs, counts } = buildMlbTables(dir, { from, log: () => {} });
     const c = counts.check, pc = counts.pcheck || { games: 0, off: 0 };
     log(`::notice title=mlb::${counts.games.reg} regular-season and ${counts.games.post} postseason games, ${counts.players} players · game-log check ${c.matched}/${c.games} (${c.off} off) · pitchers vs batters ${pc.games - pc.off}/${pc.games}`);
-    const imp = Object.entries(counts.impossible); if (imp.length) throw new Error("impossible numbers — nothing written: " + imp.map(([k, [n, ex]]) => `${k} ${n} (${ex.join(", ")})`).join(" · "));
     if (c.off > MAX_OFF || c.missing || pc.off) { for (const x of c.offList.slice(0, 20)) log(x); throw new Error(`self-check failed (${c.off} off, ${c.missing} missing, ${pc.off} pitcher lines off) — nothing written`) }
     /* parks and hands (Dec 22): every game must name a known park, and every batter's season, both hands added up, must be his own line */
     const pl = buildMlbPlays(dir, { from, tables: packs }), q = pl.counts;
-    log(`::notice title=mlb::parks and hands: ${q.games} games, ${q.noPark} without a park · ${q.pa} plate appearances · batter seasons ${q.check.ok}/${q.check.rows}, pitcher seasons ${q.pcheck.ok}/${q.pcheck.rows}`);
-    if (q.noPark || Object.keys(q.unknownPark).length || q.check.off.length > MAX_OFF || q.pcheck.off.length > MAX_OFF) throw new Error(`parks and hands self-check failed (${q.noPark} no park, ${Object.keys(q.unknownPark).join(" ")}, ${q.check.off.length} batters, ${q.pcheck.off.length} pitchers) — nothing written`);
+    log(`::notice title=mlb::parks and hands: ${q.games} games, ${q.noPark} without a park, ${q.siteFixed} parks corrected, ${q.siteOff.length} at odds with the game log · ${q.pa} plate appearances · batter seasons ${q.check.ok}/${q.check.rows}, pitcher seasons ${q.pcheck.ok}/${q.pcheck.rows}`);
+    for (const x of q.siteOff.slice(0, 20)) log("park to look up: " + x);   /* a new one is written as the game has it, and named here */
+    if (q.siteOff.length > MAX_OFF || q.noPark || Object.keys(q.unknownPark).length || q.check.off.length > MAX_OFF || q.pcheck.off.length > MAX_OFF) throw new Error(`parks and hands self-check failed (${q.siteOff.length} parks at odds with the log, ${q.noPark} no park, ${Object.keys(q.unknownPark).join(" ")}, ${q.check.off.length} batters, ${q.pcheck.off.length} pitchers) — nothing written`);
     Object.assign(packs, pl.packs);
     for (const p of Object.values(packs)) p.release = rel.release;
+    /* every pack held to the shared list (job/impossible.mjs) before the first one is written, so a bad one never leaves half a set */
+    const imp = Object.entries(packs).map(([n, o]) => { const r = checkPack(n, o); for (const w of r.warn) log("::warning title=mlb::" + w); return r.bad.length ? say(n, r.bad) : "" }).filter(Boolean); if (imp.length) throw new Error(imp.join(" | "));
     const auth = { Authorization: "Bearer " + jobToken }, index = {};
     for (const [n, o] of Object.entries(packs)) { const gz = gzipSync(Buffer.from(JSON.stringify(o)));
       log(`${n}: ${(gz.length / 1024).toFixed(0)} KB gzipped`);

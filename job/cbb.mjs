@@ -34,6 +34,7 @@ import { wikiSchoolKey } from "./cbbcoach.mjs";
 import { buildNba, buildNbaGames, refreshNbaOnCourt, beforeShot } from "./cbbnba.mjs";
 import { buildNbaFront } from "./cbbfront.mjs";
 import { fetchRosters, fetchSummary } from "./cbbespn.mjs";
+import { guardWrites } from "./impossible.mjs";
 
 let SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 let JOB = process.env.JOB_TOKEN || "";
@@ -271,6 +272,7 @@ function featVec(d) { return FEATS.map(k => d[k] ?? 0) }
 
 /* ---------- main ---------- */
 export async function main() {
+  guardWrites();   /* BB-4 (Dec 22): no pack with an impossible number goes out, whichever file sends it (job/impossible.mjs) */
   if (!SITE || !JOB) throw new Error("SITE_URL and JOB_TOKEN are required");
   const now = new Date(), M = now.getUTCMonth() + 1, Yr = now.getUTCFullYear();
   const UPCOMING = M >= 9 ? Yr + 1 : Yr;                       // the season that ends next spring (Oct 2026 → 2027); stats may not exist yet

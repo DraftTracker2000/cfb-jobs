@@ -6,6 +6,7 @@
    as a pack p2000_cap-<id> ({ id, title, line, frames: [{ cap, img (JPEG data URL) }] }) and the list as p2000_caps, which the Lab's
    /lab/capabilities.html and the post studio's "What the site can do" posts read. Run: bc-shots workflow, script=capshots. */
 import { chromium } from "playwright";
+import { guardWrites } from "./impossible.mjs"; guardWrites();   /* BB-4 (Dec 22): no pack with an impossible number goes out (job/impossible.mjs) */
 const F = (process.env.FOOTBALL_URL || "https://mycfbbigboard.com").replace(/\/+$/, ""), JOB = process.env.JOB_TOKEN;
 const ss = await (await fetch(F + "/api/job/session", { method: "POST", headers: { Authorization: "Bearer " + JOB, "Content-Type": "application/json" }, body: JSON.stringify({ who: "probe" }) })).json();
 const browser = await chromium.launch();

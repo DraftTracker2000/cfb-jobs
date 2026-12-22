@@ -171,8 +171,8 @@ export async function buildThisDay({ site, token, getPack, getIndex, putPack, lo
      trade since 2016, both teams' logs merged). A trade is a moment when a player in it scored 200+ PPR fantasy points the season before,
      or it moved two or more first-round picks. */
   try { const PK = await getPack(part("picks")); if (PK && PK.trades) {
-    const pl = a => a.filter(x => !/^20\d\d /.test(x)), nm = x => x.replace(/^\S+\s+/, ""), firsts = a => a.filter(x => /^20\d\d 1st/.test(x)).length;
-    const say = a => { const P = pl(a).map(nm), K = a.filter(x => /^20\d\d /.test(x)).map(x => `a ${x.replace(/(\d)(st|nd|rd|th)$/, "$1$2")}-round pick`); const L = [...P, ...K]; return L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1] };
+    const pl = a => a.filter(x => /^[A-Z]/.test(x)), nm = x => x.replace(/^\S+\s+/, ""), firsts = a => a.filter(x => /^20\d\d 1st/.test(x)).length;
+    const say = a => { const P = pl(a).map(nm), K = a.filter(x => /^20\d\d /.test(x)).map(x => `a ${x.replace(/(\d)(st|nd|rd|th)$/, "$1$2")}-round pick`); const L = [...P, ...K, ...a.filter(x => /^(?:an?|the) /.test(x))]; if (!L.length) return "terms not announced"; return L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1] };
     for (const [d, T, o, gave, got] of PK.trades) { if (!d) continue; const y = +d.slice(0, 4), S0 = +d.slice(5, 7) >= 9 ? y : y - 1, prev = +d.slice(5, 7) >= 9 ? S0 - 1 : S0;
       const fp = x => FPS[prev + "|" + nm(x)] || 0, all = [...pl(gave).map(x => [x, T, o]), ...pl(got).map(x => [x, o, T])].map(([x, from, to]) => ({ x, from, to, f: fp(x) })).sort((a, b) => b.f - a.f);
       const star = all[0], f1 = firsts(gave) + firsts(got); if (!(star && star.f >= 200) && f1 < 2) continue;

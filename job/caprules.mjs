@@ -1,4 +1,4 @@
-/* ── NFL pay rules for the contracts pack (Sam, Oct 2: "10000% above board") ──
+/* ── NFL pay rules for the contracts pack (Oct 2: "10000% above board") ──
    Every number here is from a public, citable source — never from Over the Cap or Spotrac.
    · CBA = the 2020 NFL–NFLPA Collective Bargaining Agreement, the NFLPA's published copy
      (nflpaweb.blob.core.windows.net/website/PDFs/CBA/March-15-2020-NFL-NFLPA-Collective-Bargaining-Agreement-Final-Executed-Copy.pdf)

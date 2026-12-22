@@ -1,9 +1,9 @@
-/* ── the contracts pack (Oct 2): every player on an NFL roster or practice squad now, and what he counts on the cap this year and the
+/* ── the contracts pack (Sam, Oct 2): every player on an NFL roster or practice squad now, and what he counts on the cap this year and the
    next three. Step 1: what the rules decide on their own — drafted rookies (the rookie scale), undrafted rookies and practice-squad players
    (minimums), plus any veteran deal entered from a public report (data/nfl-contracts.json, one record per deal with its source link).
    Everyone else is "terms pending" until his deal is entered. Rosters: nflverse's weekly rosters (the NFL's own roster feed). ── */
 import { readFile } from "node:fs/promises";
-import { minSalary, psWeekly, rookieDeal, CAP, SRC } from "./caprules.mjs";
+import { minSalary, psWeekly, rookieDeal, raiseSalary, CAP, SRC } from "./caprules.mjs";
 
 const NFLV = "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_";
 function csv(t) {
@@ -13,6 +13,8 @@ function csv(t) {
     else if (c === '"') q = true; else if (c === ",") { row.push(f); f = "" } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = "" } else f += c }
   if (f || row.length) { row.push(f); out.push(row) } return out;
 }
+/* the roster file writes some draft clubs the league's way */
+const CLUB = { AZ: "ARI", ARZ: "ARI", BLT: "BAL", CLV: "CLE", HST: "HOU", LAR: "LA", SL: "LA", STL: "LA", SD: "LAC", OAK: "LV", JAC: "JAX", WSH: "WAS" };
 export const CT_COLS = ["name", "team", "pos", "status", "kind", "draftYear", "pick", "yearsExp", "cap", "sb", "est", "src", "srcLabel", "note", "total", "years", "type"];
 /* est: 0 reported · 1 later years estimated · 2 every year estimated (only a length + total was reported)
    kind: rookie (drafted, on his scale deal) · udfa (undrafted, first three years) · ps (practice squad) · vet (deal entered from a report)
@@ -48,10 +50,10 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
   /* deals the admin entered on the site (contract upkeep, src/api/condeals.js) win over the file's — they're the newer report */
   if (extra && typeof extra === "object") { const n = Object.keys(extra).length; for (const g in extra) { const { at, by, ...d } = extra[g]; deals[g] = d } if (n) log(`contracts: ${n} deal${n === 1 ? "" : "s"} entered on the site`) }
   /* when each player first shows up on his current team this season, and whether he's been on a practice squad —
-     used for the "terms never reported, counted at the minimum" estimate (Oct 2) */
+     used for the "terms never reported, counted at the minimum" estimate (Sam, Oct 2) */
   const seen = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue;
     const s = seen[x[iG]] = seen[x[iG]] || { ps: false, first: {} }; if (x[iS] === "DEV") s.ps = true; else if (!(x[iT] in s.first) || w < s.first[x[iT]]) s.first[x[iT]] = w }
-  const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [], LEFT = {};
+  const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [], LEFT = {}, raised = [], moreRaise = [];
   /* each player's latest weekly roster row (Oct 26 data check: the weekly roster file has no rows for teams on a bye that week, so
      reading only the latest week left four whole teams out — Josh Allen had no contract while Buffalo was off) — the last two weeks */
   const LAST = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue; if (!LAST[x[iG]] || w > +R[LAST[x[iG]]][iW]) LAST[x[iG]] = i }
@@ -70,11 +72,15 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
     if (d0 && !d0.min && (!d || tr)) moved.push([g, x[iN], d0.team, team].concat(tr ? [tr] : []));
     if (d) { kind = d.cap && Object.keys(d.cap).length ? "vet" : "terms"; for (const y of years) if (d.cap && d.cap[y] != null) cap[y] = d.cap[y]; sb = d.sb ?? null; est = d.estAll ? 2 : d.est ? 1 : 0; src = d.src || null; lab = d.srcLabel || null; note = d.note || null; total = d.total ?? null; span = d.years || null; dt = d.type || null;
       /* a second deal with the team that drafted him, signed while his rookie deal still ran (first-rounders: through the option year) — an
-         extension (Oct 26 — the owner: Ja'Marr Chase's deal isn't a "veteran deal") */
+         extension (Oct 26 — Sam: Ja'Marr Chase's deal isn't a "veteran deal") */
       if (tr) note = `Traded from ${d0.team} (${tr}) — his deal came with him.` + (note ? " " + note : "");
       if (!dt && iDC >= 0 && x[iDC] && x[iDC] === team && entry && pick) { const sy = +String(d.signed || d.years || "").slice(0, 4); if (sy && sy <= entry + (pick <= 32 ? 4 : 3)) dt = "ext"; else if (!sy && exp >= 4) dt = "second" } }
     else if (st === "DEV") { kind = "ps"; cap[Y] = psWeekly(Y, exp) * 18 }
-    else if (pick && entry && entry >= Y - 3) { kind = "rookie"; const rd = rookieDeal(entry, pick); for (const y of years) if (rd.cap[y] != null) cap[y] = rd.cap[y]; sb = rd.sb; est = rd.est ? 1 : 0; src = "scale" }
+    else if (pick && entry && entry >= Y - 3) { kind = "rookie"; const rd = rookieDeal(entry, pick); for (const y of years) if (rd.cap[y] != null) cap[y] = rd.cap[y]; sb = rd.sb; est = rd.est ? 1 : 0; src = "scale";
+      /* the fourth-year raise (Dec 22): only while he's on the deal he was drafted on — his first team, or one he was traded to this year */
+      const y4 = entry + 3, rs = raiseSalary(y4, g), dc = iDC >= 0 ? CLUB[x[iDC]] || x[iDC] : "", own = !dc || dc === team || tradedWith(trades, x[iN], dc, team, Y);
+      if (rs && y4 >= Y && own) { /* traded before the season: the bonus share stays with the club that paid it */ const v = Math.round((dc && dc !== team && ((seen[g] || { first: {} }).first[team] || 1) <= 1 ? 0 : rd.sb / 4) + rs); if (v > (cap[y4] || 0)) { raised.push([x[iN], team, cap[y4] || 0, v]); cap[y4] = v; note = "Fourth-year raise earned on playing time" + (rs >= 5e6 ? " and a Pro Bowl" : "") + "." } }
+      else if (rs && y4 >= Y) moreRaise.push(`${x[iN]} ${dc}→${team}`) }
     else if (pick && entry === Y - 4 && pick <= 32) kind = "option";
     else if (!pick && entry && entry >= Y - 2) { kind = "udfa"; for (let n = 0; Y + n < entry + 3 && n < 4; n++) cap[Y + n] = minSalary(Y + n, exp + n); src = "min" }
     else kind = "pending";
@@ -100,6 +106,7 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
   for (const t in LEFT) if (teams[t]) { const v = LEFT[t].reduce((a, r) => a + r[1], 0); teams[t].left = v; teams[t].known[Y] = (teams[t].known[Y] || 0) + v }
   const byKind = {}; for (const g in p) byKind[p[g][4]] = (byKind[p[g][4]] || 0) + 1;
   if (moved.length) log(`contracts: ${moved.length} entered deals no longer match the roster team: ${moved.map(m => m[1] + " " + m[2] + "→" + m[3] + (m[4] ? " (traded " + m[4] + ", deal carried)" : "")).join(", ")}`);
+  if (raised.length) log(`contracts: ${raised.length} fourth-year raises, ${(raised.reduce((a, r) => a + r[3] - r[2], 0) / 1e6).toFixed(1)} million in all${moreRaise.length ? `; not given to ${moreRaise.length} who changed teams without a trade we have: ${moreRaise.join(", ")}` : ""}`);
   log(`contracts: week ${wk} rosters, ${Object.keys(p).length} players — ${Object.entries(byKind).map(([k, n]) => k + " " + n).join(", ")}`);
   return { season: Y, week: wk, years, cap: CAP, cols: CT_COLS, p, teams, moved, sources: SRC, at: Date.now() };
 }

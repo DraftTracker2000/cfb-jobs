@@ -1,4 +1,4 @@
-/* ── NFL pay rules for the contracts pack (Oct 2: "10000% above board") ──
+/* ── NFL pay rules for the contracts pack (Sam, Oct 2: "10000% above board") ──
    Every number here is from a public, citable source — never from Over the Cap or Spotrac.
    · CBA = the 2020 NFL–NFLPA Collective Bargaining Agreement, the NFLPA's published copy
      (nflpaweb.blob.core.windows.net/website/PDFs/CBA/March-15-2020-NFL-NFLPA-Collective-Bargaining-Agreement-Final-Executed-Copy.pdf)
@@ -81,3 +81,22 @@ export function rookieDeal(classYear, pick) {
   for (let n = 0; n < 4; n++) { const y = classYear + n, mins = minSalary(y, n), base = full ? Math.max(mins, minSalary(classYear, 0) + n * .25 * y1) : mins; cap[y] = Math.round(pr + base) }
   return { sb, cap, est: !(s.exact && classYear === 2026) };
 }
+
+/* ── the fourth-year raise ── (CBA Article 7 §4, the Proven Performance Escalator; data audit #94, Dec 22). A pick from rounds 2–7 has his fourth-year salary lifted
+   to a restricted free agent's tender that year: level 1, 35% of his team's plays (60% for a second-rounder) in two of his first three seasons or over all three, the
+   original-round tender · level 2, 55% in each of the three, $250,000 more · level 3, a Pro Bowl's original ballot (a starter or reserve, not an alternate) in any of
+   them, the second-round tender. Tenders: the NFL's own 2026 free agency page.
+   Who earned it: worked out from our own snap counts (Sleeper's weekly stats; checked against the raises five teams' reporters named, 14 of 15 found and none
+   wrongly) and our own Pro Bowl lists. docs/research/raise-dec22. Offensive linemen aren't in it yet: our player list doesn't name them. */
+export const TENDER = { 2026: { orig: 3674000, second: 5767000, src: "https://www.nfl.com/news/2026-nfl-free-agency-questions-answers" } };
+export const RAISE = { 2026: {
+  "00-0038393": 1, "00-0038398": 1, "00-0038407": 1, "00-0038408": 1, "00-0038412": 1, "00-0038504": 1, "00-0038505": 1, "00-0038549": 1,
+  "00-0038552": 1, "00-0038553": 1, "00-0038554": 1, "00-0038557": 1, "00-0038558": 1, "00-0038559": 2, "00-0038560": 1, "00-0038563": 1,
+  "00-0038565": 1, "00-0038568": 1, "00-0038574": 1, "00-0038577": 1, "00-0038579": 1, "00-0038588": 1, "00-0038596": 1, "00-0038597": 1,
+  "00-0038599": 1, "00-0038606": 1, "00-0038608": 1, "00-0038618": 1, "00-0038619": 1, "00-0038621": 1, "00-0038623": 1, "00-0038625": 1,
+  "00-0038976": 3, "00-0038977": 1, "00-0038979": 1, "00-0038982": 1, "00-0038996": 1, "00-0038997": 1, "00-0039007": 1, "00-0039032": 1,
+  "00-0039040": 3, "00-0039041": 1, "00-0039049": 1, "00-0039065": 3, "00-0039068": 1, "00-0039071": 1, "00-0039075": 3, "00-0039111": 3,
+  "00-0039137": 3, "00-0039138": 2, "00-0039141": 3, "00-0039149": 1, "00-0039167": 2
+} };
+/* his fourth-year salary with the raise, or null */
+export const raiseSalary = (year, gsis) => { const T = TENDER[year], lv = (RAISE[year] || {})[gsis]; return T && lv ? (lv === 3 ? T.second : T.orig + (lv === 2 ? 250000 : 0)) : null };

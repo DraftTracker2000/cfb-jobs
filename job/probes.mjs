@@ -1595,5 +1595,7 @@ console.log("PICKS keys "+Object.keys(g).length+" sample "+JSON.stringify(Object
 if(!(X&&X.H))return {err:"no pack",X:String(X)};const {H,G}=X,S=CURYEAR,TT=Object.keys(H.s[S]&&H.s[S].qbk||H.s[S-1]&&H.s[S-1].qbk||{}).sort(),O={v:H.v,S,teams:TT.length,by:{}};
 for(const t of TT)for(const r of huntDtTags(H,G,t,S))if(r.src){(O.by[r.k]=O.by[r.k]||[]).push(t+(r.src.s<S?"*":""))}return O})()` },
   /* Dec 21 (read only, the OG for the Baseball Builder): any baseball pack already in the index? */
+  /* Dec 22 (read only): baseball's packs open for the job and nobody else (no sign-in, a plain signed-in session, the job's token) */
+  { name: "mlbdoor", node: `const o={};for(const n of ["p2000_mlb-careers","p2000_mlb-parks","p2000_mlb-hands"]){o[n]=[];for(const h of [{},{Authorization:"Bearer "+TOKEN},{Authorization:"Bearer "+process.env.JOB_TOKEN}]){const r=await fetch(SITE+"/api/pack/"+n,{headers:h});const t=await r.text();o[n].push(r.status+" "+t.length)}}return o` },
   { name: "mlbpacks", node: `const r=await fetch(SITE+"/api/pack-index",{headers:{Authorization:"Bearer "+TOKEN}});const j=await r.json();const k=Object.keys(j.packs||{});return {all:k.length,mlb:k.filter(x=>/mlb|retro|lahman|baseball/i.test(x))}` },
 ];

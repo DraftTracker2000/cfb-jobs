@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "memory = what a part costs (job/safaritest.mjs); open = how soon a fresh open shows Pick a league (job/safariopen.mjs, Dec 22)"
+        description: "memory = what a part costs (job/safaritest.mjs); open = how soon a fresh open shows Pick a league (job/safariopen.mjs, Dec 22); parts = what the tab is holding, kind by kind (job/safariparts.mjs, Dec 22)"
         default: "memory"
         type: choice
-        options: ["memory", "open"]
+        options: ["memory", "open", "parts"]
       sites:
         default: "both"
         type: choice
@@ -20,7 +20,7 @@ on:
         type: choice
         options: ["webkit", "both"]
       variants:
-        description: "comma list, empty = all for the site (as-is is always in)"
+        description: "comma list, empty = all for the site (as-is is always in); for parts, split by ;"
         default: ""
         type: string
       runs:
@@ -57,7 +57,8 @@ jobs:
           node-version: 24
       - run: |
           npm install --no-save "playwright@>=1.0 <1.65"
-          ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps ${{ matrix.browser }}; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sleep 20; done
+          # Dec 22: a slow mirror ran try 1 past its 10 minutes, and its installer kept running and locked tries 2 and 3 out: it is stopped between tries
+          ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps ${{ matrix.browser }}; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 5; sudo dpkg --configure -a || true; sleep 15; done
           [ "$ok" = 1 ] || npx playwright install ${{ matrix.browser }}
       - env:
           JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
@@ -68,4 +69,4 @@ jobs:
           FB_PAGES: ${{ github.event.inputs.pages }}
           BB_PAGES: ${{ github.event.inputs.bbpages }}
           WALK: ${{ github.event.inputs.walk == 'yes' && '1' || '' }}
-        run: set -o pipefail; node ${{ github.event.inputs.test == 'open' && 'job/safariopen.mjs' || 'job/safaritest.mjs' }} | tee out.txt
+        run: set -o pipefail; node ${{ github.event.inputs.test == 'open' && 'job/safariopen.mjs' || github.event.inputs.test == 'parts' && 'job/safariparts.mjs' || 'job/safaritest.mjs' }} | tee out.txt

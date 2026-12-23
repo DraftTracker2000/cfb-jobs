@@ -44,6 +44,9 @@ const num = s => { const n = +s; return Number.isFinite(n) ? n : -1 };
 /* a game log field: blank means not known (1895–97's logs have no team totals), not zero */
 const gn = s => s === "" || s == null ? -1 : num(s);
 
+/* every season row's league against its team's own that year (the game logs') */
+export function leaguesOff(packs) { const lg = {}, off = []; for (const [y, L] of Object.entries(packs["p2000_mlb-teams"].y)) for (const r of L) lg[y + r[0]] = r[2];
+  for (const [n, f] of [["bat", "p"], ["pit", "p"], ["post", "b"], ["post", "p"]]) for (const [id, L] of Object.entries(packs["p2000_mlb-" + n][f])) for (const r of L) if (lg[r[0] + r[1]] !== r[2]) off.push(`${id} ${r[0]} ${r[1]} ${r[2]}`); return off }
 export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log } = {}) {   /* 1895: the first season whose box scores are complete (Dec 22 — the owner, 12:41 am: "up to you on the question"; 1876–94 have none in the copy) */
   const t0 = Date.now(), S = path.join(REPO, "seasons"), tName = teamNames(REPO);
   const years = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d)).map(Number).filter(y => y >= from && y <= to).sort((a, b) => a - b);
@@ -84,7 +87,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
     function game(G, y, kind, L) {
       const team = [G.info.visteam, G.info.hometeam], lg = "ANF".includes(L) ? { A: "AL", N: "NL", F: "FL" }[L] : null;
       const R = rows[kind], app = {};
-      const row = (id, side) => { const k = `${id}|${y}|${team[side]}`; app[k] = 1; return R[k] = R[k] || { b: Array(BAT.length).fill(0), bu: new Set(), p: Array(PIT.length).fill(0), pu: new Set(), pos: {}, lg: lg || (teamSeasons[`${y}|${team[side]}`] || {}).lg || "" } };
+      const row = (id, side) => { const k = `${id}|${y}|${team[side]}`; app[k] = 1; return R[k] = R[k] || { b: Array(BAT.length).fill(0), bu: new Set(), p: Array(PIT.length).fill(0), pu: new Set(), pos: {}, lg: (teamSeasons[`${y}|${team[side]}`] || {}).lg || lg || "" } };
       const tb = [Array(15).fill(0), Array(15).fill(0)], ter = [0, 0];
       for (const c of G.b) { const side = +c[3], v = c.slice(6, 23).map(num), r = row(c[2], side);
         /* v: ab r h 2b 3b hr rbi sh sf hbp bb ibb k sb cs gdp int */
@@ -150,9 +153,10 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
   const people = {}, search = [];
   for (const id of [...ids].sort()) { const o = bio[id] || {}, name = `${o.usename || ""} ${o.lastname || ""}${o.lastname ? jrOf(id, o.fullname) : ""}`.trim() || id;   /* Ken Griffey Jr., not Ken Griffey twice */
     people[id] = [name, o.fullname || "", d8(o.birthdate), [o.birthcity, o.birthstate, o.birthcountry].filter(Boolean).join(", "), d8(o.deathdate), o.bats || "", o.throws || "", d8(o.debut_p), d8(o.last_p), o.HOF === "HOF" ? 1 : 0, /^\d{4}/.test(o.debut_p || "") && +o.debut_p.slice(0, 4) < years[0] ? 1 : 0];   /* last: 1 = his career began before the tables do, so the career line is a part, not the whole (Cy Young) */
-    const B = bat[id] || [], P = pit[id] || [], all = [...B, ...P]; if (!all.length) continue;
+    const B = bat[id] || [], P = pit[id] || []; let all = [...B, ...P]; if (!all.length) all = [...(pbat[id] || []), ...(ppit[id] || [])]; if (!all.length) continue;   /* Dec 23: a man who only ever played in October (Mark Kiger, 2006) can be found too */
     const y0 = Math.min(...all.map(r => r[0])), y1 = Math.max(...all.map(r => r[0]));
     const gp = {}; for (const r of B) for (const x of String(r[3 + BAT.length]).split(" ").filter(Boolean)) { const [p, n] = x.split(":"); gp[p] = (gp[p] || 0) + +n }
+    if (!B.length && !P.length) for (const r of pbat[id] || []) for (const x of String(r[3 + BAT.length]).split(" ").filter(Boolean)) { const [p, n] = x.split(":"); gp[p] = (gp[p] || 0) + +n }
     const pg = P.reduce((s, r) => s + r[3], 0); if (pg) gp.P = Math.max(gp.P || 0, pg);
     const tg = {}; for (const r of all) tg[r[1]] = (tg[r[1]] || 0) + r[3];
     search.push([id, name, y0, y1, (Object.entries(gp).sort((a, b) => b[1] - a[1])[0] || [""])[0], Object.entries(tg).sort((a, b) => b[1] - a[1])[0][0]]) }

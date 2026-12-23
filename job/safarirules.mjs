@@ -2,6 +2,7 @@
    Rules that look at a neighbor or a child (:has) can make Safari's engine re-check the whole page each time a table is drawn. On the live site, read-only, inside
    this test browser only: every :has rule is switched off, then groups of them are switched back on and halved, down to the single rules that bring the wait back.
    Turning groups ON (not off) is what finds them when several rules each cost the same wait. The jobs repo is public: rule names and milliseconds only.
+   TRY (test = rules-try): no hunt; with every :has rule off, each rule in this list is added alone and timed: does it bring a wait?
    Env: JOB_TOKEN · SITE · BROWSER · FB_PAGES / BB_PAGES the pages to time, split by ; · MINUTES (75) · local test: SESSION_TOKEN, FOOTBALL_URL, HOOPS_URL, PATHNAME */
 import { chromium, webkit } from "playwright"; import { appendFileSync } from "node:fs";
 const E = process.env, SITE = E.SITE || "football", BB = SITE === "basketball", BR = E.BROWSER || "webkit", sleep = ms => new Promise(r => setTimeout(r, ms)), END = Date.now() + (+E.MINUTES || 75) * 6e4;
@@ -18,6 +19,18 @@ const N = await p.evaluate(() => { const R = window.__R = []; const go = (L, w) 
 /* only the rules in this list are on; "all" = every one, as the site is */
 const on = L => p.evaluate(L => { const S = L === "all" ? null : new Set(L); __R.forEach((x, i) => { const w = !S || S.has(i) ? x.s : ".zzoff" + i; if (x.now !== w) { x.r.selectorText = w; x.now = w } }) }, L), txt = i => p.evaluate(i => __R[i].w + "  " + __R[i].s.slice(0, 420), i);
 for (const x of PAGES) { await visit(AWAY); await visit(x) } const all = await time(3); await on([]); const none = await time(3); console.log(`${SITE} · ${BR} · ${PAGES.join(" + ")} · frozen for ${all} ms as it is, ${none} ms with all ${N} :has rules off`);
+if (E.TRY) { const TRY = [...new Set((E.TRY === "1" ? `a control: nothing ||| .zz-none
+the old one, to show it is caught ||| html.nlook #md>.mdtop[data-k="x"]:is(:has(+.phero),:has(+[hidden]+.phero)) .mdx
+the close button, rewritten ||| html.nlook #md>.mdtop[data-k="x"]:is(:has(+.phero),:has(+[data-pwk]+.phero)) .mdx
+the close button's bar, rewritten ||| html.nlook #md>.mdtop[data-k="x"]:is(:has(+.phero),:has(+[data-pwk]+.phero))
+more than six, rewritten ||| html.nlook body #md#md .phero:not(.mphero) .phero-tiles.phero-tiles:not(.szt):not([data-t7][data-t7][data-t7])>.ptile>*
+section button ||| html.nlook.iosbar body #ov#ov:has(>.n2secb:not([hidden]))
+account menu ||| #acctm .mg:not(:has(>button:not([hidden]):not([style*="display:none"]):not([style*="display: none"])))
+court view 1 ||| .cv .cvtl:has(.cvwtw[hidden]):has(.cvhold[hidden])
+court view 2 ||| .cv .cvtl:has(.cvhold[hidden])
+court view 3 ||| .cv:has(>.cvoptp:not([hidden]))>.cvphd
+field view ||| body:has(.fvphs:not([hidden])) #ipop` : E.TRY).split("\n"))];
+  for (const l of TRY) { const [nm, sel] = l.split(" ||| "); await p.evaluate(t => { const s = window.__try || (window.__try = document.head.appendChild(document.createElement("style"))); s.textContent = t + "{outline-color:red}"; if (!s.sheet.cssRules.length) throw Error("not a rule: " + t) }, sel); console.log(`${nm}: ${await time(3)} ms`) } await b.close(); process.exit(0) }
 const cut = Math.max(40, (all - none) * .08), hit = []; let odd = 0;
 const look = async L => { if (Date.now() > END) { odd++; return } await on(L); const g = await time() - none; if (g < cut) return; if (L.length === 1) { const again = await time(3) - none; if (again >= cut) { hit.push([again, L[0]]); console.log(`+${again} ms  ${await txt(L[0])}`) } return } const m = L.length >> 1; await look(L.slice(0, m)); await look(L.slice(m)) };
 const ALL = [...Array(N).keys()]; for (let i = 0; i < N; i += 20) await look(ALL.slice(i, i + 20));

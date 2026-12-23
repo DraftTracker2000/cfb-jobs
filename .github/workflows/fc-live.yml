@@ -24,7 +24,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: fc-live
+  group: fc-live-${{ github.event.schedule || github.event.inputs.lg }}   # one sport's check doesn't hold up another's (Dec 22: basketball waited 42 minutes behind football)
   cancel-in-progress: false
 jobs:
   watch:
@@ -65,4 +65,4 @@ jobs:
           git config user.name "fc-live"; git config user.email "actions@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin fc-live >/dev/null; then git fetch origin fc-live; git worktree add out origin/fc-live; cd out; git checkout -B fc-live origin/fc-live
           else git worktree add --detach out; cd out; git checkout --orphan fc-live; git rm -rqf . ; git clean -fdq; fi
-          mkdir -p "$d" && cp "$GITHUB_WORKSPACE"/fclive/* "$d"/ && git add "$d" && git commit -qm "live game check $d" && git push origin fc-live
+          mkdir -p "$d" && cp "$GITHUB_WORKSPACE"/fclive/* "$d"/ && git add "$d" && git commit -qm "live game check $d" && for i in 1 2 3; do git push origin fc-live && break; git pull -q --rebase origin fc-live; done

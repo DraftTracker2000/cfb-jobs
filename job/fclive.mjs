@@ -18,7 +18,7 @@ export function espnRow(ev) { const c = (ev.competitions || [])[0] || {}, side =
     ball: s.possession ? (String(s.possession) === id(A) ? "away" : String(s.possession) === id(H) ? "home" : "") : "", dn: +s.down > 0 ? +s.down : 0, ds: +s.distance || 0, yd: spot ? +spot[1] : null, to: s.awayTimeouts == null ? null : [+s.awayTimeouts, +s.homeTimeouts], last: String((s.lastPlay || {}).id || "") } }
 /* the game: one named, else one that is on and not in its last minutes, a ranked team first, then the least played; else one about to start */
 export function pickGame(rows, want) { if (want) return rows.find(r => r.id === want || r.away.toLowerCase() === want || r.home.toLowerCase() === want || r.names.toLowerCase().includes(want)) || null;
-  const on = rows.filter(r => r.st === "in" && r.q <= (LG === "cbb" ? 1 : 3)).sort((a, b) => a.rank - b.rank || a.q - b.q); return on[0] || null }
+  const by = (a, b) => a.rank - b.rank || a.q - b.q, all = rows.filter(r => r.st === "in"), on = all.filter(r => r.q <= (LG === "cbb" ? 1 : 3)).sort(by); return on[0] || all.sort((a, b) => a.q - b.q || a.rank - b.rank)[0] || null }
 export const planOf = (s, fb) => { const o = []; for (const d of (fb ? [...((s.drives || {}).previous || []), (s.drives || {}).current].filter(Boolean) : [s])) for (const p of d.plays || []) o.push({ id: String(p.id), t: Date.parse(p.wallclock || "") || 0, tx: String(p.text || "").slice(0, 110), q: (p.period || {}).number || 0, c: (p.clock || {}).displayValue || "" }); const m = new Map(); for (const p of o) m.set(p.id, p); return [...m.values()] };
 
 /* ── the comparison: a thing the card says that ESPN never said within two minutes before or half a minute after, held for 30 seconds or more ── */
@@ -41,9 +41,10 @@ const STATE = ([lg, id]) => { const n = v => v == null ? null : +v;
 
 export async function main() {
   if (!JOB) throw new Error("JOB_TOKEN missing"); mkdirSync(OUT, { recursive: true });
-  const BOARD = API + PATH + "/scoreboard", read = async () => ((await get(BOARD)) || {}).events || [];
-  let g = null; for (let i = 0; i < (WANT ? 1 : 4) && !g; i++) { if (i) await W(300e3); g = pickGame((await read()).map(espnRow), WANT) }
-  if (!g) { console.log(`live check ${LG}: no game on to watch`); return }
+  /* (Dec 23) every Division I or FBS game: without a group ESPN's college lists leave most out, and on Dec 22 the check said "no game on" with BYU, Saint Mary's, Utah and Valparaiso playing */
+  const BOARD = API + PATH + "/scoreboard" + ({ cbb: "?groups=50&limit=400", col: "?groups=80&limit=200" }[LG] || ""), read = async () => ((await get(BOARD)) || {}).events || [];
+  let g = null, had = []; for (let i = 0; i < (WANT ? 1 : 4) && !g; i++) { if (i) await W(+E.WAIT || 300e3); had = (await read()).map(espnRow); g = pickGame(had, WANT) }
+  if (!g) { const n = k => had.filter(r => r.st === k).length; console.log(`live check ${LG}: no game on to watch (ESPN's list: ${had.length} games, ${n("in")} on, ${n("pre")} to come, ${n("post")} over)`); return }
   const s = await get(SITE + "/api/job/session", { method: "POST", headers: { Authorization: "Bearer " + JOB, "Content-Type": "application/json" }, body: JSON.stringify({ who: "probe" }) }); if (!s || !s.token) throw new Error("no sign-in");
   console.log(`live check ${LG}: ${g.names} (${g.id}), ${MINS} minutes from ${clock(now())} ET`);
   const { chromium } = await import("playwright"), b = await chromium.launch(), errs = [], P = {}, card = { computer: [], phone: [] }, espn = [], seen = {}, from = now();

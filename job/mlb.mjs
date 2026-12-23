@@ -1,10 +1,11 @@
 /* The yearly baseball job (Dec 21, 2026; docs/boards/baseball.md). Once a year, after Retrosheet's December release:
    1. clone Chadwick Baseball Bureau's GitHub copy of Retrosheet onto this runner (about 2.5 GB, nothing kept: the runner is wiped after);
    2. build the tables (job/mlbtables.mjs) and refuse to upload if the self-check against Retrosheet's game logs misses more than a handful;
-   3. write the thirteen packs p2000_mlb-… with the job token. They are the admin's and the job's only (src/api/packs.js, `_mlb-`, Dec 21).
+   3. put the league's official numbers on the seasons and careers where they differ (job/mlbofficial.mjs, from Retrosheet's own list);
+   4. write the thirteen packs p2000_mlb-… with the job token. They are the admin's and the job's only (src/api/packs.js, `_mlb-`, Dec 21).
    dry = build and report, write nothing. Nothing here calls a paid API. */
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { gzipSync } from "node:zlib";
-import { buildMlbTables } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs"; import { checkPack, say } from "./impossible.mjs";
+import { buildMlbTables } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs"; import { checkPack, say } from "./impossible.mjs"; import { applyOfficial } from "./mlbofficial.mjs";
 
 const REPO_URL = process.env.MLB_REPO || "https://github.com/chadwickbureau/retrosheet";   /* MLB_REPO: a local copy, for a dry run */
 const MAX_OFF = 20;   /* Dec 21 build: 3 of 217,642 games with a team line differ from the game logs (one RBI or one double play, Retrosheet's own two files) */
@@ -25,6 +26,9 @@ export async function runMlb({ site, jobToken, dry = false, from = 1895, log = c
     for (const x of q.siteOff.slice(0, 20)) log("park to look up: " + x);   /* a new one is written as the game has it, and named here */
     if (q.siteOff.length > MAX_OFF || q.noPark || Object.keys(q.unknownPark).length || q.check.off.length > MAX_OFF || q.pcheck.off.length > MAX_OFF) throw new Error(`parks and hands self-check failed (${q.siteOff.length} parks at odds with the log, ${q.noPark} no park, ${Object.keys(q.unknownPark).join(" ")}, ${q.check.off.length} batters, ${q.pcheck.off.length} pitchers) — nothing written`);
     Object.assign(packs, pl.packs);
+    /* the league's official numbers on the seasons and careers (Dec 22), after the checks above, which hold the plays to the box scores */
+    const of = applyOfficial(packs, JSON.parse(fs.readFileSync(new URL("./mlb-official.json", import.meta.url), "utf8")), { log });
+    log(`::notice title=mlb::official numbers: ${of.cells} on ${of.rows} seasons, ${of.filled} gaps filled, ${of.moved} left alone because ours has changed, ${of.noRow} without a season`);
     for (const p of Object.values(packs)) p.release = rel.release;
     /* every pack held to the shared list (job/impossible.mjs) before the first one is written, so a bad one never leaves half a set */
     const imp = Object.entries(packs).map(([n, o]) => { const r = checkPack(n, o); for (const w of r.warn) log("::warning title=mlb::" + w); return r.bad.length ? say(n, r.bad) : "" }).filter(Boolean); if (imp.length) throw new Error(imp.join(" | "));

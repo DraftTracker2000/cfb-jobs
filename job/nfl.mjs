@@ -1852,15 +1852,15 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   try { let prev = null; try { prev = getPack ? await getPack(P("refs")) : null } catch { } const RF = await refsPack(Y, log, prev); if (RF && RF.g && RF.g.length > 1000) await put(P("refs"), RF) } catch (e) { log("nfl: refs: " + e.message) }
   try { const FA = await freeAgents(Y, DRAFTED, log, ESPN); if (FA && FA.p.length >= 200) await put(P("fa"), FA) } catch (e) { log("nfl: free agents: " + e.message) }
   /* who owns each of the next three drafts' picks, from the trades in ESPN's transaction feed (Oct 1) */
-  let PPK = null; try { const PP = await pickPack(Y, log, getPack ? { get: () => getPack(P("txcache")), put: v => put(P("txcache"), v) } : null, y => get0(`weekly_rosters/roster_weekly_${y}.csv`, log)); if (PP) { PPK = PP;
+  let ex = null, base = null; try { const r = await api("GET", "/api/job/condeals?base=1"); ex = r && r.deals || null; base = r && r.base || null } catch (e) { log("nfl: contracts: site deals not read (" + e.message + ")") }
+  let PPK = null; try { const PP = await pickPack(Y, log, getPack ? { get: () => getPack(P("txcache")), put: v => put(P("txcache"), v) } : null, y => get0(`weekly_rosters/roster_weekly_${y}.csv`, log), { ...(base || {}), ...(ex || {}) }); if (PP) { PPK = PP;
     /* Dec 22: what this run changed in the trades and in who owns which pick, so a new wording or a dropped trade shows in the log */
     try { const O = getPack ? await getPack(P("picks")) : null; if (O && O.trades && O.own) { const k = r => [r[0].slice(0, 7), ...[r[1], r[2]].sort(), ...[...r[3], ...r[4]].filter(z => /^[A-Z]/.test(z)).map(z => z.split(" ").pop()).sort()].join(" "), had = new Set(O.trades.map(k)), now = new Set(PP.trades.map(k)), add = PP.trades.filter(r => r[0] >= `${Y}-03-01` && !had.has(k(r))), gone = O.trades.filter(r => r[0] >= `${Y}-03-01` && !now.has(k(r)));
       const who = Q => { const m = {}; for (const t in Q) for (const q of Q[t]) m[q.join(" ")] = t; return m }, a = who(O.own), b = who(PP.own), mv = Object.keys(b).filter(q => a[q] && a[q] !== b[q]);
       log(`nfl picks: trades on file ${O.trades.length} → ${PP.trades.length}; new this league year: ${add.map(r => `${r[0]} ${r[1]}–${r[2]} (${[...r[3], ...r[4]].filter(z => /^[A-Z]/.test(z)).join(", ")})`).join("; ") || "none"}; worded another way or gone: ${gone.map(k).join("; ") || "none"}`);
       log(`nfl picks: picks with a new owner: ${mv.map(q => `${q} ${a[q]}→${b[q]}`).join(", ") || "none"}`) } } catch (e) { log("nfl picks: before and after not read (" + e.message + ")") }
     await put(P("picks"), PP) } } catch (e) { log("nfl: picks: " + e.message) }
-  try { let ex = null, base = null; try { const r = await api("GET", "/api/job/condeals?base=1"); ex = r && r.deals || null; base = r && r.base || null } catch (e) { log("nfl: contracts: site deals not read (" + e.message + ")") }
-    const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
+  try { const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
   await api("PUT", "/api/pack-index", { body: index });
   const mb = Object.values(up).reduce((a, b) => a + b, 0) / 1048576;
   return { packs: Object.keys(up).length, mb, seasons, held, minutes: (Date.now() - t0) / 6e4 };

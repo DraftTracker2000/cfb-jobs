@@ -57,8 +57,19 @@ const PK_HAND = [
   ["2017-08-29", "Flowers", "turn", "CIN", "NE"], ["2019-08-30", "Blough", "turn", "CLE", "DET"], ["2022-11-01", "Smith", "turn", "CHI", "BAL"], ["2023-03-15", "Moore", "skip"]];
 /* by hand (Dec 22): trades of the 2026 league year ESPN's feed has no line for, and six it tells thinly or wrong (Fields, Brown, Mapu, Okoye, Cisco, Downs; McCord's pick). Every man is on
    the league's own monthly trade list (nfl.com/transactions/league/trades/2026/3, /4, /8, /11); the terms are from the page beside each. Written the way the feed writes them, so the same reader reads both; a row here
-   replaces any feed line about the same man and the same two clubs. The last field: whose pick it was, when it wasn't the sender's own. */
+   replaces any feed line about the same man and the same two clubs. After the words: whose pick it was, when it wasn't the sender's own; then 1 for a draft-day swap of picks alone, which
+   moves its picks but isn't listed as a trade (the feed has almost none of those, so six of them would look like all of them). The older ones at the top are here because they still decide who owns a 2027 or 2028 pick. */
 export const PK_ADD = [
+  ["2024-11-05", "LA", "Traded CB Tre'Davious White and a 2027 seventh-round pick to Baltimore for a 2026 seventh-round pick."],   // baltimoreravens.com, Nov 5, 2024
+  ["2025-04-24", "HOU", "Traded a 2025 fifth-round pick and a 2027 fifth-round pick to Cleveland for two 2025 sixth-round picks and a 2025 seventh-round pick.", null, 1],   // nfl.com, 2025 draft trades
+  ["2025-06-30", "MIA", "Traded CB Jalen Ramsey, TE Jonnu Smith and a 2027 seventh-round pick to Pittsburgh for S Minkah Fitzpatrick and a 2027 fifth-round pick."],   // miamidolphins.com
+  ["2025-07-01", "NYG", "Traded TE Darren Waller and a 2027 seventh-round pick to Miami for a 2026 sixth-round pick."],   // giants.com; the seventh was conditional and the condition was met (Miami Herald, May 2026)
+  ["2025-08-26", "HOU", "Traded T Austin Deculus to Los Angeles Chargers for a 2027 seventh-round pick."],   // chargers.com; conditional. Houston had sent its own away by September and still had one for Detroit in March
+  ["2025-08-26", "DAL", "Traded OL Asim Richards and a 2028 seventh-round pick to New Orleans for a 2028 sixth-round pick."],   // dallascowboys.com
+  ["2025-08-26", "LA", "Traded T KT Leveston to Cleveland for a 2028 seventh-round pick."],   // therams.com
+  ["2025-09-13", "NE", "Traded WR Ja'Lynn Polk and a 2028 seventh-round pick to New Orleans for a 2027 sixth-round pick."],   // nfl.com, espn.com; the feed says a seventh
+  ["2025-10-07", "BAL", "Traded OLB Odafe Oweh and a 2027 seventh-round pick to Los Angeles Chargers for S Alohi Gilman and a 2026 fifth-round pick.", { "2027 7": "LA" }],   // chargers.com: "via the Rams"
+  ["2025-11-04", "NO", "Traded T Trevor Penning to Los Angeles Chargers for a 2027 sixth-round pick."],   // chargers.com
   ["2026-03-02", "DET", "Traded RB David Montgomery to Houston for G Juice Scruggs, a 2026 fourth-round pick and a 2027 seventh-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
   ["2026-03-04", "KC", "Traded CB Trent McDuffie to Los Angeles Rams for a 2026 first-round pick, a 2026 fifth-round pick, a 2026 sixth-round pick and a 2027 third-round pick."],   // thescore.com/nfl/news/3489699
   ["2026-03-05", "CHI", "Traded WR D.J. Moore and a 2026 fifth-round pick to Buffalo for a 2026 second-round pick."],   // cbssports.com/nfl/news/nfl-trade-tracker-grades
@@ -72,10 +83,18 @@ export const PK_ADD = [
   ["2026-03-20", "PHI", "Traded S Sydney Brown, a 2026 fourth-round pick and a 2026 sixth-round pick to Atlanta for a 2026 fourth-round pick and a 2026 sixth-round pick."],   // espn.com (Schefter), Mar 20: Nos. 122 and 215 for 114 and 197; the feed says 2027
   ["2026-04-07", "NE", "Traded LB Marte Mapu and a 2027 seventh-round pick to Houston for a 2027 sixth-round pick."],   // espn.com, Apr 7
   ["2026-04-17", "ATL", "Traded DT Ruke Orhorhoro to Jacksonville for DT Maason Smith."],   // the feed, Apr 17; profootballrumors.com
+  ["2026-04-23", "DAL", "Traded a 2026 first-round pick and a 2027 seventh-round pick to Philadelphia for a 2026 first-round pick and two 2026 fourth-round picks.", null, 1],   // nfl.com, 2026 draft trades (this one and the five below it marked 1)
+  ["2026-04-24", "NYG", "Traded a 2026 fourth-round pick, a 2026 fifth-round pick and a 2027 fourth-round pick to Cleveland for a 2026 third-round pick.", null, 1],
+  ["2026-04-25", "SEA", "Traded a 2027 fourth-round pick to Cleveland for a 2026 fifth-round pick.", null, 1],
+  ["2026-04-25", "BAL", "Traded a 2026 fifth-round pick and a 2027 sixth-round pick to San Francisco for a 2026 fourth-round pick.", null, 1],
+  ["2026-04-25", "LV", "Traded a 2026 fourth-round pick and a 2027 seventh-round pick to Buffalo for a 2026 fourth-round pick.", null, 1],
+  ["2026-04-25", "MIN", "Traded a 2026 seventh-round pick and a 2027 sixth-round pick to New England for a 2026 sixth-round pick.", null, 1],
   ["2026-04-24", "SF", "Traded LB Dee Winters to Dallas for a 2026 fifth-round pick."],   // 49ers.com, Apr 24
   ["2026-04-24", "MIN", "Traded LB Jonathan Greenard and a 2026 seventh-round pick to Philadelphia for a 2026 third-round pick and a 2027 third-round pick."],   // the feed, Apr 24; profootballrumors.com
   ["2026-04-25", "LV", "Traded DE Tyree Wilson and a 2026 seventh-round pick to New Orleans for a 2026 fifth-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
   ["2026-08-27", "MIA", "Traded WR Tutu Atwell to Los Angeles Rams for RB Jarquez Hunter."],   // espn.com trade tracker (id 48915793)
+  ["2026-08-24", "NE", "Traded WR Kayshon Boutte to Houston for S Jaylen Reed and a 2028 seventh-round pick.", { "2028 7": "NO" }],   // cbsnews.com/boston: first New Orleans's
+  ["2026-08-29", "ARI", "Traded RB Corey Kiner to New England for a 2028 seventh-round pick.", { "2028 7": "NO" }],   // profootballrumors.com: first New Orleans's
   ["2026-08-29", "BAL", "Traded DT Basil Okoye to New York Giants for a 2028 seventh-round pick."],   // si.com/nfl/ravens, Aug 29; profootballrumors.com
   ["2026-08-29", "MIA", "Traded QB Quinn Ewers to Jacksonville for a 2028 sixth-round pick."],   // espn.com trade tracker
   ["2026-08-29", "BAL", "Traded T Diego Pounds to Kansas City for a conditional 2028 sixth-round pick."],   // baltimoreravens.com, chiefs.com
@@ -89,13 +108,14 @@ export const PK_ADD = [
   ["2026-08-30", "HOU", "Traded C Jarrett Patterson to San Francisco for a 2027 seventh-round pick."],   // espn.com trade tracker
   ["2026-08-30", "DAL", "Traded T Nathan Thomas to Houston for a 2027 seventh-round pick."],   // espn.com trade tracker
   ["2026-08-30", "LAC", "Traded DT TeRah Edwards to Carolina for a 2028 sixth-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "MIN", "Traded T Walter Rouse and a 2027 seventh-round pick to New England for a 2027 sixth-round pick.", { "2027 6": "MIN" }],   // vikings.com: Minnesota's own pick, back again
   ["2026-11-09", "NYJ", "Traded S Andre Cisco to Detroit for a 2029 sixth-round pick."],   // agreed as 2028, moved back a year before it closed (The Athletic, through profootballrumors.com, Nov 14)
   ["2026-11-10", "ATL", "Traded C Ryan Neuzil to Baltimore for G Andrew Vorhees and a 2028 sixth-round pick."],   // the clubs, Nov 10 (atlantanewsfirst.com)
-  ["2026-11-10", "IND", "Traded WR Josh Downs and a 2027 seventh-round pick to Kansas City for a 2027 fourth-round pick and a 2027 fifth-round pick."]];   // espn.com, Nov 10
+  ["2026-11-10", "IND", "Traded WR Josh Downs and a 2027 seventh-round pick to Kansas City for a 2027 fourth-round pick and a 2027 fifth-round pick.", { "2027 7": "BUF" }]];   // espn.com, Nov 10; cbssports.com: the seventh is Buffalo's
 /* → the same shape as the feed's lines; hand marks them */
-export const pkHandTx = () => PK_ADD.map(([d, tm, x, via]) => ({ d, tm, x, via, hand: 1 }));
+export const pkHandTx = () => PK_ADD.map(([d, tm, x, via, own]) => ({ d, tm, x, via, own, hand: 1 }));
 let PK_ADDED = null;
-const pkAdded = () => PK_ADDED || (PK_ADDED = PK_ADD.map(([d, tm, x]) => { const D = pkSentence(PK_CLEAN(x), tm), men = [...pkAssets(D.give), ...pkAssets(D.get)].filter(pkIsPl).map(z => z.replace(/^\S+\s+/, "").replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "").split(" ").pop()); return { t: Date.parse(d), c: [tm, D.o].sort().join(), rx: new RegExp(`\\b(?:${men.join("|")})\\b`) } }));
+const pkAdded = () => PK_ADDED || (PK_ADDED = PK_ADD.map(([d, tm, x]) => { const D = pkSentence(PK_CLEAN(x), tm), men = [...pkAssets(D.give), ...pkAssets(D.get)].filter(pkIsPl).map(z => z.replace(/^\S+\s+/, "").replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "").split(" ").pop()); return men.length ? { t: Date.parse(d), c: [tm, D.o].sort().join(), rx: new RegExp(`\\b(?:${men.join("|")})\\b`) } : null }).filter(Boolean));
 /* the trade sentences of one transaction, put right → [{ o, get, give }]; more: this season's backwards ones, found from the rosters */
 export function pkRead(x, T, date, more = [], hand = 0) {   /* hand: 1, a row of PK_ADD · 2, a feed line beside them */
   const t = Date.parse(date || "") || 0, out = [];
@@ -153,7 +173,7 @@ const pkIsPl = z => /^[A-Z]/.test(z), pkLast = z => z.replace(/^\S+\s+/, "").rep
 const pkTells = A => A.reduce((n, z) => n + (pkIsPl(z) || /^20\d\d \d/.test(z) ? 1 : .3), 0);
 export function pkTrades(tx, more) {
   const L = [], withHand = tx.some(x => x.hand) ? 2 : 0;
-  for (const x of tx) { const T = ESPN_AB[x.tm] || x.tm;
+  for (const x of tx) { if (x.own) continue; const T = ESPN_AB[x.tm] || x.tm;
     for (const D of pkRead(x.x, T, x.d, more, x.hand || withHand)) {
       const G = pkAssets(D.give), R = pkAssets(D.get); if (![...G, ...R].some(z => pkIsPl(z) || /^20\d\d \d/.test(z))) continue;
       /* a side the feed never gave needs the other side to name a player: a pick alone isn't enough to call it a trade */
@@ -192,16 +212,19 @@ export function pkRosterCheck(trades, R) {
 /* looked up and real, though he's back with his old club: "date name" */
 const PK_OK = [];
 const PK_CLUB = { AZ: "ARI", ARZ: "ARI", BLT: "BAL", CLV: "CLE", HST: "HOU", LAR: "LA", SL: "LA", STL: "LA", SD: "LAC", OAK: "LV", JAC: "JAX", WSH: "WAS" };
-/* the next gap, by name (Dec 22, the OG): men whose club changed on the weekly rosters this league year with no line of either club naming them and no trade row; and lines about a trade the reader made nothing of */
-export function pkUnsaid(R, tx, trades, from) {
+/* the next gap, by name (Dec 22, the OG): men whose club changed on the weekly rosters this league year with no line of either club naming them and no trade row; and lines about a trade the reader made nothing of.
+   Only men still under a deal with the club they left (Dec 22, the OG: 59 names, most of them spring free agents, could warn nobody): a draft deal runs four years, an undrafted man's three, a first-rounder's
+   option makes five, and a veteran's is the one we have entered. A man who turns up on a practice squad, or was on one, had been cut. Without a deal we know of he's counted, not named. */
+export function pkUnsaid(R, tx, trades, from, deals = {}) {
   const D = 864e5, ab = t => PK_CLUB[t] || ESPN_AB[t] || t, by = {}, line = l => { const o = []; let c = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { o.push(c); c = "" } else c += ch } o.push(c); return o };
   const sun = (y, w) => { const d = new Date(Date.UTC(y, 8, 1)); d.setUTCDate(1 + ((8 - d.getUTCDay()) % 7)); return d.getTime() + 6 * D + (w - 1) * 7 * D }, t0 = Date.parse(from);
-  for (const t of R) { if (!t) continue; const L = String(t).split("\n"), h = line(L[0]), [s, w, tm, n, f, l, g] = ["season", "week", "team", "full_name", "football_name", "last_name", "gsis_id"].map(k => h.indexOf(k)); if ([s, w, tm, n, g].some(i => i < 0)) continue;
-    for (const r of L.slice(1)) { if (!r) continue; const c = line(r); if (!c[g]) continue; (by[c[g]] = by[c[g]] || []).push([sun(+c[s], +c[w]), ab(c[tm]), c[n], f >= 0 && l >= 0 ? `${c[f]} ${c[l]}` : c[n]]) } }
+  for (const t of R) { if (!t) continue; const L = String(t).split("\n"), h = line(L[0]), [s, w, tm, n, f, l, g, st, en, dn] = ["season", "week", "team", "full_name", "football_name", "last_name", "gsis_id", "status", "entry_year", "draft_number"].map(k => h.indexOf(k)); if ([s, w, tm, n, g].some(i => i < 0)) continue;
+    for (const r of L.slice(1)) { if (!r) continue; const c = line(r); if (!c[g]) continue; (by[c[g]] = by[c[g]] || []).push([sun(+c[s], +c[w]), ab(c[tm]), c[n], f >= 0 && l >= 0 ? `${c[f]} ${c[l]}` : c[n], c[st] || "", +c[en] || 0, +c[dn] || 0, +c[s]]) } }
+  const under = (id, a, z) => { const [, , , , , en, dn, S] = z, d = deals[id]; if (d) { const y = String(d.years || "").match(/20\d\d/g) || [], y0 = +String(d.signed || y[0] || "").slice(0, 4) || 0, runs = (d.cap && d.cap[S] != null) || +y[y.length - 1] >= S; /* begun before this year and still running: it came with him, whichever club it's entered under */ if (runs && (ab(d.team || "") === a || (y0 && y0 < S) || /\btrade/i.test(`${d.signed || ""} ${d.note || ""}`))) return true } return en > 0 && (dn ? S - en <= (dn <= 32 ? 4 : 3) : S - en <= 2) };
   const club = {}; for (const x of tx) { if (Date.parse(x.d) < t0 - 60 * D) continue; const T = ab(x.tm); (club[T] = club[T] || []).push(PK_CLEAN(x.x)) } const all = {}; for (const T in club) all[T] = club[T].join(" ").replace(/[’]/g, "'");
-  const inTrade = new Set(trades.filter(r => r[0] >= from).flatMap(r => [...r[3], ...r[4]].filter(pkIsPl).map(pkLast))), out = [], bare = z => PK_CLEAN(z).replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "");
-  for (const A of Object.values(by)) { A.sort((x, y) => x[0] - y[0]); for (let i = 1; i < A.length; i++) { if (A[i][1] === A[i - 1][1] || A[i][0] < t0) continue; const a = A[i - 1][1], b = A[i][1], nm = [bare(A[i][2]), bare(A[i][3])]; if (nm.some(z => (all[a] || "").includes(z) || (all[b] || "").includes(z)) || inTrade.has(pkLast("X " + nm[0]))) continue; out.push([new Date(A[i][0]).toISOString().slice(0, 10), nm[0], a, b]) } }
-  return out.sort((x, y) => x[0] < y[0] ? 1 : -1);
+  const inTrade = new Set(trades.filter(r => r[0] >= from).flatMap(r => [...r[3], ...r[4]].filter(pkIsPl).map(pkLast))), out = [], free = [], bare = z => PK_CLEAN(z).replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "");
+  for (const id in by) { const A = by[id]; A.sort((x, y) => x[0] - y[0]); for (let i = 1; i < A.length; i++) { if (A[i][1] === A[i - 1][1] || A[i][0] < t0) continue; const a = A[i - 1][1], b = A[i][1], nm = [bare(A[i][2]), bare(A[i][3])]; if (nm.some(z => (all[a] || "").includes(z) || (all[b] || "").includes(z)) || inTrade.has(pkLast("X " + nm[0]))) continue; const cut = ["DEV", "CUT"]; (!cut.includes(A[i][4]) && !cut.includes(A[i - 1][4]) && under(id, a, A[i]) ? out : free).push([new Date(A[i][0]).toISOString().slice(0, 10), nm[0], a, b]) } }
+  out.sort((x, y) => x[0] < y[0] ? 1 : -1); out.free = free; return out;
 }
 export function pkUnread(tx, trades, from) {
   const men = new Set(trades.filter(r => r[0] >= from).flatMap(r => [...r[3], ...r[4]].filter(pkIsPl).map(pkLast))), out = [];
@@ -210,7 +233,7 @@ export function pkUnread(tx, trades, from) {
   return out;
 }
 /* the data job's pack: ESPN's transactions for the seasons that could have moved these picks (picks trade up to three years out); every trade since 2016 for the GM history */
-export async function pickPack(Y, log, cache = null, rosters = null) {
+export async function pickPack(Y, log, cache = null, rosters = null, deals = {}) {
   const lo = Y + 1, hi = Y + 3, tx = [];
   const j = async u => { for (let t = 0; t < 3; t++) { try { const r = await fetch(u); if (r.ok) return await r.json() } catch { } await new Promise(r => setTimeout(r, 800 * (t + 1))) } return null };
   /* Oct 12: a finished season's transactions are read once and kept (cache: { get, put } of { s: { season: [...] } }) */
@@ -227,8 +250,8 @@ export async function pickPack(Y, log, cache = null, rosters = null) {
   let trades = pkTrades(tx), more = []; const from = `${Y}-03-01`;
   if (rosters) try { const R = [await rosters(Y - 1), await rosters(Y)], C = pkRosterCheck(trades.filter(r => r[0] >= from), R); more = [...C.turn, ...C.hold]; if (more.length) trades = pkTrades(tx, more);
     log(`nfl picks: this season's trades against the rosters: turned round ${C.turn.map(m => `${m[1]} ${m[3]}→${m[4]}`).join(", ") || "none"} · still at the club that sent him, look these up: ${C.stay.join(", ") || "none"} · held off the file until then: ${C.hold.map(m => m[1]).join(", ") || "none"}`);
-    const U = pkUnsaid(R, tx, trades, from), Z = pkUnread(tx, trades, from);
-    log(`nfl picks: changed clubs on the rosters with no line anywhere, ${U.length}: ${U.slice(0, 40).map(u => `${u[0]} ${u[1]} ${u[2]}→${u[3]}`).join(", ") || "none"}`); log(`nfl picks: trade lines not read, ${Z.length}: ${Z.slice(0, 8).join(" | ") || "none"}`) } catch (e) { log("nfl picks: rosters not read (" + e.message + ")") }
+    const U = pkUnsaid(R, tx, trades, from, deals), Z = pkUnread(tx, trades, from);
+    log(`nfl picks: changed clubs under a deal with no line anywhere, look these up, ${U.length} (and ${U.free.length} whose deal was up or who had been cut): ${U.slice(0, 40).map(u => `${u[0]} ${u[1]} ${u[2]}→${u[3]}`).join(", ") || "none"}`); log(`nfl picks: trade lines not read, ${Z.length}: ${Z.slice(0, 8).join(" | ") || "none"}`) } catch (e) { log("nfl picks: rosters not read (" + e.message + ")") }
   const { own, log: moved } = pkOwners(tx.filter(t => +String(t.d).slice(0, 4) >= Y - 3), lo, hi, more);
   log(`nfl picks: ${tx.length} transactions, ${moved.length} pick moves (${lo}–${hi})`);
   return { lo, hi, cols: ["year", "round", "original"], own, moved, movedCols: ["date", "year", "round", "original", "from", "to"], trades, tradeCols: ["date", "team", "partner", "gave", "got"], at: Date.now() };

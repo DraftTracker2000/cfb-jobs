@@ -42,15 +42,16 @@ export function splitMove(cap, Y, w0, sb, n) {
    when he was cut and nobody claimed him. Before, 34 men were still paid on it, some through 2029. Now each week is paid as he spent it: the practice squad's pay, the league minimum on the
    team, or his draft deal's salary in the weeks before he was cut.
    A: [week, club, status] by week · rd: his draft deal → { cap: { year: his club's number }, left: { club: what earlier clubs paid }, ps, on: weeks on his club's practice squad and on the team }, or null when he was never on a practice squad */
-export function endedDeal(A, Y, exp, team, rd) {
-  const W = A.slice().sort((a, b) => a[0] - b[0]), d0 = W.find(a => a[2] === "DEV"); if (!d0) return null; const pay = {}; let ps = 0, on = 0; const last = W[W.length - 1][0];
-  for (let w = 1; w <= 18; w++) { const h = W.filter(a => a[0] <= w).pop(); if (!h || (w <= last && w - h[0] > 1)) continue;   /* one week without a row is a bye; longer, he was on no team */
+/* before: he was on a practice squad in an earlier season (33 more, the Checker's 9:37 pm list: Jordan McFadden, Kimani Vidal, Malachi Corley…), so no week of this one is on his draft deal */
+export function endedDeal(A, Y, exp, team, rd, before = false) {
+  const W = A.slice().sort((a, b) => a[0] - b[0]), d0 = before ? [0] : W.find(a => a[2] === "DEV"); if (!d0) return null; const pay = {}; let ps = 0, on = 0; const last = W[W.length - 1][0];
+  for (let w = 1; w <= 18; w++) { let h = W.filter(a => a[0] <= w).pop(); const nx = h && h[0] < w ? W.find(a => a[0] > w) : null; if (nx && nx[2] === "DEV" && nx[1] === h[1]) h = [h[0], nx[1], "DEV"];   if (!h || (w <= last && w - h[0] > 1)) continue;   /* one week without a row is a bye (called up for the game before it, he was back on the squad); longer, he was on no team */
     if (!["ACT", "INA", "RES", "DEV", "PUP", "SUS", "NWT", "EXE"].includes(h[2])) continue;
-    const v = h[2] === "DEV" ? psWeekly(Y, exp) : w < d0[0] ? Math.max(0, ((rd && rd.cap[Y]) || 0) - ((rd && rd.sb) || 0) / 4) / 18 : minSalary(Y, exp) / 18; pay[h[1]] = (pay[h[1]] || 0) + v; if (h[1] === team) h[2] === "DEV" ? ps++ : on++ }
+    const v = h[2] === "DEV" ? psWeekly(Y, exp) : rd && w < d0[0] ? Math.max(0, (rd.cap[Y] || 0) - (rd.sb || 0) / 4) / 18 : minSalary(Y, exp) / 18; pay[h[1]] = (pay[h[1]] || 0) + v; if (h[1] === team) h[2] === "DEV" ? ps++ : on++ }
   const cap = { [Y]: Math.round(pay[team] || 0) }, left = {}; for (const t in pay) if (t !== team) left[t] = Math.round(pay[t]);
   for (let n = 1; exp + n < 3; n++) cap[Y + n] = minSalary(Y + n, exp + n);   /* under three years in, he's his club's to keep at the minimum */
   return { cap, left, ps, on } }
-export async function contractPack(Y, log, extra = null, base = null, trades = null) {
+export async function contractPack(Y, log, extra = null, base = null, trades = null, rosters = null) {
   const r = await fetch(NFLV + Y + ".csv", { redirect: "follow" }); if (!r.ok) { log(`contracts: rosters ${r.status}`); return null }
   const R = csv(await r.text()), H = R[0], ix = k => H.indexOf(k);
   const iW = ix("week"), iG = ix("gsis_id"), iN = ix("full_name"), iT = ix("team"), iP = ix("position"), iS = ix("status"), iE = ix("entry_year"), iR = ix("rookie_year"),
@@ -65,6 +66,9 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
      used for the "terms never reported, counted at the minimum" estimate (Oct 2) */
   const seen = {}; for (let i = 1; i < R.length; i++) { const x = R[i], w = +x[iW]; if (!x[iG] || !w || (x[iGT] && x[iGT] !== "REG")) continue;
     const s = seen[x[iG]] = seen[x[iG]] || { ps: false, first: {}, A: [] }; s.A.push([w, x[iT], x[iS]]); if (x[iS] === "DEV") s.ps = true; else if (!(x[iT] in s.first) || w < s.first[x[iT]]) s.first[x[iT]] = w }
+  /* every man on a practice squad in the three seasons before this one (rosters: a season → its weekly file) */
+  const PAST = new Set(), pastN = []; if (rosters) for (let y = Y - 3; y < Y; y++) { let t = null; try { t = await rosters(y) } catch { } if (!t) { log(`contracts: ${y}'s weekly rosters weren't read, so a deal that ended that year isn't seen`); continue }
+    const L = csv(t), h = L[0], g = h.indexOf("gsis_id"), s = h.indexOf("status"); let n = 0; for (let i = 1; i < L.length; i++) if (L[i][s] === "DEV" && L[i][g]) { PAST.add(L[i][g]); n++ } pastN.push(n) }
   const p = {}, years = [Y, Y + 1, Y + 2, Y + 3], moved = [], LEFT = {}, raised = [], moreRaise = [], ended = [];
   /* each player's latest weekly roster row (Oct 26 data check: the weekly roster file has no rows for teams on a bye that week, so
      reading only the latest week left four whole teams out — Josh Allen had no contract while Buffalo was off) — the last two weeks */
@@ -88,9 +92,9 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
       if (tr) note = `Traded from ${d0.team} (${tr}) — his deal came with him.` + (note ? " " + note : "");
       if (!dt && iDC >= 0 && x[iDC] && x[iDC] === team && entry && pick) { const sy = +String(d.signed || d.years || "").slice(0, 4); if (sy && sy <= entry + (pick <= 32 ? 4 : 3)) dt = "ext"; else if (!sy && exp >= 4) dt = "second" } }
     else if (st === "DEV") { kind = "ps"; cap[Y] = psWeekly(Y, exp) * 18 }
-    else if (pick && entry && entry >= Y - 3 && seen[g] && seen[g].ps) { const rd = rookieDeal(entry, pick), E = endedDeal(seen[g].A, Y, exp, team, rd); kind = "min"; est = 2; src = "min"; cap = E.cap; ended.push([x[iN], team, rd.cap[Y] || 0, cap[Y]]);
-      for (const t in E.left) (LEFT[t] = LEFT[t] || []).push([g, E.left[t]]);
-      note = "The deal he was drafted on ended when he was cut. Terms never reported since: " + [E.ps ? `practice-squad pay for ${E.ps} week${E.ps === 1 ? "" : "s"}` : "", E.on ? `the league minimum for ${E.on} on the team` : ""].filter(Boolean).join(", ") + "." }
+    else if (entry && seen[g] && (seen[g].ps || PAST.has(g)) && entry >= Y - (pick ? 3 : 2)) { const rd = pick ? rookieDeal(entry, pick) : null, was = PAST.has(g), E = endedDeal(seen[g].A, Y, exp, team, rd, was); kind = "min"; est = 2; src = "min"; cap = E.cap;
+      ended.push([x[iN], team, rd ? rd.cap[Y] || 0 : minSalary(Y, exp), cap[Y], pick ? 1 : 0, was ? 1 : 0]); for (const t in E.left) (LEFT[t] = LEFT[t] || []).push([g, E.left[t]]);
+      note = `The deal he ${pick ? "was drafted on" : "signed as an undrafted rookie"} ended when he was cut. Terms never reported since: ` + [E.ps ? `practice-squad pay for ${E.ps} week${E.ps === 1 ? "" : "s"}` : "", E.on ? `the league minimum for ${E.on === 18 ? "the season" : `${E.on} on the team`}` : ""].filter(Boolean).join(", ") + "." }
     else if (pick && entry && entry >= Y - 3) { kind = "rookie"; const rd = rookieDeal(entry, pick); for (const y of years) if (rd.cap[y] != null) cap[y] = rd.cap[y]; sb = rd.sb; est = rd.est ? 1 : 0; src = "scale";
       /* the fourth-year raise (Dec 22): only while he's on the deal he was drafted on — his first team, or one he was traded to this year */
       const y4 = entry + 3, rs = raiseSalary(y4, g), dc = iDC >= 0 ? CLUB[x[iDC]] || x[iDC] : "", own = !dc || dc === team || tradedWith(trades, x[iN], dc, team, Y);
@@ -122,7 +126,7 @@ export async function contractPack(Y, log, extra = null, base = null, trades = n
   const byKind = {}; for (const g in p) byKind[p[g][4]] = (byKind[p[g][4]] || 0) + 1;
   if (moved.length) log(`contracts: ${moved.length} entered deals no longer match the roster team: ${moved.map(m => m[1] + " " + m[2] + "→" + m[3] + (m[4] ? " (traded " + m[4] + ", deal carried)" : "")).join(", ")}`);
   if (raised.length) log(`contracts: ${raised.length} fourth-year raises, ${(raised.reduce((a, r) => a + r[3] - r[2], 0) / 1e6).toFixed(1)} million in all${moreRaise.length ? `; not given to ${moreRaise.length} who changed teams without a trade we have: ${moreRaise.join(", ")}` : ""}`);
-  if (ended.length) log(`contracts: ${ended.length} drafted men whose first deal ended on a practice squad: ${ended.map(e => `${e[0]} ${e[1]} ${(e[2] / 1e6).toFixed(2)}→${(e[3] / 1e6).toFixed(2)}`).join(", ")}`);
+  if (ended.length) { const D = ended.filter(e => e[4]), f = L => L.map(e => `${e[0]} ${e[1]} ${(e[2] / 1e6).toFixed(2)}→${(e[3] / 1e6).toFixed(2)}`).join(", "); log(`contracts: first deals that ended on a practice squad: ${D.length} drafted men (${D.filter(e => e[5]).length} in an earlier season) and ${ended.length - D.length} undrafted · this season: ${f(D.filter(e => !e[5]))} · earlier: ${f(D.filter(e => e[5]))}`) }
   log(`contracts: week ${wk} rosters, ${Object.keys(p).length} players — ${Object.entries(byKind).map(([k, n]) => k + " " + n).join(", ")}`);
   return { season: Y, week: wk, years, cap: CAP, cols: CT_COLS, p, teams, moved, sources: SRC, at: Date.now() };
 }

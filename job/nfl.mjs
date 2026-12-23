@@ -34,6 +34,7 @@ import { pickPack } from "./picks.mjs";
 import { contractPack } from "./contracts.mjs";
 import { classify, notHurt } from "./avail.mjs";
 import { dynFeatures } from "./dyn.mjs";
+import { nflTags, tagDays, etDay } from "./tagdays.mjs";
 
 const NF = "https://github.com/nflverse/nflverse-data/releases/download/";
 const SKILL = new Set(["QB", "RB", "FB", "WR", "TE", "HB"]);
@@ -1781,14 +1782,21 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     const s1 = { ...((k0 && k0.s) || {}), ...IFK }; await put(P("ifkicked"), { v: 1, cols: IFK_COLS, s: s1 }); log(`nfl: if he'd kicked it: ${Object.entries(s1).map(([y, L]) => `${y} ${L.length}`).join(", ")}`) }
   if (HUNT_ON && !all && HUNT0 && HUNT0.s) { const old = Object.keys(HUNT0.s).filter(s => !HUNTB[s] && HUNT0.s[s] && HUNT0.s[s].dt && (Object.values(HUNT0.s[s].dt)[0] || []).length < 3 * HUNT_DT.length).sort((a, b) => b - a).slice(0, 4);
     for (const s of old) { try { HUNTB[s] = await huntSeason(+s, log, POS); log(`nfl: hunt ${s} read again for the new styles`) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } } }
+  let HUNTH = null;
   if (HUNT_ON && Object.keys(HUNTB).some(s => HUNTB[s])) try { let SRC0 = null; try { SRC0 = getPack ? (await getPack(P("huntsrc"))) || (await getPack(`p${Y - 1}_nfl-huntsrc`)) : null } catch { }
     const bi = PLAYER_COLS.indexOf("born") - 1, ri = PLAYER_COLS.indexOf("rookie") - 1, born = {}, rook = {}; for (const id in PLP) { const r = PLP[id]; if (r[bi]) born[id] = r[bi]; if (r[ri] != null) rook[id] = r[ri] }
     const H = huntMerge(HUNT0, HUNTB, lastPlayed, POS, SRC0, { born, rook }), n = P("hunt");
     const brief = X => { if (!X || !X.s) return "[none]"; const ss = Object.keys(X.s), q = (X.s[lastPlayed] || {}).qbk || {}, top = Object.entries(q).sort((a, b) => a[1][0] - b[1][0]).slice(0, 3).map(([t, x]) => `${t} ${(x[0] / 1000).toFixed(3)} (${x[1]} QB-games)`).join(", ");
       return `[${ss.length} seasons${ss.length ? ` ${ss[0]}–${ss[ss.length - 1]}` : ""} · ${lastPlayed}: ${Object.keys(q).length} defenses, QBs furthest below their norm: ${top || "—"} · movers ${Object.values(X.mv || {}).reduce((a, L) => a + L.length, 0)} (${lastPlayed}: ${((X.mv || {})[lastPlayed] || []).length})]` };
     if (Object.keys((H.s[lastPlayed] || {}).te || {}).length < 32) log(`nfl: ${n}: ${lastPlayed} has targets for ${Object.keys((H.s[lastPlayed] || {}).te || {}).length} teams — not written`);
-    else { await put(P("huntsrc"), H.SRC); await put(n, H); if (up[n]) TSB.push(`${n} (pattern hunt 1: QB killer, TE lean, vacated targets): ${brief(HUNT0)} → ${brief(H)} · ${kb(n)} → ${(up[n] / 1024).toFixed(0)} KB`) } }
+    else { await put(P("huntsrc"), H.SRC); await put(n, H); HUNTH = H; if (up[n]) TSB.push(`${n} (pattern hunt 1: QB killer, TE lean, vacated targets): ${brief(HUNT0)} → ${brief(H)} · ${kb(n)} → ${(up[n] / 1024).toFixed(0)} KB`) } }
     catch (e) { log(`nfl: hunt: ${e.message}`) }
+  /* DC-2 (Dec 23): the day each defense tag starts, saved from now on (job/tagdays.mjs) */
+  if (HUNTH && HUNTB[Y] && Y === lastPlayed && getPack) try { const n = P("tagdays"), T0 = await getPack(n).catch(() => null), IX = getIndex ? await getIndex().catch(() => null) : null;
+    if (!T0 && !(IX && !(n in IX))) throw new Error("the last file couldn't be read, so nothing is saved over it");   /* only a season with no file yet starts a new one */
+    const gc = k => GAME_COLS.indexOf(k), GO = G.g.map(r => Object.fromEntries(["season", "type", "week", "home", "away", "homeScore", "homeCoach", "awayCoach"].map(k => [k, r[gc(k)]])));
+    const R = tagDays(T0, nflTags(HUNTH, GO, Y), etDay(), (HUNTH.s[Y] || {}).dtw || null); if (!R) throw new Error(`${Y} isn't all there yet`);
+    await put(n, R.pack); log(`nfl: tag days${T0 ? "" : " (first save)"}: ${R.log.kept} still on · started: ${R.log.on.join(", ") || "none"} · ended: ${R.log.off.join(", ") || "none"}`) } catch (e) { log(`nfl: tag days not saved: ${e.message}`) }
   if (GMB.length) log(`::notice title=NFL drives, first scores, QB-receiver pairs::${GMB.join(" | ").slice(0, 3800)}`);
   if (SYB.length) log(`::notice title=NFL QB short yardage and 4th downs::${SYB.join(" | ").slice(0, 3800)}`);
   if (TSB.length) log(`::notice title=NFL targets by situation and when he's out::${TSB.join(" | ").slice(0, 3800)}`);
@@ -1860,7 +1868,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
       log(`nfl picks: trades on file ${O.trades.length} → ${PP.trades.length}; new this league year: ${add.map(r => `${r[0]} ${r[1]}–${r[2]} (${[...r[3], ...r[4]].filter(z => /^[A-Z]/.test(z)).join(", ")})`).join("; ") || "none"}; worded another way or gone: ${gone.map(k).join("; ") || "none"}`);
       log(`nfl picks: picks with a new owner: ${mv.map(q => `${q} ${a[q]}→${b[q]}`).join(", ") || "none"}`) } } catch (e) { log("nfl picks: before and after not read (" + e.message + ")") }
     await put(P("picks"), PP) } } catch (e) { log("nfl: picks: " + e.message) }
-  try { const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
+  try { const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades, y => get0(`weekly_rosters/roster_weekly_${y}.csv`, log)); if (CP) await put(P("contracts"), CP) } catch (e) { log("nfl: contracts: " + e.message) }
   await api("PUT", "/api/pack-index", { body: index });
   const mb = Object.values(up).reduce((a, b) => a + b, 0) / 1048576;
   return { packs: Object.keys(up).length, mb, seasons, held, minutes: (Date.now() - t0) / 6e4 };

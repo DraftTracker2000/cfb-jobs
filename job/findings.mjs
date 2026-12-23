@@ -5,6 +5,7 @@
    Run by the Study job's "focus:findings" steps; DRY=1 ("dry" in the batches box) lists names, sizes and tag counts and writes nothing.
    A pack whose build had section errors is held back when the copy on the site has fewer errors (nothing good is replaced by less).
    usage: node job/findings.mjs <dir with the built .json files> */
+import { colTags, tagDays, etDay } from "./tagdays.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { guardWrites } from "./impossible.mjs";
@@ -65,6 +66,11 @@ async function main() {
     const r = await fetch(`${SITE}/api/pack/${name}`, { method: "PUT", body: gz, headers: { Authorization: "Bearer " + JOB, "x-encoding": "gzip", "Content-Type": "application/json" } });
     if (!r.ok) throw new Error(`PUT ${name} → ${r.status} ${(await r.text()).slice(0, 200)}`);
     const w = await r.json(); IX[name] = { sha: w.sha, bytes: w.bytes, at: Date.now() };
+    /* DC-2 (Dec 23): the day each college defense tag starts, saved from now on (job/tagdays.mjs) */
+    const cy = /^p(\d{4})_cfb-findings$/.exec(name); if (cy) try { const tn = `p${cy[1]}_cfb-tagdays`, o = await fetch(`${SITE}/api/pack/${tn}`, { headers: { Authorization: "Bearer " + sess.token } }); if (!o.ok && o.status !== 404) throw new Error("last file " + o.status);
+      const R = tagDays(o.ok ? await o.json() : null, colTags(j[s.key], +cy[1]), etDay()); if (!R) throw new Error("no tags in this run");
+      const q = await fetch(`${SITE}/api/pack/${tn}`, { method: "PUT", body: gzipSync(Buffer.from(JSON.stringify(R.pack))), headers: { Authorization: "Bearer " + JOB, "x-encoding": "gzip", "Content-Type": "application/json" } }); if (!q.ok) throw new Error("PUT " + q.status);
+      const x = await q.json(); IX[tn] = { sha: x.sha, bytes: x.bytes, at: Date.now() }; console.log(`findings: college tag days: ${R.log.kept} still on · started ${R.log.on.length} · ended ${R.log.off.length}`) } catch (e) { console.log(`findings: college tag days not saved: ${e.message}`) }
   }
   /* the pack index once, at the end (back-to-back index writes drop entries — job/cfbpunt.mjs) */
   if (Object.keys(IX).length) { const r = await fetch(`${SITE}/api/pack-index`, { method: "PUT", body: JSON.stringify(IX), headers: { Authorization: "Bearer " + JOB, "Content-Type": "application/json" } });

@@ -1,0 +1,10 @@
+live check col: Arizona State Sun Devils at Washington Huskies (401874411), 50 minutes from 8:33:59 PM ET
+  computer · ball: 9:15:28 PM to 9:15:59 PM (31 s) card "home", ESPN "away"
+  computer · ball: 9:20:49 PM to 9:21:20 PM (31 s) card "away", ESPN "home"
+  computer · down: 9:03:06 PM to 9:04:20 PM (74 s) card [1,10,25], ESPN [3,12,23]
+  computer · timeouts: 8:45:17 PM to 9:24:06 PM (2330 s) card [3,3], ESPN [3,2]
+  phone · ball: 9:02:42 PM to 9:03:14 PM (31 s) card "home", ESPN "away"
+  phone · ball: 9:20:57 PM to 9:21:39 PM (42 s) card "away", ESPN "home"
+  phone · down: 9:03:21 PM to 9:04:14 PM (53 s) card [1,10,25], ESPN [3,12,23]
+  phone · timeouts: 8:45:12 PM to 9:24:13 PM (2341 s) card [3,3], ESPN [3,2]
+live check col · Arizona State Sun Devils at Washington Huskies · 196 ESPN reads, 38 plays · 8 to look at · a play is on the card 84 s after it happens (middle of 37; 56 to 175)

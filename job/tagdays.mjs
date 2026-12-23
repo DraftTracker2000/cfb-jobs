@@ -38,7 +38,7 @@ export function colTags(F, S) { const D = F && F.defense; if (!D) return null; c
     for (const t in d.t) { const a = d.t[t].find(r => r[0] === S), b = d.t[t].find(r => r[0] === S - 1); if (a || b) seen++; const x = on(a) ? a : !a && on(b) ? b : null; if (x) out[k][t] = { v: x[1], n: x[3], r: null, s: x[0] } } }
   return seen >= 100 ? out : null }
 /* yesterday's file and who has each tag now → the new file. A tag's numbers can come from last season early on: moving to this season's keeps the same start */
-export function tagDays(prev, now, day, w = null) { if (!now) return null; const old = prev && prev.t ? prev : null, out = { v: 1, first: old ? old.first : day, at: Date.now(), day, t: {} }, log = { on: [], off: [], kept: 0 };
+export function tagDays(prev, now, day, w = null) { if (!now) return null; if (prev && !prev.t) throw new Error("the last file came back without its rows, so nothing is saved over it"); const old = prev || null, out = { v: 1, first: old ? old.first : day, at: Date.now(), day, t: {} }, log = { on: [], off: [], kept: 0 };
   for (const k of new Set([...Object.keys(old ? old.t : {}), ...Object.keys(now)])) { const O = (old && old.t[k]) || {}, N = now[k], T = out.t[k] = {}; for (const t in O) T[t] = O[t].map(r => ({ ...r }));
     if (!N) continue;   /* this tag wasn't in the run at all: leave its rows as they are */
     for (const t in N) { const L = T[t] = T[t] || [], x = L[L.length - 1]; if (x && !x.z) { log.kept++; continue } L.push({ a: day, w, ...N[t], ...(old ? {} : { from: 1 }) }); log.on.push(k + " " + t) }

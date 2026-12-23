@@ -35,6 +35,7 @@ import { contractPack } from "./contracts.mjs";
 import { classify, notHurt } from "./avail.mjs";
 import { dynFeatures } from "./dyn.mjs";
 import { nflTags, tagDays, etDay } from "./tagdays.mjs";
+import { KEY_COLS, keyRules, keyAdd, keySum, keyPack, cbPack, koMs } from "./nflkeys.mjs";
 
 const NF = "https://github.com/nflverse/nflverse-data/releases/download/";
 const SKILL = new Set(["QB", "RB", "FB", "WR", "TE", "HB"]);
@@ -1627,7 +1628,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     G.gm = nflGmScoresOf(G, STF, GH, DR, Y); log(`nfl: GMScore for ${Object.keys(G.gm).length} GMs${DR ? "" : " (no draft pack: drafting at average)"}`) } catch (e) { log(`nfl: GMScore failed: ${e.message}`) }
   await put(P("games"), G);
   const POS = {}, PLN = {}; let JN0 = [0, 0, 0, 0], jnAfter = [0, 0, 0, 0];
-  let DRAFTED = [], ESPN = {}, KP = {}, PLP = {};
+  let DRAFTED = [], ESPN = {}, KP = {}, PLP = {}, DNOW = null, KEYG = null; const DNM = {};
   /* before → after for the jersey and specialists fields (Oct 31): the last published packs against this run's, in the run's annotations */
   const jn = o => { const i = o && o.cols ? o.cols.indexOf("jersey") : -1; return i < 0 ? 0 : Object.values(o.p || {}).filter(r => r[i] != null).length };
   const kb = n => prevIx[n] && prevIx[n].bytes ? (prevIx[n].bytes / 1024).toFixed(0) + " KB" : "?";
@@ -1637,7 +1638,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     { let AR = null; try { AR = await (await import("./draft.mjs")).combineArms() } catch (e) { log("nfl: combine arms: " + e.message) }
       const ak = s => String(s || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, ""); let na = 0;
       for (const id in DP) { const r = DP[id], y = r[6] || r[10], a = AR && y ? (AR[ak(r[0]) + "|" + y] ?? null) : null; r.push(a); if (a) na++ } log(`nfl: arm length for ${na} of ${Object.keys(DP).length} defenders`) }
-    await put(P("dplayers"), { cols: [...PLAYER_COLS.slice(1), "arm"], p: DP }); jnAfter = [jn(PL), Object.keys(PL.p).length, jn({ cols: PLAYER_COLS.slice(1), p: DP }), Object.keys(DP).length] }
+    for (const id in DP) DNM[id] = [DP[id][0], DP[id][1]]; await put(P("dplayers"), { cols: [...PLAYER_COLS.slice(1), "arm"], p: DP }); jnAfter = [jn(PL), Object.keys(PL.p).length, jn({ cols: PLAYER_COLS.slice(1), p: DP }), Object.keys(DP).length] }
   const lastPlayed = Math.max(...G.g.filter(g => g[7] != null).map(g => g[1]));
   /* first run under a new year prefix (the calendar rolls over in March): write every season again so the page's p<Y> set is complete */
   if (!all && getPack) { let have = null; try { have = await getPack(P("logs-" + FIRST)) } catch { } if (!have) { all = true; log(`nfl: no ${P("logs-" + FIRST)} yet: writing every season`) } }
@@ -1683,11 +1684,12 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   let HUNT0 = null; if (getPack && !startsOnly) { try { HUNT0 = (await getPack(P("hunt"))) || (await getPack(`p${Y - 1}_nfl-hunt`)) } catch { } }
   const HUNT_ON = !startsOnly && (all || !!(HUNT0 && HUNT0.v === HUNT_V)), HUNTB = {}, IFK = {};
   for (const s of seasons) {
-    const L = await logs(s, log); if (L) { const DL = L.def; delete L.def; LOGS[s] = L; await put(P("def-" + s), DL) }
+    const L = await logs(s, log); if (L) { const DL = L.def; delete L.def; LOGS[s] = L; if (s === Y) DNOW = DL && DL.p; await put(P("def-" + s), DL) }
     try { const k = await kicking(s, log); if (k) KICK[s] = k } catch (e) { log("nfl: kicking " + s + ": " + e.message) }
     const B = await pbp(s, log, POS);
     if (B) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), R = t ? ifKicked(s, t) : []; if (R.length) IFK[s] = R } catch (e) { log(`nfl: ifkicked ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     if (HUNT_ON && B) { try { HUNTB[s] = await huntSeason(s, log, POS) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } }   /* the same file pbp() just read (kept in MEMO) */
+    if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), A = {}; if (t) { rows(t, KEY_COLS, o => keyAdd(A, o, POS)); KEYG = Object.values(A) } } catch (e) { log(`nfl: keys ${s}: ${e.message}`) } }   /* the better keys (job/nflkeys.mjs); the same file, kept in MEMO */
     if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), W = t ? nflLastPoss(t) : null; if (W && Object.keys(W).length) { await put(P("wcb"), { v: 1, at: Date.now(), s, g: W }); log(`nfl: what could've been ${s}: ${Object.keys(W).length} games`) } } catch (e) { log(`nfl: wcb ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     /* the play-by-play bonuses onto each game log, then the logs are written */
     if (L) { const BN = (B && B.bon) || {}, at = LOG_COLS.indexOf("ptd40"); let nb = 0; for (const id in L.p) { const m = BN[id]; if (!m) continue; for (const row of L.p[id]) { const x = m[row[2]]; if (x) { for (let i = 0; i < BON_N; i++) row[at + i] = x[i]; nb++ } } }
@@ -1856,6 +1858,17 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   try { let d0 = null; try { d0 = getPack ? await getPack(P("depth")) : null } catch { } const DPK = await depth(Y, log); await put(P("depth"), DPK);
     const pl1 = jnAfter, cur = Object.entries(PLP).filter(([, r]) => r[11] >= Y - 1), curJ = cur.filter(([, r]) => r[16] != null).length;
     log(`::notice title=NFL jersey and specialists::players pack: jersey ${JN0[0]} → ${pl1[0]} of ${JN0[1]} → ${pl1[1]} players (played ${Y - 1}+: ${curJ} of ${cur.length}) · defenders pack: jersey ${JN0[2]} → ${pl1[2]} of ${JN0[3]} → ${pl1[3]} · depth pack: teams with a long snapper ${spN(d0, "LS")} → ${spN(DPK, "LS")}, with a holder ${spN(d0, "H")} → ${spN(DPK, "H")}, jerseys ${Object.keys((d0 && d0.jersey) || {}).length} → ${Object.keys(DPK.jersey || {}).length} · teams with a named QB ${Object.values((d0 && d0.teams) || {}).filter(t => t.QB && t.QB.length).length} → ${Object.values(DPK.teams || {}).filter(t => t.QB && t.QB.length).length} · sizes players ${kb(P("players"))} → ${((up[P("players")] || 0) / 1024).toFixed(0)} KB, dplayers ${kb(P("dplayers"))} → ${((up[P("dplayers")] || 0) / 1024).toFixed(0)} KB, depth ${kb(P("depth"))} → ${((up[P("depth")] || 0) / 1024).toFixed(0)} KB${held.length ? " · held: " + held.join(", ") : ""}`) } catch (e) { log("nfl: depth charts: " + e.message) }
+  /* the better keys and the top corners who are out, saved before each kickoff (Dec 23, job/nflkeys.mjs). Nothing on the page reads them yet */
+  if (!startsOnly && getPack) { const ci = Object.fromEntries(GAME_COLS.map((c, i) => [c, i])), SCH = G.g.filter(r => r[ci.season] === Y).map(r => ({ id: r[ci.id], season: Y, type: r[ci.type], week: r[ci.week], home: r[ci.home], away: r[ci.away], ko: koMs(r[ci.date], r[ci.time]), done: r[ci.homeScore] != null }));
+    const IX = getIndex ? await getIndex().catch(() => null) : null, last0 = async n => { const x = await getPack(n).catch(() => null); if (!(x && x.g) && !(IX && !(n in IX))) throw new Error("the last file couldn't be read, so nothing is saved over it"); return x && x.g ? x : null };
+    let RU = null; try { RU = keyRules(await api("GET", "/api/job/nflkeys")) } catch (e) { log(`nfl: better keys and top corners not saved: the private rules couldn't be read (${e.message})`) }
+    if (RU) try { const n = P("keys"), K0 = await last0(n); if (!KEYG && SCH.some(g => g.done && g.type === "REG")) throw new Error(`no ${Y} plays in this run`);
+      let last = K0 && K0.s === Y ? K0.last : null; if (!last) { const t = await get0(`pbp/play_by_play_${Y - 1}.csv.gz`, log), A = {}; if (!t) throw new Error(`no ${Y - 1} plays`); rows(t, KEY_COLS, o => keyAdd(A, o, POS)); last = keySum(Object.values(A)) }
+      const R = keyPack(RU, K0, Y, KEYG || [], last, SCH); await put(n, R.pack); log(`nfl: better keys${K0 ? "" : " (first save)"}: ${R.log.open} games to come, ${R.log.keys} keys · ${R.log.graded} games marked`) } catch (e) { log(`nfl: better keys not saved: ${e.message}`) }
+    if (RU) try { const n = P("topcb"), C0 = await last0(n), ST = {}, RO = {}, FIN = new Set(), FP = await getPack(P("fproj")).catch(() => null); if (!DNOW) throw new Error(`no ${Y} defenders' game logs in this run`);
+      rows(await get0(`injuries/injuries_${Y}.csv`, log), ["gsis_id", "week", "report_status", "team"], o => { if (/^(Out|Doubtful|Questionable)$/.test(o.report_status || "")) FIN.add(+o.week + "|" + o.team); if (o.gsis_id && !(ST[o.gsis_id] && ST[o.gsis_id][0] > +o.week)) ST[o.gsis_id] = [+o.week, o.report_status || ""] });
+      rows(await get(`weekly_rosters/roster_weekly_${Y}.csv`, log), ["gsis_id", "week", "status", "team"], o => { if (o.gsis_id && !(RO[o.gsis_id] && RO[o.gsis_id][0] > +o.week)) RO[o.gsis_id] = [+o.week, o.status, o.team] }); if (!Object.keys(RO).length || !Object.keys(ST).length) throw new Error("no rosters or no injury report in this run");
+      const R = cbPack(RU, C0, Y, DNOW, DNM, ST, RO, FP, SCH, FIN); await put(n, R.pack); log(`nfl: top corners${C0 ? "" : " (first save)"}: ${R.log.games} games to come · out: ${R.log.out.join(", ") || "none"}`) } catch (e) { log(`nfl: top corners not saved: ${e.message}`) } }
   try { const WO = await weeklyOut(Y, log); if (WO && Object.keys(WO.w).length) await put(P("wkout"), WO) } catch (e) { log("nfl: weekly out: " + e.message) }
   try { let prev = null; try { prev = getPack ? await getPack(P("refs")) : null } catch { } const RF = await refsPack(Y, log, prev); if (RF && RF.g && RF.g.length > 1000) await put(P("refs"), RF) } catch (e) { log("nfl: refs: " + e.message) }
   try { const FA = await freeAgents(Y, DRAFTED, log, ESPN); if (FA && FA.p.length >= 200) await put(P("fa"), FA) } catch (e) { log("nfl: free agents: " + e.message) }

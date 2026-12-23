@@ -41,12 +41,12 @@ export function pkSentence(c, T) {
   c = String(c).replace(/\.+$/, "").replace(/\s+(?:terms of the trade|and signed him).*$/i, "").trim(); let m, o, get = "", give = "";
   if (/\bwaivers?\b|exemption|\b(?:RHP|LHP|[123]B|OF|INF)\b/.test(c)) return null;
   const FOR = "(?:in exchange for|in exchange|for)";
-  if ((m = c.match(/^(?:Acquired|Obtained)\s+in\s+a\s+trade\s+from\s+(?:the\s+)?(.+?)\s+((?:[A-Z]{1,4}(?:\/[A-Z]{1,4})?\s+[A-Z]|an?\s|20\d\d\s).+?)\s+(?:in exchange for|for)\s+(.+)$/))) { o = m[1]; get = m[2]; give = m[3] }
-  else if ((m = c.match(new RegExp(`^(?:Acquired|Obtained)\\s+(.+?)\\s+(?:in a trade with|via trade with|from)\\s+(?:the\\s+)?(.+?)\\s+(?:in trade\\s+)?(?:along with\\s+(.+?)\\s+)?${FOR}\\s+(.+)$`, "i")))) { o = m[2]; get = m[1] + (m[3] ? " and " + m[3] : ""); give = m[4] }
+  if ((m = c.match(/^(?:Acquired?|Obtained)\s+in\s+a\s+trade\s+from\s+(?:the\s+)?(.+?)\s+((?:[A-Z]{1,4}(?:\/[A-Z]{1,4})?\s+[A-Z]|an?\s|20\d\d\s).+?)\s+(?:in exchange for|for)\s+(.+)$/))) { o = m[1]; get = m[2]; give = m[3] }
+  else if ((m = c.match(new RegExp(`^(?:Acquired?|Obtained)\\s+(.+?)\\s+(?:in a trade with|via trade with|from (?:a )?trade with|from)\\s+(?:the\\s+)?(.+?)\\s+(?:in trade\\s+)?(?:along with\\s+(.+?)\\s+)?${FOR}\\s+(.+)$`, "i")))) { o = m[2]; get = m[1] + (m[3] ? " and " + m[3] : ""); give = m[4] }
   else if ((m = c.match(new RegExp(`^Traded\\s+(.+?)\\s+to\\s+(?:the\\s+)?(.+?)\\s+${FOR}\\s+(.+)$`, "i")))) { o = m[2]; give = m[1]; get = m[3] }
   else if ((m = c.match(/^Traded\s+(.+?)\s+to\s+(?:the\s+)?([A-Z][\w.' ]+?)$/))) { o = m[2]; give = m[1] }
   else if ((m = c.match(/^Received\s+(.+?)\s+from\s+(?:a trade with\s+)?(?:the\s+)?(.+?)$/))) { o = m[2]; get = m[1] }
-  else if ((m = c.match(/^(?:Acquired|Obtained)\s+(.+?)\s+from\s+(?:the\s+)?([A-Z][\w.' ]+?)$/))) { o = m[2]; get = m[1] }
+  else if ((m = c.match(/^(?:Acquired?|Obtained)\s+(.+?)\s+from\s+(?:(?:a\s+)?trade\s+with\s+)?(?:the\s+)?([A-Z][\w.' ]+?)$/))) { o = m[2]; get = m[1] }
   else return null;
   o = pkTeam(o); return o && o !== T ? { o, get, give } : null;
 }
@@ -55,11 +55,53 @@ export function pkSentence(c, T) {
 const PK_HAND = [
   ["2016-08-24", "Stork", "off"], ["2019-06-13", "Roberts", "off"], ["2020-08-03", "Hall", "off"], ["2022-08-09", "Shaheen", "off"], ["2026-03-07", "Crosby", "off"], ["2026-11-10", "Henley", "off"],   /* Denver backed out Nov 11 over his physical (NFL.com, AP); checked Dec 22 */
   ["2017-08-29", "Flowers", "turn", "CIN", "NE"], ["2019-08-30", "Blough", "turn", "CLE", "DET"], ["2022-11-01", "Smith", "turn", "CHI", "BAL"], ["2023-03-15", "Moore", "skip"]];
+/* by hand (Dec 22): trades of the 2026 league year ESPN's feed has no line for, and six it tells thinly or wrong (Fields, Brown, Mapu, Okoye, Cisco, Downs; McCord's pick). Every man is on
+   the league's own monthly trade list (nfl.com/transactions/league/trades/2026/3, /4, /8, /11); the terms are from the page beside each. Written the way the feed writes them, so the same reader reads both; a row here
+   replaces any feed line about the same man and the same two clubs. The last field: whose pick it was, when it wasn't the sender's own. */
+export const PK_ADD = [
+  ["2026-03-02", "DET", "Traded RB David Montgomery to Houston for G Juice Scruggs, a 2026 fourth-round pick and a 2027 seventh-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-03-04", "KC", "Traded CB Trent McDuffie to Los Angeles Rams for a 2026 first-round pick, a 2026 fifth-round pick, a 2026 sixth-round pick and a 2027 third-round pick."],   // thescore.com/nfl/news/3489699
+  ["2026-03-05", "CHI", "Traded WR D.J. Moore and a 2026 fifth-round pick to Buffalo for a 2026 second-round pick."],   // cbssports.com/nfl/news/nfl-trade-tracker-grades
+  ["2026-03-08", "BUF", "Traded CB Taron Johnson and a 2026 seventh-round pick to Las Vegas for a 2026 sixth-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-03-09", "MIA", "Traded S Minkah Fitzpatrick to New York Jets for a 2026 seventh-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-03-09", "IND", "Traded WR Michael Pittman Jr. and a 2026 seventh-round pick to Pittsburgh for a 2026 sixth-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-03-10", "LV", "Traded QB Geno Smith and a 2026 seventh-round pick to New York Jets for a 2026 sixth-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-03-10", "NO", "Traded P Kai Kroeger and a 2028 seventh-round pick to Houston for a 2028 sixth-round pick."],   // neworleanssaints.com, Mar 11
+  ["2026-03-11", "DAL", "Traded DT Osa Odighizuwa to San Francisco for a 2026 third-round pick."],   // cbssports.com/nfl/news/nfl-trade-tracker-grades
+  ["2026-03-18", "NYJ", "Traded QB Justin Fields to Kansas City for a 2027 sixth-round pick."],   // newyorkjets.com, Mar 18
+  ["2026-03-20", "PHI", "Traded S Sydney Brown, a 2026 fourth-round pick and a 2026 sixth-round pick to Atlanta for a 2026 fourth-round pick and a 2026 sixth-round pick."],   // espn.com (Schefter), Mar 20: Nos. 122 and 215 for 114 and 197; the feed says 2027
+  ["2026-04-07", "NE", "Traded LB Marte Mapu and a 2027 seventh-round pick to Houston for a 2027 sixth-round pick."],   // espn.com, Apr 7
+  ["2026-04-17", "ATL", "Traded DT Ruke Orhorhoro to Jacksonville for DT Maason Smith."],   // the feed, Apr 17; profootballrumors.com
+  ["2026-04-24", "SF", "Traded LB Dee Winters to Dallas for a 2026 fifth-round pick."],   // 49ers.com, Apr 24
+  ["2026-04-24", "MIN", "Traded LB Jonathan Greenard and a 2026 seventh-round pick to Philadelphia for a 2026 third-round pick and a 2027 third-round pick."],   // the feed, Apr 24; profootballrumors.com
+  ["2026-04-25", "LV", "Traded DE Tyree Wilson and a 2026 seventh-round pick to New Orleans for a 2026 fifth-round pick."],   // profootballrumors.com/2026/11/2026-nfl-trades
+  ["2026-08-27", "MIA", "Traded WR Tutu Atwell to Los Angeles Rams for RB Jarquez Hunter."],   // espn.com trade tracker (id 48915793)
+  ["2026-08-29", "BAL", "Traded DT Basil Okoye to New York Giants for a 2028 seventh-round pick."],   // si.com/nfl/ravens, Aug 29; profootballrumors.com
+  ["2026-08-29", "MIA", "Traded QB Quinn Ewers to Jacksonville for a 2028 sixth-round pick."],   // espn.com trade tracker
+  ["2026-08-29", "BAL", "Traded T Diego Pounds to Kansas City for a conditional 2028 sixth-round pick."],   // baltimoreravens.com, chiefs.com
+  ["2026-08-29", "PIT", "Traded T Broderick Jones and a 2027 fourth-round pick to Dallas for a 2027 third-round pick and a 2027 sixth-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "GB", "Traded QB Kyle McCord to Miami for a 2028 sixth-round pick.", { "2028 6": "JAX" }],   // espn.com trade tracker: the pick Miami got for Ewers
+  ["2026-08-30", "ATL", "Traded CB Clark Phillips III and a 2027 fifth-round pick to Chicago for DT Gervon Dexter Sr."],   // the Bears' and the Chicago Tribune's reports, Aug 30
+  ["2026-08-30", "BUF", "Traded C Sedrick Van Pran-Granger and a 2027 seventh-round pick to Indianapolis for a 2027 sixth-round pick."],   // buffalobills.com, Aug 30
+  ["2026-08-30", "PIT", "Traded RB Kaleb Johnson to Green Bay for a 2028 sixth-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "LV", "Traded C Jordan Meredith and a 2029 seventh-round pick to New York Jets for a 2027 sixth-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "LAC", "Traded CB Avery Smith to Seattle for a 2027 sixth-round pick."],   // sports.mynorthwest.com, Aug 30
+  ["2026-08-30", "HOU", "Traded C Jarrett Patterson to San Francisco for a 2027 seventh-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "DAL", "Traded T Nathan Thomas to Houston for a 2027 seventh-round pick."],   // espn.com trade tracker
+  ["2026-08-30", "LAC", "Traded DT TeRah Edwards to Carolina for a 2028 sixth-round pick."],   // espn.com trade tracker
+  ["2026-11-09", "NYJ", "Traded S Andre Cisco to Detroit for a 2029 sixth-round pick."],   // agreed as 2028, moved back a year before it closed (The Athletic, through profootballrumors.com, Nov 14)
+  ["2026-11-10", "ATL", "Traded C Ryan Neuzil to Baltimore for G Andrew Vorhees and a 2028 sixth-round pick."],   // the clubs, Nov 10 (atlantanewsfirst.com)
+  ["2026-11-10", "IND", "Traded WR Josh Downs and a 2027 seventh-round pick to Kansas City for a 2027 fourth-round pick and a 2027 fifth-round pick."]];   // espn.com, Nov 10
+/* → the same shape as the feed's lines; hand marks them */
+export const pkHandTx = () => PK_ADD.map(([d, tm, x, via]) => ({ d, tm, x, via, hand: 1 }));
+let PK_ADDED = null;
+const pkAdded = () => PK_ADDED || (PK_ADDED = PK_ADD.map(([d, tm, x]) => { const D = pkSentence(PK_CLEAN(x), tm), men = [...pkAssets(D.give), ...pkAssets(D.get)].filter(pkIsPl).map(z => z.replace(/^\S+\s+/, "").replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "").split(" ").pop()); return { t: Date.parse(d), c: [tm, D.o].sort().join(), rx: new RegExp(`\\b(?:${men.join("|")})\\b`) } }));
 /* the trade sentences of one transaction, put right → [{ o, get, give }]; more: this season's backwards ones, found from the rosters */
-export function pkRead(x, T, date, more = []) {
+export function pkRead(x, T, date, more = [], hand = 0) {   /* hand: 1, a row of PK_ADD · 2, a feed line beside them */
   const t = Date.parse(date || "") || 0, out = [];
-  for (const c of PK_CLEAN(x).split(/\.\s*(?=[A-Z])/)) { let D = pkSentence(c, T); if (!D) continue; let drop = false;
-    for (const [d, nm, what, from, to] of [...PK_HAND, ...more]) { if (Math.abs(Date.parse(d) - t) > (what === "skip" ? 864e5 : 12 * 864e5)) continue; const rx = new RegExp(`\\b${nm}\\b`), g = rx.test(D.give), r = rx.test(D.get); if (!g && !r) continue;
+  for (const c of PK_CLEAN(x).split(/\.\s*(?=[A-Z])/)) { let D = pkSentence(c, T); if (!D) continue; if (hand === 1) { out.push(D); continue }
+    let drop = hand === 2 && pkAdded().some(a => Math.abs(a.t - t) <= 45 * 864e5 && a.c === [T, D.o].sort().join() && (a.rx.test(D.give) || a.rx.test(D.get)));
+    for (const [d, nm, what, from, to] of [...PK_HAND, ...more]) { if (what === "off" && from && [from, to].sort().join() !== [T, D.o].sort().join()) continue; if (Math.abs(Date.parse(d) - t) > (what === "skip" ? 864e5 : 12 * 864e5)) continue; const rx = new RegExp(`\\b${nm}\\b`), g = rx.test(D.give), r = rx.test(D.get); if (!g && !r) continue;
       if (what !== "turn") { drop = true; break }
       /* the line has him going from the wrong club: turn it round */
       if ((g && T === to && D.o === from) || (r && T === from && D.o === to)) D = { o: D.o, get: D.give, give: D.get } }
@@ -67,9 +109,9 @@ export function pkRead(x, T, date, more = []) {
   return out;
 }
 /* one transaction → the pick moves in it: [year, round, from, to] */
-export function pkMoves(desc, team, lo, hi, date, more) {
+export function pkMoves(desc, team, lo, hi, date, more, hand) {
   const out = [], T = ESPN_AB[team] || team;
-  for (const D of pkRead(desc, T, date, more)) {
+  for (const D of pkRead(desc, T, date, more, hand)) {
     for (const [y, r] of pkList(D.get, lo, hi)) out.push([y, r, D.o, T]);
     for (const [y, r] of pkList(D.give, lo, hi)) out.push([y, r, T, D.o]) }
   return out;
@@ -77,13 +119,13 @@ export function pkMoves(desc, team, lo, hi, date, more) {
 /* replay every move → own[team] = [[year, round, original team], …] and a log of what moved */
 export function pkOwners(tx, lo, hi, more) {
   const own = {}; for (const t in PK_TEAMS) { own[t] = []; for (let y = lo; y <= hi; y++) for (let r = 1; r <= 7; r++) own[t].push([y, r, t]) }
-  const mv = []; for (const x of tx) { const n = {}; for (const m of pkMoves(x.x, x.tm, lo, hi, x.d, more)) { const k = m.join(); n[k] = (n[k] || 0) + 1; mv.push({ d: Date.parse(x.d) || 0, y: m[0], r: m[1], from: m[2], to: m[3], n: n[k] }) } }
+  const withHand = tx.some(x => x.hand) ? 2 : 0, mv = []; for (const x of tx) { const n = {}; for (const m of pkMoves(x.x, x.tm, lo, hi, x.d, more, x.hand || withHand)) { const k = m.join(); n[k] = (n[k] || 0) + 1; mv.push({ d: Date.parse(x.d) || 0, y: m[0], r: m[1], from: m[2], to: m[3], n: n[k], via: (x.via || {})[m[0] + " " + m[1]] }) } }
   mv.sort((a, b) => a.d - b.d);
   const seen = [], log = [];
   for (const m of mv) {
     if (seen.some(s => s.y === m.y && s.r === m.r && s.n === m.n && s.from === m.from && s.to === m.to && Math.abs(s.d - m.d) <= 10 * 864e5)) continue;
     seen.push(m);
-    const L = own[m.from]; let i = L.findIndex(p => p[0] === m.y && p[1] === m.r && p[2] === m.from); if (i < 0) i = L.findIndex(p => p[0] === m.y && p[1] === m.r);
+    const L = own[m.from]; let i = m.via ? L.findIndex(p => p[0] === m.y && p[1] === m.r && p[2] === m.via) : -1; if (i < 0) i = L.findIndex(p => p[0] === m.y && p[1] === m.r && p[2] === m.from); if (i < 0) i = L.findIndex(p => p[0] === m.y && p[1] === m.r);
     if (i < 0) continue;                                      // he doesn't hold one (a move we can't follow) — skip it
     const p = L.splice(i, 1)[0]; own[m.to].push(p); log.push([new Date(m.d).toISOString().slice(0, 10), m.y, m.r, p[2], m.from, m.to]);
   }
@@ -110,9 +152,9 @@ const pkIsPl = z => /^[A-Z]/.test(z), pkLast = z => z.replace(/^\S+\s+/, "").rep
 /* how much a side tells: a named player or pick counts in full, a pick in words a little */
 const pkTells = A => A.reduce((n, z) => n + (pkIsPl(z) || /^20\d\d \d/.test(z) ? 1 : .3), 0);
 export function pkTrades(tx, more) {
-  const L = [];
+  const L = [], withHand = tx.some(x => x.hand) ? 2 : 0;
   for (const x of tx) { const T = ESPN_AB[x.tm] || x.tm;
-    for (const D of pkRead(x.x, T, x.d, more)) {
+    for (const D of pkRead(x.x, T, x.d, more, x.hand || withHand)) {
       const G = pkAssets(D.give), R = pkAssets(D.get); if (![...G, ...R].some(z => pkIsPl(z) || /^20\d\d \d/.test(z))) continue;
       /* a side the feed never gave needs the other side to name a player: a pick alone isn't enough to call it a trade */
       if ((!G.length || !R.length) && ![...G, ...R].some(pkIsPl)) continue;
@@ -140,12 +182,33 @@ export function pkRosterCheck(trades, R) {
     for (const l of L.slice(1)) { if (!l) continue; const c = line(l); for (const k of new Set([nk(c[I[3]]), nk((c[I[4]] || "") + (c[I[5]] || ""))])) { if (!want.has(k)) continue; const g = c[I[6]] || k; ((by[k] = by[k] || {})[g] = by[k][g] || []).push([sun(+c[I[0]], +c[I[1]]), ab(c[I[2]])]) } } }
   const read = (nm, d, from, to) => { let out = ""; for (const a of Object.values(by[nk(nm)] || {})) { a.sort((x, y) => x[0] - y[0]); const t = Date.parse(d), A = a.filter(x => x[0] >= t && x[0] <= t + 215 * D).slice(0, 6).map(x => x[1]), B = a.filter(x => x[0] < t && x[0] >= t - 260 * D), b = B.length ? B[B.length - 1][1] : "";
       if (b === from && A.includes(to)) return "ok"; if (b === to && A.includes(from) && !A.includes(to)) out = "back"; else if (b === from && A.includes(from) && !A.includes(to) && !out) out = "stay" } return out };
-  const turn = [], stay = [];
+  const turn = [], stay = [], hold = [], lastSun = Math.max(0, ...Object.values(by).flatMap(G => Object.values(G).flat().map(x => x[0])));
   for (const r of trades) { const V = [[3, 1, 2], [4, 2, 1]].flatMap(([i, a, b]) => r[i].filter(pkIsPl).map(z => [z.replace(/^\S+\s+/, ""), r[a], r[b], read(z.replace(/^\S+\s+/, ""), r[0], r[a], r[b])]));
-    const bk = V.filter(v => v[3] === "back"); if (bk.length && !V.some(v => v[3] === "ok")) turn.push([r[0], bk[0][0].replace(/\s+(Jr|Sr|II|III|IV|V)$/, "").split(" ").pop(), "turn", bk[0][2], bk[0][1]]); for (const v of V) if (v[3] === "stay") stay.push(`${r[0]} ${v[0]} ${v[1]}→${v[2]}`) }
-  return { turn, stay };
+    const bk = V.filter(v => v[3] === "back"); if (bk.length && !V.some(v => v[3] === "ok")) turn.push([r[0], bk[0][0].replace(/\s+(Jr|Sr|II|III|IV|V)$/, "").split(" ").pop(), "turn", bk[0][2], bk[0][1]]); for (const v of V) if (v[3] === "stay") { stay.push(`${r[0]} ${v[0]} ${v[1]}→${v[2]}`);
+      /* still there two weeks on (Dec 22, the Data Checker; Henley's deal was off for six weeks and nobody was stopped by the log): the trade and its picks wait until someone has looked. If it was real (cut and brought back), it goes in PK_OK. */
+      if (lastSun - Date.parse(r[0]) >= 14 * D && !PK_OK.some(k => k === r[0] + " " + v[0])) hold.push([r[0], v[0].replace(/\s+(Jr|Sr|II|III|IV|V)$/, "").split(" ").pop(), "off", v[1], v[2]]) } }
+  return { turn, stay, hold };
 }
+/* looked up and real, though he's back with his old club: "date name" */
+const PK_OK = [];
 const PK_CLUB = { AZ: "ARI", ARZ: "ARI", BLT: "BAL", CLV: "CLE", HST: "HOU", LAR: "LA", SL: "LA", STL: "LA", SD: "LAC", OAK: "LV", JAC: "JAX", WSH: "WAS" };
+/* the next gap, by name (Dec 22, the OG): men whose club changed on the weekly rosters this league year with no line of either club naming them and no trade row; and lines about a trade the reader made nothing of */
+export function pkUnsaid(R, tx, trades, from) {
+  const D = 864e5, ab = t => PK_CLUB[t] || ESPN_AB[t] || t, by = {}, line = l => { const o = []; let c = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { o.push(c); c = "" } else c += ch } o.push(c); return o };
+  const sun = (y, w) => { const d = new Date(Date.UTC(y, 8, 1)); d.setUTCDate(1 + ((8 - d.getUTCDay()) % 7)); return d.getTime() + 6 * D + (w - 1) * 7 * D }, t0 = Date.parse(from);
+  for (const t of R) { if (!t) continue; const L = String(t).split("\n"), h = line(L[0]), [s, w, tm, n, f, l, g] = ["season", "week", "team", "full_name", "football_name", "last_name", "gsis_id"].map(k => h.indexOf(k)); if ([s, w, tm, n, g].some(i => i < 0)) continue;
+    for (const r of L.slice(1)) { if (!r) continue; const c = line(r); if (!c[g]) continue; (by[c[g]] = by[c[g]] || []).push([sun(+c[s], +c[w]), ab(c[tm]), c[n], f >= 0 && l >= 0 ? `${c[f]} ${c[l]}` : c[n]]) } }
+  const club = {}; for (const x of tx) { if (Date.parse(x.d) < t0 - 60 * D) continue; const T = ab(x.tm); (club[T] = club[T] || []).push(PK_CLEAN(x.x)) } const all = {}; for (const T in club) all[T] = club[T].join(" ").replace(/[’]/g, "'");
+  const inTrade = new Set(trades.filter(r => r[0] >= from).flatMap(r => [...r[3], ...r[4]].filter(pkIsPl).map(pkLast))), out = [], bare = z => PK_CLEAN(z).replace(/\s+(?:Jr|Sr|II|III|IV|V)$/, "");
+  for (const A of Object.values(by)) { A.sort((x, y) => x[0] - y[0]); for (let i = 1; i < A.length; i++) { if (A[i][1] === A[i - 1][1] || A[i][0] < t0) continue; const a = A[i - 1][1], b = A[i][1], nm = [bare(A[i][2]), bare(A[i][3])]; if (nm.some(z => (all[a] || "").includes(z) || (all[b] || "").includes(z)) || inTrade.has(pkLast("X " + nm[0]))) continue; out.push([new Date(A[i][0]).toISOString().slice(0, 10), nm[0], a, b]) } }
+  return out.sort((x, y) => x[0] < y[0] ? 1 : -1);
+}
+export function pkUnread(tx, trades, from) {
+  const men = new Set(trades.filter(r => r[0] >= from).flatMap(r => [...r[3], ...r[4]].filter(pkIsPl).map(pkLast))), out = [];
+  for (const x of tx) { if (x.hand || String(x.d).slice(0, 10) < from) continue; const T = ESPN_AB[x.tm] || x.tm;
+    for (const c of PK_CLEAN(x.x).split(/\.\s*(?=[A-Z])/)) if (/^(?:Trade|Acquire|Obtain)|in exchange for/i.test(c) && !/waiver|exemption/i.test(c) && !pkSentence(c, T) && !pkAssets(c).filter(pkIsPl).some(z => men.has(pkLast(z)))) out.push(`${String(x.d).slice(0, 10)} ${T} ${c.slice(0, 160)}`) }
+  return out;
+}
 /* the data job's pack: ESPN's transactions for the seasons that could have moved these picks (picks trade up to three years out); every trade since 2016 for the GM history */
 export async function pickPack(Y, log, cache = null, rosters = null) {
   const lo = Y + 1, hi = Y + 3, tx = [];
@@ -160,9 +223,12 @@ export async function pickPack(Y, log, cache = null, rosters = null) {
     tx.push(...got); if (s < Y && got.length > 200) { C.s[s] = got; fresh++ } }
   if (fresh && cache) try { await cache.put(C) } catch { }
   if (tx.length < 500) { log(`nfl picks: only ${tx.length} transactions from ESPN — skipped`); return null }
-  let trades = pkTrades(tx), more = [];
-  if (rosters) try { const R = [await rosters(Y - 1), await rosters(Y)], C = pkRosterCheck(trades.filter(r => r[0] >= `${Y}-03-01`), R); more = C.turn; if (more.length) trades = pkTrades(tx, more);
-    log(`nfl picks: this season's trades against the rosters: turned round ${more.map(m => `${m[1]} ${m[3]}→${m[4]}`).join(", ") || "none"} · still at the club that sent him, look these up: ${C.stay.join(", ") || "none"}`) } catch (e) { log("nfl picks: rosters not read (" + e.message + ")") }
+  tx.push(...pkHandTx());
+  let trades = pkTrades(tx), more = []; const from = `${Y}-03-01`;
+  if (rosters) try { const R = [await rosters(Y - 1), await rosters(Y)], C = pkRosterCheck(trades.filter(r => r[0] >= from), R); more = [...C.turn, ...C.hold]; if (more.length) trades = pkTrades(tx, more);
+    log(`nfl picks: this season's trades against the rosters: turned round ${C.turn.map(m => `${m[1]} ${m[3]}→${m[4]}`).join(", ") || "none"} · still at the club that sent him, look these up: ${C.stay.join(", ") || "none"} · held off the file until then: ${C.hold.map(m => m[1]).join(", ") || "none"}`);
+    const U = pkUnsaid(R, tx, trades, from), Z = pkUnread(tx, trades, from);
+    log(`nfl picks: changed clubs on the rosters with no line anywhere, ${U.length}: ${U.slice(0, 40).map(u => `${u[0]} ${u[1]} ${u[2]}→${u[3]}`).join(", ") || "none"}`); log(`nfl picks: trade lines not read, ${Z.length}: ${Z.slice(0, 8).join(" | ") || "none"}`) } catch (e) { log("nfl picks: rosters not read (" + e.message + ")") }
   const { own, log: moved } = pkOwners(tx.filter(t => +String(t.d).slice(0, 4) >= Y - 3), lo, hi, more);
   log(`nfl picks: ${tx.length} transactions, ${moved.length} pick moves (${lo}–${hi})`);
   return { lo, hi, cols: ["year", "round", "original"], own, moved, movedCols: ["date", "year", "round", "original", "from", "to"], trades, tradeCols: ["date", "team", "partner", "gave", "got"], at: Date.now() };

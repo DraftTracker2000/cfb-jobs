@@ -21,6 +21,8 @@ import { etDate } from "./cbbgdate.mjs";
 import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
 /* a game's day in Eastern time (Dec 15, data audit #66): CBBD's start time is UTC, so a tip at 7 pm or later was filed a day late — the days of rest, the
    AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
+/* points in the paint or on the break can't be more than the team scored (Dec 22, BB-4: the feed had 854 on the break in a 55-point game): then the number isn't known */
+export const partOf = (v, P) => v == null || (P && P.total != null && v > P.total) ? null : v;
 export const etDay = d => etDate(d) || String(d || "").slice(0, 10);
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
 const r3 = x => x == null || !isFinite(x) ? null : Math.round(x * 1000) / 1000;
@@ -306,7 +308,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
       const u = t.teamStats || {}, o = t.opponentStats || {};
       (LG.teams[t.teamId] = LG.teams[t.teamId] || []).push([t.gameId, etD(t.startDate), t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, (u.points || {}).total ?? null, (o.points || {}).total ?? null, r1(t.pace), r1(u.rating), r1(o.rating),
         (u.fieldGoals || {}).made, (u.fieldGoals || {}).attempted, (u.threePointFieldGoals || {}).made, (u.threePointFieldGoals || {}).attempted, (u.freeThrows || {}).made, (u.freeThrows || {}).attempted,
-        (u.rebounds || {}).offensive, (u.rebounds || {}).total, u.assists, (u.turnovers || {}).total ?? u.turnovers, u.steals, u.blocks, ((u.points || {}).inPaint) ?? null, ((u.points || {}).fastBreak) ?? null, (o.rebounds || {}).total, (o.turnovers || {}).total ?? o.turnovers]);
+        (u.rebounds || {}).offensive, (u.rebounds || {}).total, u.assists, (u.turnovers || {}).total ?? u.turnovers, u.steals, u.blocks, partOf((u.points || {}).inPaint, u.points), partOf((u.points || {}).fastBreak, u.points), (o.rebounds || {}).total, (o.turnovers || {}).total ?? o.turnovers]);
     }
     for (const [a, b] of recent(ranges(S, 7))) for (const t of await cb("/games/players", { season: S, startDateRange: a, endDateRange: b }))
       for (const p of t.players || []) { if (!p.minutes) continue; if (p.name) (LG.names = LG.names || {})[p.athleteId] = p.name;

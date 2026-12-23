@@ -38,6 +38,28 @@ const BAT = [...HIT, over("HR", "R"), over("IBB", "BB", ["BB"]), over("GDP", "AB
 const PIT = [over("ER", "R"), over("GS", "G"), over("CG", "GS"), over("SHO", "CG"), over("HR", "H"), over("IBB", "BB", ["BB"]), over("SO", "BF", ["BF"]), over("EROUTS", "OUTS"), ["W+L > G", ["W", "L", "G"], g => g("W") + g("L") > g("G"), []], ["GS+GF > G", ["GS", "GF", "G"], g => g("GS") + g("GF") > g("G"), []], ["EROUTS < OUTS with nothing missing", ["EROUTS", "OUTS"], g => g("EROUTS") < g("OUTS"), ["ER"]], ...below0(["G", "GS", "CG", "SHO", "GF", "W", "L", "SV", "OUTS", "BF", "H", "R", "ER", "EROUTS", "HR", "BB", "IBB", "SO"])];
 const SIDE = [...HIT, ["AB+BB+HBP > PA", ["AB", "BB", "HBP", "PA"], g => g("AB") + g("BB") + g("HBP") > g("PA"), []], ["directions > PA", ["pull", "mid", "oppo", "PA"], g => g("pull") + g("mid") + g("oppo") > g("PA")]];
 const ZHR = ["LL", "LF", "LC", "CF", "RC", "RF", "RL"].map(z => "HR " + z);
+/* ── football and basketball (the Data Fixer) ── their packs leave a number they don't know empty, so a line only reads a row where all its numbers are there */
+const num = (g, ...K) => K.every(k => typeof g(k) === "number" && isFinite(g(k)));
+const more = (a, b) => [`${a} > ${b}`, [a, b], g => num(g, a, b) && g(a) > g(b), []], most = (k, n, what) => [what || `${k} over ${n}`, [k], g => num(g, k) && g(k) > n, []];
+/* rows under a path, "*" any key: at(["s", "*", "K", "*"], o => o.kCols, …) reads s[year].K[kicker]; one row there, or a list of them */
+export const at = (path, colsOf, label = []) => function* (o) { const cols = colsOf(o) || []; const walk = function* (x, i, who) { if (x == null) return;
+  if (i < path.length) { if (path[i] === "*") { for (const k of Object.keys(x)) yield* walk(x[k], i + 1, [...who, k]) } else yield* walk(x[path[i]], i + 1, who); return }
+  if (!Array.isArray(x)) return; for (const r of Array.isArray(x[0]) ? x : [x]) { const get = getter(cols, r); yield { who: [...who, ...label.map(get)].filter(z => z != null).join(" "), get, gaps: null, cols } } }; yield* walk(o, 0, []) };
+const FB = [more("cmp", "att"), ["cmp+int > att", ["cmp", "int", "att"], g => num(g, "cmp", "int", "att") && g("cmp") + g("int") > g("att"), []], more("ptd", "cmp"), more("snp", "tsnp"), most("fum", 9), ...below0(["cmp", "att", "ptd", "int", "sk", "car", "rtd", "tgt", "rec", "td", "fl", "fum"])];
+const KB = ["u40", "40", "50", "55", "60"], KICK = [more("fgM", "fgA"), more("xpM", "xpA"), ...KB.map(b => more(b + "M", b + "A")), ...["wind", "cold", "wet", "q4", "clu"].map(b => more(b + "M", b + "A")), more("blocked", "fgA"), more("koTB", "ko"),
+  ["made by distance > made", ["u40M", "40M", "50M", "fgM"], g => num(g, "u40M", "40M", "50M", "fgM") && g("u40M") + g("40M") + g("50M") > g("fgM"), []], most("long", 76), most("games", 21), ...below0(["fgM", "fgA", "xpM", "xpA", "ko", "koTB"])];
+const PUNT = [more("in10", "in20"), more("in5", "in10"), more("in20", "punts"), more("tb", "punts"), more("blocked", "punts"), more("returned", "punts"), most("games", 21), ...below0(["punts", "gross", "in20", "tb", "blocked"])];
+const SHOT = [more("fgm", "fga"), more("tpm", "tpa"), more("ftm", "fta"), more("tpm", "fgm"), more("tpa", "fga"), ...below0(["pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta"])];
+/* a box score with a typo in it (points that aren't its shots added up: 17 of 17,940 college team rows) mustn't hold a whole file back; one row in a hundred is a column out of place */
+const adds = rows => function* (o) { let n = 0, off = 0, eg = ""; for (const { who, get: g } of rows(o)) { if (!num(g, "pts", "fgm", "tpm", "ftm")) continue; n++; if (Math.abs(g("pts") - 2 * g("fgm") - g("tpm") - g("ftm")) > .5) { off++; eg = eg || who } } yield { who: `${off} of ${n} rows${eg ? ", the first " + eg : ""}`, get: k => k === "n" ? n : off, gaps: null, cols: ["off", "n"] } };
+const ADD = [["points aren't the shots added up, in more than one row in a hundred", ["off", "n"], g => g("off") >= 5 && g("off") > g("n") / 100, []]];
+const CKC = ["name", "key", "team", "conf", "year", "a1", "a2", "a3", "m1", "m2", "m3", "pbpLong", "over", "xpA", "xpM", "fgA", "fgM", "long", "a4q", "m4q", "aClose", "mClose", "a1h", "m1h", "aIn", "mIn"];
+/* (a touchdown with no carry or catch is real: a lateral) a college game log: { "gm_2026_Alabama": { d: { logs: { man: { game: { opp, wk, "passing_C/ATT": "18/27", … } } } } } } — the numbers are text, some of them two in one */
+const CFL = { cmp: ["passing_C/ATT", 0, "passing_COMPLETIONS"], att: ["passing_C/ATT", 1, "passing_ATT"], ptd: ["passing_TD"], int: ["passing_INT"], car: ["rushing_CAR"], rtd: ["rushing_TD"], rec: ["receiving_REC"], rectd: ["receiving_TD"], fgM: ["kicking_FG", 0], fgA: ["kicking_FG", 1], xpM: ["kicking_XP", 0], xpA: ["kicking_XP", 1], solo: ["defensive_SOLO"], tot: ["defensive_TOT"], sacks: ["defensive_SACKS"] }, CFC = Object.keys(CFL);
+const cfbLogs = function* (o) { for (const k of Object.keys(o)) { if (!/^gm_/.test(k)) continue; const L = ((o[k] || {}).d || {}).logs || {}; for (const id in L) for (const gm in L[id]) { const r = L[id][gm]; if (!r || typeof r !== "object") continue;
+  const val = c => { const [key, i, alt] = CFL[c], v = r[key]; if (v == null) return alt && r[alt] != null ? +r[alt] : null; if (i == null) return +v; const p = String(v).split("/"); return p.length === 2 ? +p[i] : null }; yield { who: `${k.slice(3)} ${id} week ${r.wk} ${r.opp}`, get: val, gaps: null, cols: CFC } } } };
+const SLP = ["snp", "tsnp", "dsnp", "tdsnp"];
+const CARC = ["season", "team", "g", "gs", "min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta"];
 export const LINES = [
   { pack: /_mlb-bat$/, rows: table("p", "c"), cant: [...BAT, ["more than 165 games", ["G"], g => g("G") > 165]] },   /* the most anyone has played is 165 (Maury Wills, 1962, three tiebreakers) */
   { pack: /_mlb-pit$/, rows: table("p", "c"), cant: [...PIT, ["more than 165 games", ["G"], g => g("G") > 165]] },
@@ -50,8 +72,28 @@ export const LINES = [
   { pack: /_mlb-parks$/, rows: single("p", "c"), cant: [over("first", "last")] },
 
   /* ── football, college and pro (the Data Fixer) ── */
+  { pack: /_nfl-logs-\d{4}$/, rows: table("p", "cols", ["week", "opp"]), cant: FB },
+  /* 2003–08 have no targets (0 = not known: 21,498 games), nor do the three games of 1999 and 2000 the play-by-play is missing (41); every season since 2009 has them all */
+  { pack: /_nfl-logs-(2009|20[1-9]\d)$/, rows: table("p", "cols", ["week", "opp"]), cant: [more("rec", "tgt")] }, { pack: /_nfl-logs-(1999|200[0-2])$/, rows: table("p", "cols", ["week", "opp"]), cant: [["rec > tgt", ["rec", "tgt"], g => g("tgt") > 0 && g("rec") > g("tgt"), []]] },
+  { pack: /_nfl-def-\d{4}$/, rows: table("p", "cols", ["week", "opp"]), cant: [most("sk", 9), most("int", 6), ...below0(["solo", "ast", "tfl", "sk", "qbh", "int", "pd", "ff", "td", "fr"])] },
+  { pack: /_nfl-kick(-now)?$/, rows: at(["s", "*", "K", "*"], o => o.kCols, ["name"]), cant: KICK }, { pack: /_nfl-kick(-now)?$/, rows: at(["s", "*", "P", "*"], o => o.pCols, ["name"]), cant: PUNT },
+  { pack: /_nfl-d?players$/, rows: at(["p", "*"], o => o.cols, ["name"]), cant: [more("rookie", "last"), most("pick", 500), most("ht", 85), most("wt", 500), ["drafted before he was 18", ["born", "draftYear"], g => !!g("born") && num(g, "draftYear") && g("draftYear") - +String(g("born")).slice(0, 4) < 18, []]] },
+  { pack: /_ckick$/, rows: at(["rows"], () => CKC, ["name", "team", "year"]), cant: [more("m1", "a1"), more("m2", "a2"), more("m3", "a3"), more("fgM", "fgA"), more("xpM", "xpA"), more("m4q", "a4q"), more("mClose", "aClose"), more("m1h", "a1h"), more("mIn", "aIn"), most("long", 70)] },
+  { pack: /_(acc|american-athletic|big-12|big-east|big-ten|conference-usa|fbs-independents|mid-american|mountain-west|pac-10|pac-12|sec|sun-belt|western-athletic)$/, rows: cfbLogs, cant: [more("cmp", "att"), ["cmp+int > att", ["cmp", "int", "att"], g => num(g, "cmp", "int", "att") && g("cmp") + g("int") > g("att"), []], more("ptd", "cmp"), more("fgM", "fgA"), more("xpM", "xpA"), more("solo", "tot"), ...below0(["cmp", "att", "ptd", "int", "car", "rtd", "rec", "rectd", "solo", "tot", "sacks"])] },
+  { pack: /_slpsnaps$/, rows: at(["wk", "*", "*"], () => SLP), cant: [more("snp", "tsnp"), more("dsnp", "tdsnp"), ...below0(SLP)] },
+  { pack: /_nfl-picks$/, rows: function* (o) { const n = {}; for (const t in o.own || {}) for (const p of o.own[t]) { const k = p.join(" "); (n[k] = n[k] || []).push(t) } const T = Object.keys(o.own || {}); for (let y = o.lo; y <= o.hi; y++) for (let r = 1; r <= 7; r++) for (const t of T) { const L = n[`${y} ${r} ${t}`] || []; yield { who: `${t}'s ${y} round ${r}${L.length ? " (" + L.join(", ") + ")" : ""}`, get: () => L.length, gaps: null, cols: ["owners"] } } },
+    cant: [["a pick with no owner, or two", ["owners"], g => g("owners") !== 1, []]] },
 
   /* ── basketball, college and pro (the Data Fixer) ── */
+  { pack: /_cbb-logs$/, rows: at(["players", "*"], o => o.cols && o.cols.player, ["date", "opp"]), cant: [...SHOT, more("orb", "reb"), most("min", 75), most("pf", 7)] },
+  { pack: /_cbb-logs$/, rows: adds(at(["players", "*"], o => o.cols && o.cols.player, ["date", "opp"])), cant: ADD }, { pack: /_cbb-logs$/, rows: adds(at(["teams", "*"], o => o.cols && o.cols.team, ["date", "opp"])), cant: ADD },
+  { pack: /_cbb-nbalogs(-prev)?$/, rows: adds(table("p", "cols", ["date", "opp"])), cant: ADD }, { pack: /_cbb-nba$/, rows: adds(at(["players", "*", "seasons"], o => o.cols, ["season", "team"])), cant: ADD }, { pack: /_cbb-careers$/, rows: adds(at(["*"], () => CARC, ["season"])), cant: ADD },
+  { pack: /_cbb-nbateamhist$/, rows: at(["s", "*", "*"], o => o.cols, ["abbr"]), cant: [["more than 82 games", ["w", "l"], g => num(g, "w", "l") && g("w") + g("l") > 82, []], most("playoffW", 16), most("playoffL", 12), ...below0(["w", "l", "playoffW", "playoffL"])] },
+  { pack: /_cbb-logs$/, rows: at(["teams", "*"], o => o.cols && o.cols.team, ["date", "opp"]), cant: [...SHOT, more("orb", "reb"), more("paint", "pts"), more("fastbreak", "pts")] },
+  { pack: /_cbb-nbalogs(-prev)?$/, rows: table("p", "cols", ["date", "opp"]), cant: [...SHOT, more("oreb", "reb"), most("min", 70)] },
+  { pack: /_cbb-nba$/, rows: at(["players", "*", "seasons"], o => o.cols, ["season", "team"]), cant: [...SHOT, more("gs", "gp"), most("gp", 88)] },
+  { pack: /_cbb-nba$/, rows: at(["players", "*", "car"], o => o.carCols, ["season", "team"]), cant: [...SHOT, more("gs", "g"), most("g", 45)] },
+  { pack: /_cbb-careers$/, rows: at(["*"], () => CARC, ["season"]), cant: [...SHOT, more("gs", "g"), most("g", 45)] },
 ];
 
 /* ── the check ── one pack against its lines → { rows, bad: [[line, how many, [first few]]], warn: [] } */

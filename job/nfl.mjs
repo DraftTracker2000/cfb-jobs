@@ -168,13 +168,13 @@ export async function players(log, S) {
       num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, last, o.latest_team || null, o.status || null, o.college_name || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, o.birth_date || null]);
     if (last != null && last < FIRST) return;
-    if (DGRP(o.position)) { def[o.gsis_id] = [o.display_name, o.position, o.college_name || null, o.birth_date || null, num(o.height), num(o.weight),
+    if (DGRP(o.position)) { def[o.gsis_id] = [o.display_name, o.position, o.college_name || null, o.birth_date || null, num(o.height), wtOf(o.weight),
       num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, last != null && last >= new Date().getFullYear() - 2 ? o.headshot || null : null, RJ[o.gsis_id] ?? fileJersey(o, last)]; return }   // photos only for current players (keeps the file small)
     /* current offensive linemen: birthday and draft slot (Oct 1: the NFL trade machine ages every player) */
     if (/^(OL|OT|OG|C|G|T|LT|LG|RG|RT|IOL)$/i.test(o.position || "") && last != null && last >= new Date().getFullYear() - 1) { ol[o.gsis_id] = [o.birth_date || null, num(o.draft_year), num(o.draft_round), pk, o.display_name || null, last, (o.position || "").toUpperCase()]; return }   // name/last/pos added Oct 7 (free-agent linemen in Be the GM)
     if (!SKILL.has((o.position || "").toUpperCase())) return;
-    out[o.gsis_id] = [o.display_name, o.position === "HB" ? "RB" : o.position, o.college_name || null, o.birth_date || null, num(o.height), num(o.weight),
+    out[o.gsis_id] = [o.display_name, o.position === "HB" ? "RB" : o.position, o.college_name || null, o.birth_date || null, num(o.height), wtOf(o.weight),
       num(o.draft_year), num(o.draft_round), pk, o.draft_team || null, num(o.rookie_season), last, o.latest_team || null, o.status || null,
       o.espn_id ? String(Math.round(+o.espn_id)) : null, o.headshot || null, RJ[o.gsis_id] ?? fileJersey(o, last)];
   });
@@ -203,6 +203,10 @@ const BON_N = 10;   // the play-by-play ones: ptd40 … rec40
 const OPQ_COLS = ["rush in 5", "rush 6-10", "rush 11-20", "rush 21-50", "rush 51+", "tgt behind LOS", "tgt 0-9 air", "tgt 10-19 air", "tgt 20+ air", "tgt red zone", "tgt end zone", "rush competitive", "tgt competitive", "opp 3rd/4th down"];
 let SLP_IDS = null;const SNAP_ESPN = {}, SNAP_NAME = {}, SNAP_ALL = new Set();
 const snapKey = (n, p) => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "") + "|" + ({ FB: "RB", HB: "RB" }[String(p || "").toUpperCase()] || String(p || "").toUpperCase());
+/* a weight over 500 pounds is a typo in the source, so it is left empty (Dec 22, BB-4: Elijah Jones, Seattle 2022, was 1794; the heaviest real one is 449) */
+export const wtOf = v => { const w = num(v); return w > 500 ? null : w };
+/* a team can't have had fewer snaps than one of its men (Dec 22, BB-4: 8 of the last two seasons' games were 1 to 3 short): his own count is the least it had */
+export const snapFit = x => { for (const i of [0, 2]) if (x[i] != null && x[i + 1] != null && x[i] > x[i + 1]) x[i + 1] = x[i]; return x };
 /* Oct 26 (the owner: "snap counts won't change during the week on wednesday and thursday"): a finished week is read once and kept
    (pYYYY_slpsnaps); the latest week is read again only on Monday, Tuesday and Friday (after Sunday, Monday and Thursday games); on the other
    days a run reads nothing from Sleeper and uses the kept weeks */
@@ -240,6 +244,7 @@ async function sleeperSnaps(S, log) {
       if (!n) break; prev.wk[w] = M; last = w;
       await new Promise(z => setTimeout(z, 250));   // gentle on Sleeper's API
     }
+    for (const w in prev.wk) for (const g in prev.wk[w]) snapFit(prev.wk[w][g]);
     for (const w in prev.wk) if (+w < last) prev.fin[w] = 1;   // a week with a later week behind it is final
     if (!quiet && SNAP_PUT) await SNAP_PUT(`p${S}_slpsnaps`, prev).catch(() => {});
     const out = {}; let n = 0; for (const [w, M] of Object.entries(prev.wk)) for (const g in M) { (out[g] = out[g] || {})[w] = M[g]; n++ }

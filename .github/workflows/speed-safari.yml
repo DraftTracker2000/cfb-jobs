@@ -9,7 +9,7 @@ on:
         description: "memory = what a part costs (job/safaritest.mjs); open = how soon a fresh open shows Pick a league (job/safariopen.mjs, Dec 22); parts = what the tab is holding, kind by kind (job/safariparts.mjs, Dec 22); leak = does the map leave a copy behind each time, no test tool attached (job/safarileak.mjs, Dec 22)"
         default: "memory"
         type: choice
-        options: ["memory", "open", "parts", "leak", "wire", "squeeze", "before-after", "place"]
+        options: ["memory", "open", "parts", "leak", "wire", "squeeze", "before-after", "place", "pace"]
       sites:
         default: "both"
         type: choice
@@ -47,6 +47,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: ${{ fromJSON(github.event.inputs.browsers == 'both' && '["webkit","chromium"]' || '["webkit"]') }}
+        machine: ${{ fromJSON(github.event.inputs.test == 'pace' && '[1,2,3,4,5,6]' || '[1]') }}   # pace: the same thing on six machines at once
         site: ${{ fromJSON(github.event.inputs.sites == 'football' && '["football"]' || github.event.inputs.sites == 'basketball' && '["basketball"]' || '["football","basketball"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -70,4 +71,4 @@ jobs:
           BB_PAGES: ${{ github.event.inputs.bbpages }}
           SQUEEZE: ${{ github.event.inputs.test == 'squeeze' && '1' || github.event.inputs.test == 'before-after' && 'both' || '' }}
           WALK: ${{ github.event.inputs.walk == 'yes' && '1' || '' }}
-        run: set -o pipefail; node ${{ (github.event.inputs.test == 'open' || github.event.inputs.test == 'squeeze' || github.event.inputs.test == 'before-after') && 'job/safariopen.mjs' || github.event.inputs.test == 'parts' && 'job/safariparts.mjs' || github.event.inputs.test == 'leak' && 'job/safarileak.mjs' || github.event.inputs.test == 'wire' && 'job/wire.mjs' || github.event.inputs.test == 'place' && 'job/safariplace.mjs' || 'job/safaritest.mjs' }} | tee out.txt
+        run: set -o pipefail; node ${{ (github.event.inputs.test == 'open' || github.event.inputs.test == 'squeeze' || github.event.inputs.test == 'before-after') && 'job/safariopen.mjs' || github.event.inputs.test == 'parts' && 'job/safariparts.mjs' || github.event.inputs.test == 'leak' && 'job/safarileak.mjs' || github.event.inputs.test == 'wire' && 'job/wire.mjs' || github.event.inputs.test == 'place' && 'job/safariplace.mjs' || github.event.inputs.test == 'pace' && 'job/safaripace.mjs' || 'job/safaritest.mjs' }} | tee out.txt

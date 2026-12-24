@@ -9,12 +9,19 @@ import { gzipSync } from "node:zlib";
 
 /* hunt 80 (Nov 19 — the owner, 5:04 pm: "1 & 2 you have the go ahead to do both"): walking forward — each season's rules picked from the seasons
    before only — these held; hit = how they did in the seasons after they were picked (h = won, lost). Yards a pass → other side covers went 21–23 and came off. */
+/* Dec 23 (the owner's picks: "Power vs power only", "Take both off"; docs/research/unders-dec23/CLOSER.md): the unders on points, yards a carry, yards a pass and a newly ranked team run only
+   between two power programs from here on: 236–163 (59.1%) since 2014, one losing season of thirteen, against 47–58 in every other game since 2024. The 4th-quarter team total under is done.
+   They're new rows (…-pow-…), so weeks already saved keep the old ones and their count (rule 17). end: the last week an angle picks for · from: the first; no earlier week is filled */
+const LAST = [2026, 15], NEXT = [2026, 16], POW_H = [236, 163], POW_HIT = 59.1, wkIn = (A, g) => { const n = g.season * 100 + g.week; return (!A.end || n <= A.end[0] * 100 + A.end[1]) && (!A.from || n >= A.from[0] * 100 + A.from[1]) };
 const TESTED = [
   { k: "give", bet: "ats-me", hit: 61.7, h: [82, 51], lab: "Ball security" },
   { k: "give", bet: "tt-over", hit: 58.7, h: [61, 43], lab: "Ball security" },
-  { k: "ypc", bet: "tot-under", hit: 54.8, h: [57, 47], lab: "Yards a carry" },
-  { k: "pf", bet: "tot-under", hit: 54.3, h: [57, 48], lab: "Points" },
-  { k: "ypa", bet: "tot-under", hit: 54.1, h: [73, 62], lab: "Yards a pass" },
+  { k: "ypc", bet: "tot-under", hit: 54.8, h: [57, 47], lab: "Yards a carry", end: LAST },
+  { k: "ypc", id: "ypc-pow-tot-under", bet: "tot-under", hit: POW_HIT, h: POW_H, lab: "Yards a carry", pow: true, from: NEXT },
+  { k: "pf", bet: "tot-under", hit: 54.3, h: [57, 48], lab: "Points", end: LAST },
+  { k: "pf", id: "pf-pow-tot-under", bet: "tot-under", hit: POW_HIT, h: POW_H, lab: "Points", pow: true, from: NEXT },
+  { k: "ypa", bet: "tot-under", hit: 54.1, h: [73, 62], lab: "Yards a pass", end: LAST },
+  { k: "ypa", id: "ypa-pow-tot-under", bet: "tot-under", hit: POW_HIT, h: POW_H, lab: "Yards a pass", pow: true, from: NEXT },
   /* hunt 81 (Nov 28 — the owner, 10:41 am: "sure add it"; docs/research/pattern-hunt-81.md): the week's biggest success-rate mismatch (that
      offense vs the other defense) → bet against that team. Forward 58–45 in 7 seasons; power vs power 28–22, the rest 22–17. Counts from the
      week it was added (rule 17): weeks already saved keep what they had. */
@@ -22,7 +29,7 @@ const TESTED = [
   /* hunt 81, walked forward inside the Group of 5 (Nov 28 — the owner, 10:52 am: "Add both, G5 games only"): among Group of 5 vs Group of 5
      games only, the week's biggest 4th-quarter-points mismatch (that offense vs the other defense) → under. Forward inside the Group of 5:
      its team total under 61–44 (7 seasons), the game under 78–57 (9 seasons). */
-  { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true, add: [2026, 13] },
+  { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true, add: [2026, 13], end: LAST },
   { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true, add: [2026, 13] }];
 /* hunt 82 (Nov 28 — the owner, 12:29 pm: "we should definitely exhaust all areas of angles"; 12:4x pm picks; docs/research/pattern-hunt-82.md):
    spots from the schedule — every game in the spot gets the bet, not just the week's biggest. Forward records (walk forward, by tier):
@@ -34,14 +41,15 @@ const TESTED = [
 const SPOTS = [
   { k: "alt-ats-me", hit: 60.5, h: [92, 60], lab: "Altitude", add: [2026, 13] },
   { k: "l10-tot-under", hit: 59.0, h: [108, 75], lab: "After a big upset loss", add: [2026, 13] },
-  { k: "nrk-tot-under", hit: 55.9, h: [104, 82], lab: "Newly ranked", add: [2026, 13] },
+  { k: "nrk-tot-under", hit: 55.9, h: [104, 82], lab: "Newly ranked", add: [2026, 13], end: LAST },
+  { k: "nrk-pow-tot-under", hit: POW_HIT, h: POW_H, lab: "Newly ranked", from: NEXT },
   { k: "riv-ats-fav", hit: 56.3, h: [165, 128], lab: "Rivalry", add: [2026, 13] },
   { k: "tease-leg", hit: 79.9, h: [107, 27], lab: "Teaser leg", need: 72.4, add: [2026, 13] }];
 /* add: [season, week] an angle went on the board. (Nov 28 — the owner, 11:15 am: "go live with the college stuff now … include what the record
    would be this season on what the computer pulls thanks to the algo like you did nfl") Its earlier weeks that season are worked out once, blind
    (each week from the games before it, by this same picker), and marked bf (CLAUDE.md rule 17); the angles already saved in a week are never
    touched — only the new angle's pick is added. */
-const ADDK = Object.fromEntries([...TESTED.filter(A => A.add).map(A => [A.k + "-" + A.bet, A.add]), ...SPOTS.map(A => [A.k, A.add])]);
+const ADDK = Object.fromEntries([...TESTED.filter(A => A.add).map(A => [A.k + "-" + A.bet, A.add]), ...SPOTS.filter(A => A.add).map(A => [A.k, A.add])]);
 /* power programs (CLAUDE.md rule 15; the 2026 Pac-12 stays with the rest — the owner, Nov 27) */
 const POWER = new Set(["SEC", "Big Ten", "ACC", "Big 12"]);
 const isPow = (conf, team, y) => team === "Notre Dame" || POWER.has(conf) || ((conf === "Pac-12" || conf === "Pac-10") && y <= 2023) || (conf === "Big East" && y <= 2012);
@@ -101,13 +109,13 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   const pickSpots = WK => { const out = [];
     for (const g of WK) { const ln = lines[g.id]; if (!ln) continue; const hp = isPow(g.hc, g.home, g.season), ap = isPow(g.ac, g.away, g.season), pvp = hp && ap;
       const spH = -ln.sp;   // expected home margin
-      const S = A => SPOTS.find(x => x.k === A), push = (A, o) => out.push({ k: A.k, lab: A.lab, gid: g.id, hit: A.hit, h: A.h, ...(A.need ? { need: A.need } : {}), ...o });
+      const S = A => SPOTS.find(x => x.k === A), push = (A, o) => wkIn(A, g) && out.push({ k: A.k, lab: A.lab, gid: g.id, hit: A.hit, h: A.h, ...(A.need ? { need: A.need } : {}), ...o });
       if (!g.neutral && VEN[g.venue] >= 1219 && HOMEL[g.away] != null && HOMEL[g.away] < 600)
         push(S("alt-ats-me"), { team: g.home, opp: g.away, bet: { t: "ats", side: g.home, line: r2(-spH) }, why: `${g.home} at ${Math.round(VEN[g.venue] * 3.281).toLocaleString()} ft · ${g.away} plays at ${Math.round(HOMEL[g.away] * 3.281).toLocaleString()} ft` });
       if (pvp && ln.ou != null) for (const [t, o] of [[g.home, g.away], [g.away, g.home]]) { const p = prevG(t, g); if (!p || !lines[p.id]) continue; const pe = p.home === t ? -lines[p.id].sp : lines[p.id].sp, pm = p.home === t ? p.hs - p.as : p.as - p.hs;
         if (pe >= 10 && pm < 0) { push(S("l10-tot-under"), { team: t, opp: o, bet: { t: "tot", dir: "under", line: r2(ln.ou) }, why: `${t} lost as a ${Math.round(pe * 2) / 2}-point favorite last time out` }); break } }
       if (ln.ou != null && g.week > 1) for (const [t, o] of [[g.home, g.away], [g.away, g.home]]) if (ranked(g.week, t) && !ranked(g.week - 1, t)) {
-        push(S("nrk-tot-under"), { team: t, opp: o, bet: { t: "tot", dir: "under", line: r2(ln.ou) }, why: `${t} just entered the AP poll at No. ${AP[g.week + "|" + t]}` }); break }
+        const o1 = { team: t, opp: o, bet: { t: "tot", dir: "under", line: r2(ln.ou) }, why: `${t} just entered the AP poll at No. ${AP[g.week + "|" + t]}` }; push(S("nrk-tot-under"), o1); if (pvp) push(S("nrk-pow-tot-under"), o1); break }
       if (pvp && !g.neutral && RIV.has([g.home, g.away].sort().join("|")) && spH <= -0.5)
         push(S("riv-ats-fav"), { team: g.away, opp: g.home, bet: { t: "ats", side: g.away, line: r2(-(-spH)) }, why: `Rivalry game · ${g.home} a home underdog` });
       if (pvp && !g.neutral && spH >= 1.5 && spH <= 2.5)
@@ -123,10 +131,11 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
     for (const m in M) { const sg = M[m], a = z(S5.map(s => s.L["o_" + m] == null ? null : sg * s.L["o_" + m])), b = z(S5.map(s => s.O["d_" + m] == null ? null : sg * s.O["d_" + m]));
       S5.forEach((s, i) => { s["m5_" + m] = a[i] == null || b[i] == null ? null : a[i] + b[i] }) }
     const team = [];
-    for (const A of TESTED) { const mk = (A.g5 ? "m5_" : "mo_") + A.k, s = (A.g5 ? S5 : S).filter(x => x[mk] != null).sort((a, b) => b[mk] - a[mk])[0]; if (!s) continue;
+    for (const A of TESTED) { const mk = (A.g5 ? "m5_" : "mo_") + A.k, s = (A.g5 ? S5 : S).filter(x => x[mk] != null).sort((a, b) => b[mk] - a[mk])[0]; if (!s || !wkIn(A, s.g)) continue;
+      if (A.pow && !(isPow(s.g.hc, s.g.home, s.g.season) && isPow(s.g.ac, s.g.away, s.g.season))) continue;   /* the week's biggest, as tested: when it isn't two power programs, there's no pick */
       if ((A.bet === "tot-under" || A.bet === "tt-over" || A.bet === "tt-under") && s.ou == null) continue;
       const bet = A.bet === "ats-me" ? { t: "ats", side: s.t, line: r2(-s.sp) } : A.bet === "ats-other" ? { t: "ats", side: s.o, line: r2(s.sp) } : A.bet === "tot-under" ? { t: "tot", dir: "under", line: r2(s.ou) } : { t: "tt", side: s.t, dir: A.bet === "tt-under" ? "under" : "over", line: Math.round(s.imp * 2) / 2 };
-      team.push({ k: A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: s.t, opp: s.o, bet, why: why(A.k, s), hit: A.hit, h: A.h }) }
+      team.push({ k: A.id || A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: s.t, opp: s.o, bet, why: why(A.k, s), hit: A.hit, h: A.h }) }
     team.push(...pickSpots(WK));
     return { team, S } };
   const WK = week == null ? [] : G.filter(g => g.season === season && g.week === week && g.hs == null && lines[g.id]);

@@ -149,7 +149,7 @@ export async function buildNbaStats({ getPack, putPack, packStatus, log, curNba,
   log(`nbastats: lineups for ${Object.keys(K.s).filter(y => K.s[y].lu).join(", ")} · coaches for ${Object.keys(K.coach).length} teams · injury reports for ${K.inj ? Object.keys(K.inj).length : 0} players`);
   /* NBA head coaches season by season from their Wikipedia record tables (job/cbbnbacoach.mjs, Oct 13): everyone in the coaches list,
      plus college head coaches with an NBA stop on their Wikipedia list (Michael Malone, Rick Pitino …) */
-  try { const names = {}; for (const [t, L] of Object.entries(K.coach || {})) for (const [y, nm] of L) { const o = names[nm] = names[nm] || { list: [], cur: false }; if (!o.list.includes(t)) o.list.push(t); if (y >= curNba) o.cur = true }
+  try { const names = {}; for (const [t, L] of Object.entries(K.coach || {})) for (const [y, nm] of L) { const o = names[nm] = names[nm] || { list: [], cur: false }; if (!o.list.includes(t)) o.list.push(t); ((o.yrs = o.yrs || {})[t] = o.yrs[t] || []).push(y); if (y >= curNba) o.cur = true }
     for (const y of [curNba, curNba - 1, curNba + 1]) { const CP = await getPack(`p${y}_cbb-coaches`).catch(() => null); if (!CP || !CP.coaches) continue;
       for (const c of Object.values(CP.coaches)) { const st = (c.wiki && c.wiki.stops) || []; const nb = st.map(s => teamOf(s[1])).filter(Boolean); if (nb.length && c.nm && !names[c.nm]) names[c.nm] = { list: nb, cur: false } } break }
     await buildNbaCoaches(K, names, log, curNba); files++ } catch (e) { log("nbastats coach records: " + e.message) }
@@ -171,6 +171,7 @@ export async function buildNbaStats({ getPack, putPack, packStatus, log, curNba,
     if (changed) { await putPack("p2000_cbb-nbamu", MU); log(`nba matchups: ${changed} season(s) read · ${Object.keys(MU.s).length} on file`) } } catch (e) { log("nba matchups: " + e.message) }
   if (files) await putPack("p2000_cbb-nbastats", K);
   /* the coaches alone, for the coach pages (Dec 24): everything but the players' play types and injuries */
-  if (K && K.coach && (files || !(await getPack("p2000_cbb-nbaco").catch(() => 1)))) { const { s, inj, ...co } = K; await putPack("p2000_cbb-nbaco", co) }
+  if (K && K.coach) { const had = await getPack("p2000_cbb-nbaco").catch(() => 1); if (files || !had || had !== 1 && !had.aw) { const { s, inj, ...co } = K, C = await getPack("p2000_cbb-nbacareers").catch(() => null);
+    await putPack("p2000_cbb-nbaco", { ...co, ...(C && C.aw ? { aw: C.aw } : {}) }) } }   /* aw: every player's honors, 17 KB of the 316 in the careers file, for his page */
   return K;
 }

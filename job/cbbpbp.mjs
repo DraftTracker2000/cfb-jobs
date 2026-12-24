@@ -312,6 +312,12 @@ export function easternDays(teams, G) { const at = new Map((G || []).map(g => [S
 
 /* read a season's play-by-play day by day (only days not read before), keep the raw sums (p{S}_cbb-pbpraw, job only) and publish the
    finished numbers (p{S}_cbb-pbp) and the shot chart (p{S}_cbb-shots). shots = { addShot, blankAgg, ZONES } from job/cbb.mjs. */
+/* do a game's plays add up to its score? (Dec 24: about 20 men are 25 points or more off this season where the feed sent a game's plays twice, or left some out). Only looks and says so in the log; nothing
+   is dropped. [points the plays score, the final, plays, plays that are there twice by id, plays with a twin: the same moment, kind and shooter] or null when they agree within five points */
+export function playCheck(ps) { let pts = 0, end = 0; const ids = new Set(), at = new Set(); let same = 0, twin = 0;
+  for (const p of ps || []) { const s = p.shotInfo, k = [p.period, p.secondsRemaining, p.playType, p.teamId, s && s.shooter && s.shooter.id, p.homeScore, p.awayScore].join("|"); if (s && s.made) pts += s.range === "free_throw" || /FreeThrow/.test(p.playType || "") ? 1 : /three/i.test(s.range || "") ? 3 : 2;
+    end = Math.max(end, (p.homeScore || 0) + (p.awayScore || 0)); if (ids.has(p.id)) same++; else ids.add(p.id); if (at.has(k)) twin++; else at.add(k) }
+  return Math.abs(pts - end) <= 5 ? null : [pts, end, (ps || []).length, same, twin] }
 export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots, pool, days, ctx, summary }) {
   /* PBP_V: bump when the engine changes what it adds up — the season is then read again from the start */
   let R = full ? null : await getPack(`p${S}_cbb-pbpraw`).catch(() => null);
@@ -323,7 +329,7 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
   const finals = G.filter(g => g.season === S && g.status === "final" && !have.has(g.id));
   const dates = days || [...new Set(finals.map(g => g.startDate.slice(0, 10)))].sort();
   log(`pbp ${S}: ${dates.length} days to read`);
-  let added = 0;
+  let added = 0; const off = [];   /* games whose plays don't add up (playCheck), for the log */
   /* a time budget (Dec 4): a season read from the start stops taking new days after 70 minutes and saves what it has; the next run reads the rest
      (the job stops at 120 minutes, and an unfinished read saves nothing) */
   const t0 = Date.now(), BUDGET = 70 * 60e3; let late = 0;
@@ -336,6 +342,7 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
     for (const [gid, ps] of Object.entries(byGame)) {
       if (have.has(+gid)) continue;
       if (ctx && ctx.onGame) try { ctx.onGame(+gid, ps) } catch (e) { }   /* (Dec 3) bad beats read the same plays (job/cbbbeats.mjs) */
+      { const c = playCheck(ps); if (c && off.length < 40) off.push(`${dt} ${gid}: plays ${c[0]}, final ${c[1]}, ${c[2]} plays, ${c[3]} the same id, ${c[4]} twins`) }
       const es = ES[gid] || null;
       R.diag = R.diag || { k: [[0, 0], [0, 0], [0, 0]], sized: [0, 0] }; const r = processGame(ps, R.P, R.T, { gid: +gid, size: ctx && ctx.size, diag: R.diag, tovXY: es && es.tov }); if (!r) continue;
       if (es) { R.espnN = (R.espnN || 0) + 1; const fh = r.fouls || [0, 0];
@@ -351,6 +358,7 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
         if (p.opponent) for (const f of p.onFloor || []) if (f.team === p.opponent && f.id != null) shots.addShot((R.sh.def = R.sh.def || {})[f.id] = (R.sh.def || {})[f.id] || shots.blankAgg(), p) }
     }
   });
+  if (off.length) log(`pbp ${S}: ${off.length} new games whose plays don't add up to the score: ${off.join(" · ")}`);
   R.gameIds = [...have]; R.done = Date.now() > Date.UTC(S, 3, 20) && G.filter(g => g.season === S && g.status === "final").every(g => have.has(g.id) || !(D1.has(g.homeTeamId) || D1.has(g.awayTeamId)));
   if (!late) delete R.rebuild;
   await putPack(`p${S}_cbb-pbpraw`, R);

@@ -6,6 +6,12 @@
 const STATS = [["pts", "Points", r => r.pts], ["reb", "Rebounds", r => r.reb], ["ast", "Assists", r => r.ast], ["stl", "Steals", r => r.stl], ["blk", "Blocks", r => r.blk],
   ["tpm", "3-pointers made", r => r.tpm], ["ftm", "Free throws made", r => r.ftm], ["fgm", "Field goals made", r => r.fgm], ["orb", "Offensive rebounds", r => r.orb],
   ["gp", "Games played", r => r.g], ["gs", "Games started", r => r.gs], ["min", "Minutes", r => r.min]];
+/* two men the source keeps under one id (Dec 24): A.J. Lawson of South Carolina (the NBA's) had the guard who played for team 204 in 2017 and 2018 and team 162 in 2020 and 2021 under his, 203 games in all,
+   more than anybody can play; Larry Williams had team 14's of 2007–08. The two teams in one season give them away: of 76,764 men since 2008 only these. [the id, the teams whose seasons are the other man's, his own number] */
+const TWO_MEN = [[31449, [204, 162], 900031449], [77999, [14], 900077999]];
+export function splitMen(ALL) { const out = { ...ALL }; for (const y of Object.keys(ALL)) { const L = ALL[y] || []; if (!L.some(r => TWO_MEN.some(([id, T]) => r.id === id && T.includes(r.tm)))) continue;
+    out[y] = L.map(r => { const m = TWO_MEN.find(([id, T]) => r.id === id && T.includes(r.tm)); return m ? { ...r, id: m[2], sid: null } : r }) }
+  return out }
 export function buildCbbRecords({ ALL, TEAM, S }) {
   const tn = id => (TEAM[id] && (TEAM[id].school || TEAM[id].displayName || TEAM[id].name)) || String(id || ""), C = {}, nm = {}, act = new Set(), ys = Object.keys(ALL).map(Number).sort((a, b) => a - b);
   const SS = Object.fromEntries(STATS.map(([k]) => [k, []]));

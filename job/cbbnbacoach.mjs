@@ -20,7 +20,14 @@ const rowTeam = s => { s = String(s || "").trim(); const c = Object.keys(NBA_TEA
 const NOT_NBA = /g[ -]?league|d-league|development league|\bnbl\b|\bcba\b|college|ncaa|euro|international|overseas|australia|china|philippine|\bwnba\b|national team/i;
 /* the record table in the page's wikitext: rows with a team, a season "2013–14", then G W L */
 export function parseNbaRecord(w) {
-  const out = [], sec = w.match(/==\s*Head coaching record\s*==([\s\S]*?)(\n==[^=]|$)/i); if (!sec) return out;
+  const first = readRecord((String(w || "").match(/==\s*Head coaching record\s*==([\s\S]*?)(\n==[^=]|$)/i) || [])[1]); if (first.length) return first;
+  /* the same table under another heading (Dec 24): "NBA coaching record", "Coaching record", "Coaching statistics"; each runs to the next heading of its size */
+  const H = [...String(w || "").matchAll(/^(={2,5})\s*([^=\n]+?)\s*\1\s*$/gm)];
+  for (let i = 0; i < H.length; i++) { if (!/^(nba |career )?(head )?coach(ing)? (career )?(records?|statistics|stats|history)$/i.test(H[i][2].replace(/'{2,}/g, ""))) continue;
+    const end = H.slice(i + 1).find(h => h[1].length <= H[i][1].length), R = readRecord(w.slice(H[i].index + H[i][0].length, end ? end.index : w.length)); if (R.length) return R }
+  return first }
+function readRecord(text) {
+  const out = [], sec = [0, text]; if (!text) return out;
   const disp = s => String(s || "").replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/'{2,3}/g, "").replace(/style="[^"]*"\s*\|/g, "").trim();
   /* some pages write games-wins-losses as one template: {{GP-wins-losses-pct in table|38|44}} → "82 || 38 || 44 || pct" */
   const body = sec[1].replace(/\{\{\s*GP-wins-losses-pct in table\s*\|\s*(\d+)\s*\|\s*(\d+)[^}]*\}\}/gi, (m, a, b) => `${+a + +b} || ${a} || ${b} || pct`);
@@ -67,15 +74,25 @@ export function parseNbaStops(w, curNba) {
 async function wikiText(title) { for (let k = 0; k < 5; k++) { try { const r = await fetch("https://en.wikipedia.org/w/api.php?action=parse&redirects=1&prop=wikitext&format=json&page=" + encodeURIComponent(title), { headers: { "User-Agent": "mycfbbigboard.com data job (NBA coach records)" } });
       if (r.status === 429 || r.status >= 500) { await new Promise(z => setTimeout(z, 4000 * (k + 1))); continue } const j = await r.json(); return j.parse ? j.parse.wikitext["*"] : "" } catch { await new Promise(z => setTimeout(z, 1500)) } } return null }
 /* names: { name: [team abbreviations we have him at] } → K.coh { name: { r: [[seasonEnd, team, W, L, playoff W, playoff L, result]], at } }, K.cohMiss */
-export async function buildNbaCoaches(K, names, log, curNba) {
+/* the page's own title where the name alone opens another man or a list of men (Dec 24): Wes Unseld is the son, not the father who also coached Washington; three Jim O'Briens coached */
+const TITLES = { "Wes Unseld": "Wes Unseld Jr.", "Jim O'Brien": "Jim O'Brien (basketball, born 1952)", "Mike Dunleavy": "Mike Dunleavy Sr.", "Darko Rajakovic": "Darko Rajaković", "Igor Kokoskov": "Igor Kokoškov", "Mike Miller": "Mike Miller (basketball, born 1964)" };
+/* head coaches since 2009–10 whom NBA.com's list never names, because it was read after they had gone: the team and season each one coached in */
+export const LEFT_OUT = { "Mike Dunleavy": ["LAC", 2010], "P.J. Carlesimo": ["BKN", 2013], "Bernie Bickerstaff": ["LAL", 2013], "Scott Skiles": ["MIL", 2013], "Jim Boylan": ["MIL", 2013], "John Loyer": ["DET", 2014], "Tony Brown": ["BKN", 2016],
+  "Sam Mitchell": ["MIN", 2016], "Igor Kokoskov": ["PHX", 2019], "Mike Miller": ["NY", 2020], "Kevin Ollie": ["BKN", 2024], "Mike Dunlap": ["CHA", 2013], "Tiago Splitter": ["POR", 2026] };
+/* his table has to hold a team and a season we have him at, give or take one: a father's or a namesake's doesn't */
+export const isHim = (R, t) => !t.list.length || R.some(r => t.list.includes(r[1]) && (!t.yrs || (t.yrs[r[1]] || []).some(y => Math.abs(y - r[0]) <= 1)));
+export async function buildNbaCoaches(K, names, log, curNba, page = wikiText, pause = 700) {
+  for (const [nm, [t, y]] of Object.entries(LEFT_OUT)) { const o = names[nm] = names[nm] || { list: [], cur: false }; if (!o.list.includes(t)) o.list.push(t); if (o.yrs) (o.yrs[t] = o.yrs[t] || []).push(y); else if (o.list.length === 1) o.yrs = { [t]: [y] } }
+  /* a man not found was never looked for again (Dec 24: Rajakovic, looked up before he had a table, was still a dash after three seasons in Toronto). Everybody missing gets one more look now, and a coach with a job now one a week */
+  const MA = K.cohMissAt = K.cohMissAt || {}, again = nm => !MA[nm] || (names[nm].cur && Date.now() - MA[nm] > 6 * 864e5);
   K.coh = K.coh || {}; K.cohMiss = K.cohMiss || []; if (K.cohV !== 2 && K.cohV !== 3) { K.cohMiss = []; K.cohV = 2 } if (K.cohV === 2) K.cohV = 3;   /* v2: the GP-wins-losses template is read — coaches missed before get another look; v3 (Nov 18): each page read once more for its stops (st) */
   let added = 0, tried = 0, errs = 0;
   for (const [nm, teams] of Object.entries(names)) {
-    const have = K.coh[nm]; if (have && have.stv === 3 && !(teams.cur && Math.max(...have.r.map(r => r[0])) < curNba)) continue; if (!have && K.cohMiss.includes(nm)) continue;
+    const have = K.coh[nm]; if (have && have.stv === 3 && !(teams.cur && Math.max(...have.r.map(r => r[0])) < curNba)) continue; if (!have && K.cohMiss.includes(nm) && !again(nm)) continue;
     tried++; let got = null, gotSt = null;
-    for (const title of [nm, nm + " (basketball)", nm + " (basketball coach)"]) { const w = await wikiText(title); if (w == null) { got = "ERR"; break } if (!w || /may refer to|\{\{\s*(disambiguation|hndis)/i.test(w)) continue;
-      const R = parseNbaRecord(w); if (R.length && (!teams.list.length || R.some(r => teams.list.includes(r[1])))) { got = R; gotSt = parseNbaStops(w, curNba); break } }
-    if (got === "ERR") { errs++; continue } if (got) { K.coh[nm] = { r: got, st: gotSt || [], stv: 3, at: Date.now() }; added++ } else if (!K.cohMiss.includes(nm)) K.cohMiss.push(nm);
-    await new Promise(z => setTimeout(z, 700)) }
+    for (const title of TITLES[nm] ? [TITLES[nm]] : [nm, nm + " (basketball)", nm + " (basketball coach)"]) { const w = await page(title); if (w == null) { got = "ERR"; break } if (!w || /may refer to|\{\{\s*(disambiguation|hndis)/i.test(w)) continue;
+      const R = parseNbaRecord(w); if (R.length && isHim(R, teams)) { got = R; gotSt = parseNbaStops(w, curNba); break } }
+    if (got === "ERR") { errs++; continue } if (got) { K.coh[nm] = { r: got, st: gotSt || [], stv: 3, at: Date.now() }; added++; K.cohMiss = K.cohMiss.filter(x => x !== nm); delete MA[nm] } else if (!have) { if (!K.cohMiss.includes(nm)) K.cohMiss.push(nm); MA[nm] = Date.now() }
+    await new Promise(z => setTimeout(z, pause)) }
   log(`nbastats: NBA coach records — ${tried} looked up, ${added} kept, ${errs} to retry next run (Wikipedia busy), ${Object.keys(K.coh).length} on file`) }
 export { teamOf, kk };

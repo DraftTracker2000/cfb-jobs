@@ -117,13 +117,26 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
 
 /* the combine in the columns the page has always read (player_name, school, pos, season, draft_round, draft_ovr, ht, wt, forty, vertical,
    broad_jump, cone, shuttle, bench): official combine results, plus 2021's pro days (no combine that year) */
-/* the official combine's arm lengths by name and year, for the NFL job's defenders (Nov 5, doc item 24) */
-export async function combineArms() { const M = {}; for (const o of table(await text(PD + "combine_official.csv"))) { const a = +o.arm_length; if (o.player && +o.year && a > 20) M[nk(o.player) + "|" + +o.year] = a } return M }
+/* two men with one name in one draft year (Dec 24: Byron Young of Alabama and Byron Young of Tennessee, 2023, each had the other's or the last one's numbers): the school decides, then the weight */
+const sch = s => String(s || "").split(/[;,]/).map(nk).filter(x => x.length > 1);
+export const sameSchool = (a, b) => sch(a).some(x => sch(b).some(y => x === y || (Math.min(x.length, y.length) >= 5 && (x.startsWith(y) || y.startsWith(x)))));
+const grp = p => { p = String(p || "").toUpperCase(); return /^(CB|S|SAF|FS|SS|DB)$/.test(p) ? "DB" : /^(OT|OG|G|C|T|OL|OC)$/.test(p) ? "OL" : /^(RB|HB|FB)$/.test(p) ? "RB" : /^(QB|WR|TE|K|PK|P|LS)$/.test(p) ? p : "F7" };
+/* L: the men with that name and year, each { college, wt }; him: the same. Nobody rather than the wrong man */
+export function sameMan(L, him) { if (!L || !L.length) return null; const s = L.filter(x => sameSchool(x.college, him.college)); if (s.length === 1) return s[0]; const A = s.length ? s : L; if (!(him.wt > 0)) return A.length === 1 ? A[0] : null;
+  const n = A.filter(x => x.wt > 0).sort((a, b) => Math.abs(a.wt - him.wt) - Math.abs(b.wt - him.wt))[0]; return n && Math.abs(n.wt - him.wt) <= 25 ? n : null }
+/* the source has the two David Longs of 2019 the wrong way round: Michigan's corner is 196 pounds and ran 4.45, West Virginia's linebacker 227 (its own pro day file, and nflverse, say so). Only while it still does */
+export function offFix(R) { const L = R.filter(o => +o.year === 2019 && /^David Long/.test(o.player || "")), a = L.find(o => /Michigan/.test(o.college)), b = L.find(o => /West Virginia/.test(o.college)); if (a && b && +a.weight > 215 && +b.weight < 205) for (const k of ["height", "weight", "arm_length", "hand_size", "forty_yard_dash", "ten_yard_split", "bench_press", "vertical_jump", "broad_jump", "three_cone_drill", "twenty_yard_shuttle", "wingspan"]) if (k in a) [a[k], b[k]] = [b[k], a[k]]; return R }
+/* the official combine's arm lengths by name and year, for the NFL job's defenders (Nov 5, doc item 24): each a list, for sameMan */
+export async function combineArms() { const M = {}; for (const o of offFix(table(await text(PD + "combine_official.csv")))) { const a = +o.arm_length; if (o.player && +o.year && a > 20) { const k = nk(o.player) + "|" + +o.year; (M[k] = M[k] || []).push({ arm: a, college: o.college, wt: +o.weight || 0 }) } } return M }
 export async function buildCombine({ draftCsv, log = console.log }) {
-  const off = table(await text(PD + "combine_official.csv")), pro = table(await text(PD + "combine_pro_day.csv"));
-  const DR = {}; if (draftCsv) for (const o of table(draftCsv)) DR[nk(o.name) + "|" + o.season] = o;
+  const off = offFix(table(await text(PD + "combine_official.csv"))), pro = table(await text(PD + "combine_pro_day.csv"));
+  const DR = {}, NO = {}; if (draftCsv) for (const o of table(draftCsv)) { const k = nk(o.name) + "|" + o.season; (DR[k] = DR[k] || []).push(o) }
+  for (const o of off) if (o.player) { const k = nk(o.player) + "|" + +o.year; NO[k] = (NO[k] || 0) + 1 }
+  for (const o of pro) if (o.player && +o.Year === 2021) { const k = nk(o.player) + "|2021"; NO[k] = (NO[k] || 0) + 1 }
+  /* who drafted him: one man of that name on both lists is him; two on either, the same school, then the same kind of position (Kevin White of TCU went undrafted; he read "pick 7", the receiver's) */
+  const drOf = (nm, y, school, pos) => { const k = nk(nm) + "|" + y, L = DR[k] || []; if (L.length === 1 && !(NO[k] > 1)) return L[0]; const s = L.filter(o => sameSchool(o.college, school)); return (s.length > 1 ? s.find(o => grp(o.position) === grp(pos)) : s[0]) || {} };
   const out = ["player_name,school,pos,season,draft_round,draft_ovr,ht,wt,forty,vertical,broad_jump,cone,shuttle,bench,arm"];   /* arm (Nov 5 — the owner, doc item 24: "a"): the official combine's arm length, inches */
-  const add = (nm, sch, pos, y, ht, wt, f, v, b, c, s, be, arm = "") => { const d = DR[nk(nm) + "|" + y] || {}; out.push([nm, sch, pos, y, d.round || "", d.pick || "", ht, wt, f, v, b, c, s, be, arm].map(esc).join(",")) };
+  const add = (nm, sch, pos, y, ht, wt, f, v, b, c, s, be, arm = "") => { const d = drOf(nm, y, sch, pos); out.push([nm, sch, pos, y, d.round || "", d.pick || "", ht, wt, f, v, b, c, s, be, arm].map(esc).join(",")) };
   let n = 0; for (const o of off) { if (!o.player || !+o.year) continue; n++;
     add(o.player, o.college, o.position, +o.year, o.height, o.weight, o.forty_yard_dash, o.vertical_jump, o.broad_jump, o.three_cone_drill, o.twenty_yard_shuttle, o.bench_press, +o.arm_length > 20 ? o.arm_length : "") }
   let p21 = 0; for (const o of pro) { if (+o.Year !== 2021 || !o.player) continue; p21++;

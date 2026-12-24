@@ -104,7 +104,7 @@ export async function buildColGap({ site, token, hand = [], log = console.log, m
 }
 
 export async function uploadColGap({ api, data }) {
-  const name = `p${new Date().getUTCFullYear()}_colgap`;
+  const now = new Date(), name = `p${now.getUTCFullYear() - (now.getUTCMonth() < 6 ? 1 : 0)}_colgap`;   /* the season's file, January's bowls included */
   const gz = gzipSync(Buffer.from(JSON.stringify({ colgap: { t: Date.now(), v: 1, ...data } })));
   const r = await api("PUT", `/api/pack/${name}`, { raw: true, body: gz, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
   await api("PUT", "/api/pack-index", { body: { [name]: { sha: r.sha, bytes: r.bytes, at: Date.now() } } });

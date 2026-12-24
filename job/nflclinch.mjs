@@ -124,7 +124,9 @@ export function settled(t, kind, fixed, open, nSeed, budget = 2e5, opt = {}) {
   let divOnly = kind === "y"; if (kind === "e" && !canGetIn(t, W, open, nSeed, "wild")) { divOnly = true; want = S => S.win.includes(t) }
   // games that can't matter: both clubs (or the only club of this conference) can never reach t's wins
   const behind = u => CONF[u] !== conf || W[u] + L[u] < W[t];
-  const live = open.filter(([h, a]) => divOnly ? (DIV[h] === DIV[t] || DIV[a] === DIV[t]) : !(behind(h) && behind(a)) && (CONF[h] === conf || CONF[a] === conf)), dead = open.filter(x => !live.includes(x));
+  /* Dec 24 (the Data Checker): or, for in and out, when both are already sure to finish above him: however their game goes, each stays ahead of him. Houston, the Jets and Las Vegas ran out of room without it */
+  const sure = u => behind(u) || (kind === "e" || kind === "x") && CONF[u] === conf && W[u] > W[t] + L[t];
+  const live = open.filter(([h, a]) => divOnly ? (DIV[h] === DIV[t] || DIV[a] === DIV[t]) : !(sure(h) && sure(a)) && (CONF[h] === conf || CONF[a] === conf)), dead = open.filter(x => !live.includes(x));
   const deadRes = dead.map(([h, a]) => ({ h, a, r: .5, d: 1 }));
   // order: the ones touching t first, then the rest; outcomes tried bad-for-t first
   live.sort((p, q) => ((q[0] === t || q[1] === t) - (p[0] === t || p[1] === t)));

@@ -134,6 +134,20 @@ async function pool(items, n, fn) { let i = 0; const out = []; await Promise.all
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
 const r3 = x => x == null || !isFinite(x) ? null : Math.round(x * 1000) / 1000;
 export const normName = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+/* Heights the roster feed has wrong (Dec 24), each by his school's own page: Andrew Brown, Furman (6'5", not 5'2"); Raphelle Turner, UL Monroe (6'8", not 5'8"); Akil Mitchell, Virginia (6'8", not 6'3").
+   And a height nobody has (0'2", 1'0", 8'0": one small school's shirt numbers) counts as none. */
+export const HT_FIX = { 42108: 77, 81564: 80, 66064: 80 };
+export function fixHeights(ht) { for (const id in HT_FIX) if (ht[id]) ht[id][0] = HT_FIX[id]; for (const id in ht) if (ht[id] && ht[id][0] != null && (ht[id][0] < 60 || ht[id][0] > 95)) ht[id][0] = null; return ht }
+/* A recruiting line found by name (Dec 24). c: the lines with his name and class; me: {id, ht, pos, tm (his first school), y0 (his first season)}; at: id → Set("season|school") of everybody who played.
+   The line for his own school is his. One for another school, or with no school, is his only if nothing says it's another man's: that man has his own id and played elsewhere the same season; it's 4 or more inches off;
+   a guard's on a center; signed after he was already playing. And a line with another man's id needs his own height within two inches. Held against 7,371 men whose line is tied by id: each is wrong for 1 to 3 in 1,000. docs/research/hoop-recruits-dec24 */
+export const REC_HIS = new Set(["66064", "71535", "25758", "35463", "30447", "72174"]);   /* his own line. A height wrong on one side: Akil Mitchell, Desmond Wade, Malachi Wideman, Darrell Brown (Bradley); two ids: Collin Smith (UCF); signed after a season elsewhere: Charles Winborne (UL Monroe) */
+export function recruitByName(c, me, at) {
+  if (!c) return null; const mine = c.find(x => x[1] === me.tm); if (mine) return mine; if (c.length !== 1) return null; const x = c[0]; if (REC_HIS.has(String(me.id))) return x;
+  const G = p => { p = String(p || "").toUpperCase(); return /^(PG|SG|CG|G|GUARD)$/.test(p) ? "G" : /^(C|CENTER)$/.test(p) ? "C" : "" }, a = G(me.pos), b = G(x[7]), d = me.ht && x[5] > 60 ? Math.abs(me.ht - x[5]) : null, other = x[6] != null && String(x[6]) !== String(me.id);
+  if (d != null && d >= 4 || a && b && a !== b || x[8] != null && me.y0 <= x[8] || other && (d == null || d > 2)) return null;
+  if (other) { const his = at[x[6]], my = at[me.id]; if (his && my) for (const k of his) { const y = k.split("|")[0]; for (const m of my) if (m.split("|")[0] === y && m !== k) return null } }
+  return x }
 /* PG / SG / SF / PF / C (Oct 9 — the owner: "do we not have pg, sg, sf, pf, c?"). CBBD and ESPN mostly list only G / F / C, so the five come from
    how he plays: assist rate splits guards, three-point share and passing split forwards, size with rebounding or shot-blocking makes a
    centre. Without stats: a recruiting position (PG, SG, SF, PF, C; a combo guard counts as SG), else height within his listed group. */
@@ -406,6 +420,7 @@ export async function main() {
   const RO = {}; for (const t of rosterS) for (const p of t.players || []) RO[p.id] = { ht: p.height, wt: p.weight, start: p.startSeason, jersey: p.jersey, home: p.hometown ? [p.hometown.city, p.hometown.state, p.hometown.country].filter(Boolean).join(", ") : "", posFull: p.position, tm: t.teamId };
   for (const r of rowsS) if (r.np && r.pf0 && RO[r.id] && !RO[r.id].posFull) RO[r.id].posFull = r.pf0;
   for (const [id, r] of Object.entries(RO)) { if (r.ht) H.ht[id] = [r.ht, r.wt || null]; if (r.start) H.start[id] = Math.min(H.start[id] || 9999, r.start) }
+  fixHeights(H.ht);
   let adjS = await cb("/ratings/adjusted", { season: S });
   const ADJ = Object.fromEntries(adjS.map(t => [t.teamId, t]));
   H.adj[S] = Object.fromEntries(adjS.map(t => [t.teamId, [r1(t.netRating), t.conference]]));
@@ -428,7 +443,7 @@ export async function main() {
   /* the incoming class (off-season: recruits of year S, who play in S+1) */
   /* in season the class that enrolled this year (recruits of S−1) keeps its recruiting grade until it has played enough (Oct 13 opening-night check) */
   const recFresh = await cb("/recruiting/players", { year: off ? S : S - 1 });
-  const ALL = { ...H.stats, [S]: rowsS };
+  const ALL = (await import("./cbbrecords.mjs")).splitMen({ ...H.stats, [S]: rowsS });   /* two men under one id, each his own (Dec 24) */
   /* college basketball records (Dec 2 — the owner's audit pick): season and career top 10s from these same season totals, no new calls */
   try { const { buildCbbRecords } = await import("./cbbrecords.mjs"); await putPack("p2000_cbb-records", buildCbbRecords({ ALL, TEAM, S })); log("college records: written") } catch (e) { log("college records: " + e.message) }
 
@@ -484,10 +499,11 @@ export async function main() {
   const REC = {};
   const firstSeason = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) firstSeason[r.id] = Math.min(firstSeason[r.id] || 9999, +y);
   const firstTeam = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) if (+y === firstSeason[r.id]) firstTeam[r.id] = r.tm;
-  const recIx = {}; for (const [y, list] of Object.entries(H.rec)) for (const r of list) (recIx[r[0] + "|" + (+y + 1)] = recIx[r[0] + "|" + (+y + 1)] || []).push(r);
+  const recIx = {}; for (const [y, list] of Object.entries(H.rec)) for (const r of list) (recIx[r[0] + "|" + (+y + 1)] = recIx[r[0] + "|" + (+y + 1)] || []).push(Object.assign(r.slice(0, 8), { 8: +y }));
+  const playedAt = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) (playedAt[r.id] = playedAt[r.id] || new Set()).add(y + "|" + r.tm);
   /* Oct 11: CBBD's recruit rows carry the athlete id — match on it first; the name-and-school match stays as the fallback */
-  const recById = {}; for (const list of Object.values(H.rec)) for (const r of list) if (r[6] != null) recById[String(r[6])] = r;
-  let byId = 0, changed = 0;
+  const recById = {}; for (const list of Object.values(recIx)) for (const r of list) if (r[6] != null) recById[String(r[6])] = r;
+  let byId = 0, changed = 0, notHis = 0;
   for (const [y, rows] of Object.entries(ALL)) for (const r of rows) {
     if (REC[r.id] !== undefined) continue;
     const fs = Math.min(firstSeason[r.id], H.start[r.id] || 9999);
@@ -495,9 +511,9 @@ export async function main() {
     if (idHit) { const c0 = recIx[normName(r.nm) + "|" + fs] || recIx[normName(r.nm) + "|" + (fs + 1)] || recIx[normName(r.nm) + "|" + (fs - 1)];
       const nameHit = c0 ? (c0.find(x => x[1] === firstTeam[r.id]) || (c0.length === 1 ? c0[0] : null)) : null; if (nameHit !== idHit) changed++; byId++; REC[r.id] = idHit; continue }
     const c = recIx[normName(r.nm) + "|" + fs] || recIx[normName(r.nm) + "|" + (fs + 1)] || recIx[normName(r.nm) + "|" + (fs - 1)];
-    REC[r.id] = c ? (c.find(x => x[1] === firstTeam[r.id]) || (c.length === 1 ? c[0] : null)) : null;
+    REC[r.id] = recruitByName(c, { id: r.id, ht: (H.ht[r.id] || [])[0], pos: r.pos, tm: firstTeam[r.id], y0: firstSeason[r.id] }, playedAt); if (c && !REC[r.id] && c.length === 1) notHis++;
   }
-  log(`recruits: ${byId} matched by athlete id (${changed} differ from the old name match), the rest by name and school`);   /* (Refine 2, audit 2 D2-05) the one-time id-vs-name check stays in the log, no longer a notice on every run */
+  log(`recruits: ${byId} matched by athlete id (${changed} differ from the old name match), the rest by name and school; ${notHis} by name alone were another man's`);   /* (Refine 2, audit 2 D2-05) the one-time id-vs-name check stays in the log, no longer a notice on every run */
 
   /* every player-season → features */
   const confNet = {}; for (const [y, m] of Object.entries(H.adj)) { const by = {}; for (const [, [n, c]] of Object.entries(m)) (by[c] = by[c] || []).push(n || 0); confNet[y] = Object.fromEntries(Object.entries(by).map(([c, a]) => [c, a.reduce((x, z) => x + z, 0) / a.length])) }

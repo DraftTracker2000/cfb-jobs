@@ -91,7 +91,8 @@ jobs:
       # college's better keys read the open play files, which are Parquet (Dec 23); the same reader, pinned, as the basketball job
       - name: Install the Parquet reader
         if: steps.mode.outputs.skip != '1' && (steps.mode.outputs.mode == 'cfbkeys' || steps.mode.outputs.mode == 'weekly' || steps.mode.outputs.mode == 'colang')
-        run: npm install --no-save --no-audit --no-fund hyparquet@1.31.3
+        # both by name (Dec 24): installing the reader alone took the browser package out again
+        run: npm install --no-save --no-audit --no-fund hyparquet@1.31.3 "playwright@>=1.0 <1.65"
 
       - name: Build and publish
         if: steps.mode.outputs.skip != '1'

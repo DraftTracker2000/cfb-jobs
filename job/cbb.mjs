@@ -20,7 +20,7 @@
    The draft grade (see buildModel): three logistic fits on every Division I player-season since 2012 — eventually drafted, first round,
    lottery — from per-40 production, efficiency, role, size, class, recruiting rank and team strength. It's trained on seasons whose
    outcome is known (three drafts later) and tested on later seasons it never saw; the test is published with the board. */
-import { gzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { buildGames, ranges, etDay } from "./cbbgames.mjs";
 import { buildNcaaRuns } from "./cbbncaa.mjs";
 import { buildCombine } from "./cbbcombine.mjs";
@@ -41,7 +41,7 @@ import { guardWrites } from "./impossible.mjs";
 let SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 let JOB = process.env.JOB_TOKEN || "";
 let MODE = process.env.MODE || "cbb";
-export function configure(o) { SITE = o.site; JOB = o.token; MODE = o.mode || MODE; CALLS = 0; SESS = null; for (const k in INDEX) delete INDEX[k] }
+export function configure(o) { SITE = o.site; JOB = o.token; MODE = o.mode || MODE; CALLS = 0; SESS = null; SAVED.clear(); for (const k in INDEX) delete INDEX[k] }
 const started = Date.now();
 let CALLS = 0, LEFT0 = null, LEFT = null;
 const log = (...a) => console.log("[cbb]", ...a);
@@ -105,7 +105,11 @@ export function fixAdjScale(adj, srs) { const note = {};
     if (fixed) note[y] = (note[y] ? note[y] + ", " : "") + `${fixed} team${fixed === 1 ? "" : "s"} off SRS` }
   return note }
 let SESS = null;
+/* what this run has saved, by name (Dec 24): read back from here. The storage can go on giving the old file for a minute after a save, so a step reading what an earlier step had just saved could
+   work from the old one, or save it back over the new one. Not when the server changed the save (a pick record keeps the picks already made) */
+const SAVED = new Map();
 export async function getPack(name) {
+  if (SAVED.has(name)) { PACK_ST[name] = 200; return JSON.parse(gunzipSync(SAVED.get(name))) }
   /* its own service user (Oct 11): the basketball job runs beside the data job, and one sign-in revoked the other's session — a
      defense-chart build died at its first call (401 → signed out) while a basketball run was going */
   if (!SESS) SESS = (await site("POST", "/api/job/session", { body: { who: "cbb" } })).token;
@@ -125,10 +129,11 @@ async function nbaAngles(curNba) { const { buildNbaAngles } = await import("./nb
 const PACK_ST = {};
 export const packStatus = name => PACK_ST[name];
 const INDEX = {};
-async function putPack(name, obj) {
-  const gz = gzipSync(Buffer.from(JSON.stringify(obj)));
+export async function putPack(name, obj) {
+  const gz = gzipSync(Buffer.from(JSON.stringify(obj))); SAVED.delete(name);
   const r = await site("PUT", "/api/pack/" + name, { raw: true, body: gz, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
   if (/-(mine|now[lqc])-\d\d$/.test(name)) return;   /* the by-player files (Dec 23) are read one man at a time through /api/mine: not on everybody's file list */
+  if (!(r.back && r.back.length)) SAVED.set(name, gz);
   INDEX[name] = { sha: r.sha, bytes: r.bytes, at: Date.now() };
   log(`uploaded ${name} (${(gz.length / 1024).toFixed(0)} KB)`);
 }
@@ -825,7 +830,7 @@ export async function main() {
   log(`teams: ${Object.keys(teams).length} Division I`);
 
   /* ---------- games: lines, TV, our pick, series, splits, game logs (job/cbbgames.mjs) ---------- */
-  const GM = await buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList: teamsRaw.filter(t => D1.has(t.id)), adj: H.adj, own: ownOnce });
+  const GM = await buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList: teamsRaw.filter(t => D1.has(t.id)), adj: H.adj, own: ownOnce, stats: H.stats });
   /* today's betting angles (Nov 19, job/cbbangles.mjs): from the logs and games just written (off 6:10–6:20 pm Nov 19, back as a slight angle) */
   if (!off) try { const { buildCbbAngles } = await import("./cbbangles.mjs"); await buildCbbAngles({ getPack, putPack, log, S, names: Object.fromEntries(teamsRaw.map(t => [t.id, t.school])), confs: Object.fromEntries(teamsRaw.map(t => [t.id, t.conference])), cb }) } catch (e) { log("angles: " + e.message) }
   { const OWNR = await ownOnce(), SH = OWNR ? (off ? OWNR.finBy(S) : OWNR.by) : null;   /* [off, def, net, tempo, rank, off rank, def rank, games] */

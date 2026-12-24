@@ -23,7 +23,8 @@ export async function buildCoachX({ cb, getPack, putPack, log, S, ALL, H, DRAFTE
      (Oct 13 — the owner: "we now go back to when izzo was coaching … so we gotta pick a lane": every section reaches as far back as its data) */
   const wiki = {}; try { const WR = await getPack("p2000_cbb-wikirec"); const idOf = {}; for (const t of teams || []) idOf[schoolKey(t.school)] = t.id;
     const first = Math.min(...Object.keys(bySeason).map(Number));
-    for (const [cid, x] of Object.entries((WR && WR.c) || {})) for (const r of x.r) { if (r[0] >= first) continue; const id = idOf[schoolKey(r[1])]; if (id != null) (wiki[r[0]] = wiki[r[0]] || {})[id] = cid } } catch (e) { log("coach extras: wikipedia tenure " + e.message) }
+    const CP = ((await getPack(`p${S}_cbb-coaches`).catch(() => null)) || {}).coaches || {};   /* recTm: "Miami" can be Miami (OH) (Dec 24) */
+    for (const [cid, x] of Object.entries((WR && WR.c) || {})) for (const r of x.r) { if (r[0] >= first) continue; const fx = (CP[cid] || {}).recTm, id = fx && r[0] in fx ? fx[r[0]] || null : idOf[schoolKey(r[1])]; if (id != null) (wiki[r[0]] = wiki[r[0]] || {})[id] = cid } } catch (e) { log("coach extras: wikipedia tenure " + e.message) }
   const coachOf = (tid, y) => (bySeason[y] || {})[tid] || (wiki[y] || {})[tid] || null;
   const out = { v: 1, S, rc: {}, pin: {}, pout: {}, dev: {}, fr: {}, frBase: {}, tr: {}, prev: {}, sh: {}, shAvg: {} };
   const push = (k, cid, v) => { (out[k][cid] = out[k][cid] || []).push(v) };

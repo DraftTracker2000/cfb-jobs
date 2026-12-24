@@ -19,7 +19,7 @@
 
 import { resultsFix } from "./cbbfix.mjs";
 import { etDate } from "./cbbgdate.mjs";
-import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, handNames, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
+import { coachHonors, recordSchools, wikiSchoolKey, buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, handNames, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
 /* a game's day in Eastern time (Dec 15, data audit #66): CBBD's start time is UTC, so a tip at 7 pm or later was filed a day late — the days of rest, the
    AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
 /* points in the paint or on the break can't be more than the team scored (Dec 22, BB-4: the feed had 854 on the break in a 55-point game): then the number isn't known */
@@ -144,7 +144,7 @@ export async function weightsApart({ getPack, putPack, log, S, PK }) {
 /* what a second read changed: games added, and lines whose points, rebounds or assists moved */
 export function logDiff(was, now) { let add = 0, moved = 0, pts = 0, gone = 0; for (const id in was) { const k = new Set((now[id] || []).map(r => r[0])); for (const r of was[id]) if (!k.has(r[0])) gone++ } for (const id in now) { const o = Object.fromEntries((was[id] || []).map(r => [r[0], r])); for (const r of now[id]) { const q = o[r[0]]; if (!q) add++; else if ([7, 8, 10, 11, 12, 13].some(i => q[i] !== r[i])) { moved++; if (q[7] !== r[7]) pts++ } } } return `${add} lines added, ${moved} changed (${pts} in points)${gone ? `, ${gone} taken back` : ""}` }
 
-export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList, adj, own }) {
+export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList, adj, own, stats }) {
   /* ---- past seasons: results + lines (cached) ---- */
   let GH = full ? null : await getPack("p2000_cbb-ghist").catch(() => null);
   if (!GH || GH.through < S - 1 || GH.v !== 2) {
@@ -254,7 +254,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     CO = coachRecords({ C: CI, seasons: { ...GH.seasons, [S]: curRowsET }, lines: { ...GH.lines, [S]: curLines }, adj, S, split, rankAt: rankAtY });
     try { await interimNames({ getPack, putPack, log, itm: CO.interim, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])), coachNames: CI.names || {} }) } catch (e) { log("interims: " + e.message) }
     /* style by season: adj O / D, pace, 3-point rate, turnovers forced, eFG for and against, offensive rebounding — with each season's D-I rank for pace */
-    const TH = await buildTeamHist({ cb, getPack, putPack, log, S, full }).catch(e => { log("team history: " + e.message); return null });
+    const TH = await buildTeamHist({ cb, getPack, putPack, log, S, full, lines: stats || {}, res: GH.seasons }).catch(e => { log("team history: " + e.message); return null });
     if (TH) for (const X of Object.values(CO.coaches)) for (const [y, s] of Object.entries(X.seasons)) { const row = (TH.seasons[y] || {})[s.tm]; if (!row) continue; s.st = row.map((v, i) => i < 2 && v != null && (v < 60 || v > 150) ? null : v);   /* cached broken ratings (2020 CAA) */
       const paces = Object.values(TH.seasons[y]).filter(r => r[0] != null).map(r => r[2]).filter(v => v != null);   /* Division I only (teams with an adjusted rating) */ if (row[2] != null) s.paceRk = paces.filter(v => v > row[2]).length + 1 }
     /* full careers from Wikipedia, for every coach with a current team */
@@ -265,6 +265,12 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     if (W) for (const [cid, X] of Object.entries(CO.coaches)) { const w = trustWiki(W.c[cid], X.seasons); if (w) X.wiki = w }
     /* their whole careers season by season from the same pages (p2000_cbb-wikirec, read by the coach pages) */
     if (W) { const curSet = new Set(Object.values(CO.current)); await wikiRecords({ getPack, putPack, log, W, S, coaches: Object.entries(CO.coaches).map(([cid, X]) => ({ cid, seasons: X.seasons, names: nameOf, cur: curSet.has(cid) })) }).catch(e => log("wikipedia records: " + e.message)) }
+    /* titles and Final Fours as a head coach, and the seasons his table names another school by (Dec 24) */
+    try { const [NC, WR] = await Promise.all([getPack("p2000_cbb-ncaa").catch(() => null), getPack("p2000_cbb-wikirec").catch(() => null)]), rec = c => ((WR && WR.c && WR.c[c]) || {}).r || null, mv = [], mis = [], wl = {}, idOf = Object.fromEntries((teamList || []).map(t => [wikiSchoolKey(t.school), t.id]));
+      for (const [y, L] of Object.entries(GH.seasons)) { const T = wl[y] = {}; for (const r of L) if (r[4] != null && r[5] != null && r[4] !== r[5]) for (const [t, w] of [[r[2], r[4] > r[5]], [r[3], r[5] > r[4]]]) (T[t] = T[t] || [0, 0])[w ? 0 : 1]++ }
+      if (NC && NC.runs && NC.runs.length) for (const [cid, X] of Object.entries(CO.coaches)) { const h = coachHonors(X, rec(cid), NC), w = X.wiki; if (h && (w || h.titles || h.ff)) { if ((w ? w.titles || 0 : 0) !== h.titles || (w ? w.ff || 0 : 0) !== h.ff) mv.push(`${X.nm} ${w ? w.titles || 0 : 0} and ${w ? w.ff || 0 : 0} → ${h.titles} and ${h.ff}`); if (w) { w.titles = h.titles; w.ff = h.ff } }
+        const rs = recordSchools(X, rec(cid), idOf, wl); if (rs) { X.recTm = rs; mis.push(X.nm) } }
+      log(`coaches' titles and Final Fours as head coach: ${mv.length} differ from Wikipedia's box: ${mv.slice(0, 40).join(", ")}`); log(`coaches whose table names another school: ${mis.length}: ${mis.slice(0, 40).join(", ")}`) } catch (e) { log("coach titles: " + e.message) }
     CI = { ...CI, seasons: dedupeCoachSeasons(CI.seasons) };   /* one team per coach per season everywhere, game cards too */
     try { const { readFileSync } = await import("node:fs"); const n = addPast(CO.coaches, JSON.parse(readFileSync(new URL("./cbb-legends.json", import.meta.url), "utf8"))); log(`coaches: ${n} from before our seasons kept with their own careers`) } catch (e) { log("past coaches: " + e.message) }
     await putPack(`p${S}_cbb-coaches`, { season: S, next: NEXT, ...CO, bySeason: CI.seasons });

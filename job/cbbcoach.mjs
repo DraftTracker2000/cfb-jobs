@@ -227,34 +227,42 @@ export function coachRecords({ C, seasons, lines, adj, S, split, rankAt }) {
 export const ASK_PACE = true;
 /* the last season the yes covers: 2008 to 2026, 19 reads (yes to the 19th, Dec 24) */
 export const ASK_PACE_TO = 2026;
-const STYLE_V = 2;
+/* 3 (Dec 24): thin counts are seen and worked round (styleRow). 2008 to 2025 are done over for it: their answers are kept on our own server since the last time, so it asks the source for nothing. 2026's isn't, its counts are whole, and it stays at 2 */
+const styleV = y => y <= 2025 ? 3 : 2;
+/* what a team's own players add up to in a season: {team id: [possessions, points, its real points a game]} (H.stats rows; res: the results we keep, [id, date, home, away, points, points]) */
+export function playerPoss(rows, res) { const T = {}; for (const r of rows || []) { const x = T[r.tm] = T[r.tm] || [0, 0]; x[0] += (r.fga || 0) + .44 * (r.fta || 0) - (r.orb || 0) + (r.tov || 0); x[1] += r.pts || 0 }
+  const G = {}; for (const r of res || []) if (r[4] != null && r[5] != null) for (const [t, p] of [[r[2], r[4]], [r[3], r[5]]]) { const x = G[t] = G[t] || [0, 0]; x[0]++; x[1] += p } for (const t in T) T[t].push(G[t] && G[t][0] >= 10 ? G[t][1] / G[t][0] : null); return T }
 /* one team's line from the source's season counts. a: its ratings (or the line on file, whose ratings stay) */
-export function styleRow(t, a = {}, old = null) {
+export function styleRow(t, a = {}, old = null, pl = null) {
   const r1 = x => x == null || !isFinite(x) ? null : Math.round(10 * x) / 10, N = v => v == null ? null : typeof v === "object" ? v.total ?? null : +v, okR = v => v != null && v > 60 && v < 150 ? v : null;   /* broken source ratings (2020 CAA: 1148 adj offense) are left out */
   const u = t.teamStats || {}, o = t.opponentStats || {}, fg = u.fieldGoals || {}, tp = u.threePointFieldGoals || {}, uf = u.fourFactors || {}, of = o.fourFactors || {}, rb = X => X.rebounds || {};
   const poss = X => { const f = (X.fieldGoals || {}).attempted, ft = (X.freeThrows || {}).attempted, or = rb(X).offensive, tv = N(X.turnovers); return f > 0 && ft != null && or != null && tv > 0 ? f + .44 * ft - or + tv : null };
-  const p = poss(u), q = poss(o), g = +t.games || 0; let m = g ? (+t.totalMinutes || 0) / g : 0; if (m > 100) m /= 5; if (!(m >= 40 && m <= 46)) m = 40;   /* minutes a game, overtime in; the old years' minutes are thin too */
-  const pace = p && q && g ? 40 * (p + q) / 2 / (g * m) : null, forced = q ? 100 * N(o.turnovers) / q : null, or = rb(u).offensive, dr = rb(o).defensive;
+  /* how much of the season the counts cover (Dec 24): in 2012 and 2013 the points are whole but the shots, free throws and turnovers of some games aren't there (Kentucky 2012: 32 games' worth of 40, a pace of 53.9 that was really 67). The
+     baskets and free throws made say so themselves: they add up to that share of the points. Turnovers can be missing for more games than baskets are, and its number of games can be short (Pittsburgh 2012: 33, really 39). So where the counts and the players' own season lines (pl) don't cover the same
+     games, the players' are used: their possessions, over the games their points stand for at the team's real points a game (x .98: a player's line has no team rebounds, so it runs that much over a team's count; 4,098 whole team-seasons against ESPN's boxes) */
+  const share = X => { const pts = N(X.points), m = 2 * ((X.fieldGoals || {}).made || 0) + ((X.threePointFieldGoals || {}).made || 0) + ((X.freeThrows || {}).made || 0), c = pts > 0 && m > 0 ? m / pts : 1; return c >= .3 && c < .995 ? c : 1 };
+  const p0 = poss(u), q0 = poss(o), su = share(u), so = share(o), pr = pl && pl[2] > 0 && pl[1] > 0 && pl[0] > 0 && N(u.points) > 0 ? pl[1] / N(u.points) : null, thin = pr != null && (Math.min(su, so) < .97 || pr < .97 || pr > 1.03), p = p0 && p0 / su, q = q0 && q0 / so, g = +t.games || 0; let m = g ? (+t.totalMinutes || 0) / g : 0; if (m > 100) m /= 5; if (!(m >= 40 && m <= 46)) m = 40;   /* minutes a game, overtime in; the old years' minutes are thin too */
+  const pace = thin ? .98 * 40 * pl[0] * pl[2] / pl[1] / m : p && q && g ? 40 * (p + q) / 2 / (g * m) : null, forced = q0 ? 100 * N(o.turnovers) / q0 : null, or = rb(u).offensive, dr = rb(o).defensive;
   return [old ? old[0] : r1(okR(a.offensiveRating)), old ? old[1] : r1(okR(a.defensiveRating)), pace >= 50 && pace <= 95 ? r1(pace) : null, fg.attempted ? r1(100 * (tp.attempted || 0) / fg.attempted) : null, forced >= 5 && forced <= 40 ? r1(forced) : null,
     r1(uf.effectiveFieldGoalPct), r1(of.effectiveFieldGoalPct), or != null && dr > 0 ? r1(100 * or / (or + dr)) : null];
 }
-export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full, ask = ASK_PACE, askTo = ASK_PACE_TO }) {
+export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full, ask = ASK_PACE, askTo = ASK_PACE_TO, lines = {}, res = {} }) {
   let TH = full ? null : await getPack("p2000_cbb-teamhist").catch(() => null);
   if (!TH || !TH.seasons) TH = { seasons: {} };
   TH.sv = TH.sv || {}; TH.asked = TH.asked || {}; TH.no = TH.no || {}; const redone = [], wait = [];
-  for (let y = from; y <= S; y++) { const old = TH.seasons[y], again = old && y < S && TH.sv[y] !== STYLE_V;
-    if (old && y < S && !again) continue; if (again && (!ask || y > askTo || TH.asked[y] === STYLE_V)) { wait.push(y); continue }
+  for (let y = from; y <= S; y++) { const old = TH.seasons[y], again = old && y < S && TH.sv[y] !== styleV(y);
+    if (old && y < S && !again) continue; if (again && (!ask || y > askTo || TH.asked[y] === styleV(y))) { wait.push(y); continue }
     const [adj, ts] = await Promise.all([again ? [] : cb("/ratings/adjusted", { season: y }).catch(() => []), cb("/stats/team/season", { season: y }).catch(() => [])]);
     /* an answer counts as asked; no answer at all (the source down that hour) is asked again, three times at most */
-    if (again && (ts.length || (TH.no[y] = (TH.no[y] || 0) + 1) >= 3)) TH.asked[y] = STYLE_V;
-    const A = Object.fromEntries(adj.map(t => [t.teamId, t])), out = {};
-    for (const t of ts) if (!again || old[t.teamId]) out[t.teamId] = styleRow(t, A[t.teamId], again ? old[t.teamId] : null);
+    if (again && (ts.length || (TH.no[y] = (TH.no[y] || 0) + 1) >= 3)) TH.asked[y] = styleV(y);
+    const A = Object.fromEntries(adj.map(t => [t.teamId, t])), out = {}, PL = playerPoss(lines[y], res[y]);
+    for (const t of ts) if (!again || old[t.teamId]) out[t.teamId] = styleRow(t, A[t.teamId], again ? old[t.teamId] : null, PL[t.teamId]);
     if (again) { const n = Object.keys(old).length, got = Object.keys(out).length, big = ts.filter(t => out[t.teamId] && t.games >= 10), k = big.filter(t => out[t.teamId][2] != null).length;
       /* judged on the teams with ten games or more: the file also has 200 to 350 a season from below Division I with a game or two each, and in 2009 to 2013 up to half of those have no counts */
       if (got < .9 * n || !k || k < .9 * big.length) { log(`team history ${y}: ${got} of ${n} teams came back, ${k} of the ${big.length} with ten games have counts: left as it was`); wait.push(y); continue }
       for (const i in old) if (!out[i]) out[i] = old[i].map((v, k) => k === 2 || k === 4 || k === 7 ? null : v);   /* a team the answer leaves out keeps its ratings and shooting */
       const d = Object.keys(out).filter(i => out[i][2] != null && !(Math.abs(old[i][2] - out[i][2]) <= 8 && Math.abs(old[i][4] - out[i][4]) <= 8)).length; redone.push(`${y} (${d} of ${n} were far off)`); TH.fixAt = Date.now() }
-    if (Object.keys(out).length) { TH.seasons[y] = out; TH.sv[y] = STYLE_V } }
+    if (Object.keys(out).length) { TH.seasons[y] = out; TH.sv[y] = styleV(y) } }
   if (redone.length) log(`team history: pace, turnovers forced and rebound rate from the counts: ${redone.join(", ")}`); if (wait.length) log(`team history: still the source's own pace: ${wait.join(", ")}`);
   await putPack("p2000_cbb-teamhist", TH);
   log(`team history: ${Object.keys(TH.seasons).length} seasons`);
@@ -290,6 +298,27 @@ export function trustWiki(w, seasons) {
   const ov = w.ov && w.ov[0] + w.ov[1] > 0 && w.ov[0] + w.ov[1] >= ours ? w.ov : null, ncaa = w.ncaa && w.ncaa[0] + w.ncaa[1] >= oursN ? w.ncaa : null;
   return { t: w.t, ov, ncaa, titles: w.titles, ff: w.ff, stops: w.stops };
 }
+/* a head coach's national titles and Final Fours (Dec 24). The page's box on Wikipedia mixes in the ones he won on somebody's staff (Luke Murray 2, Jerome Tang 1) and its layout loses others (Dusty May's 2026, Tony Bennett's 2019).
+   So they're counted from two things that are his alone: the tournament results we keep (2008 on; runs: [season, team, seed, reach, region], 5 Final Four, 6 runner-up, 7 champion) in the seasons we have him coaching that team, with the
+   wins his; and his own season-by-season table, where a season from 2008 on also has to be in the results for that school. Games played count, vacated later or not, as in his won-lost record.
+   Null when we have neither his seasons nor his table: then the box is all there is (Bobby Knight) */
+export function coachHonors(X, rec, { runs = [], names = {} } = {}) { const ss = Object.entries((X && X.seasons) || {}), rows = rec || []; if (!ss.length && !rows.length) return null;
+  const R = {}, by = {}; for (const [y, t, , reach] of runs) { R[y + "|" + t] = reach; by[y + "|" + wikiSchoolKey(names[t])] = reach } const titles = new Set(), ff = new Set();
+  for (const [y, s] of ss) { const k = R[y + "|" + s.tm] || 0; if (k >= 5 && s.nw >= 4) ff.add(+y); if (k === 7 && s.nw >= 6) titles.add(+y) }
+  const own = new Set(ss.map(([y]) => +y));
+  for (const [y, team, , , , , post] of rows) { if (own.has(+y)) continue; const p = String(post || ""), k = by[y + "|" + wikiSchoolKey(team)] || 0; if (!/^NCAA (Division I|D-?I|Tournament)(?![I\w])/i.test(p) || /region/i.test(p) || (+y >= 2008 && k < 5)) continue;
+    const run = /runner/i.test(p), won = /champion/i.test(p) && !run; if (won && (+y < 2008 || k === 7)) titles.add(+y); if (won || run || /final four/i.test(p)) ff.add(+y) }
+  return { titles: titles.size, ff: ff.size } }
+/* seasons in a coach's table that aren't at the school its name points to (Dec 24): "Miami" is Miami (OH) for John Cooper, who we have there the next four years; "Cornell" is Cornell College in Iowa for Mike DeGeorge.
+   wl: {season: {team id: [w, l]}} from the results we keep. → {season: his school's id, or 0 for a school we don't cover}, only for the ones that would be read wrong; null when there are none */
+export function recordSchools(X, rec, idOf, wl = {}) { const ss = (X && X.seasons) || {}, own = {}, out = {}, bad = new Set(); for (const r of rec || []) if (ss[r[0]]) own[r[1]] = ss[r[0]].tm;
+  for (const r of rec || []) { if (ss[r[0]]) continue; const id = idOf[wikiSchoolKey(r[1])]; if (id == null) continue; if (own[r[1]] != null && own[r[1]] !== id) { out[r[0]] = own[r[1]]; continue }
+    /* more wins or losses than the school had: a school we don't cover by that name, or its women's team (Richard Barron's Princeton and Maine to 2017, before he had Maine's men) */
+    const w = (wl[r[0]] || {})[id]; if (w && w[0] + w[1] >= 20 && (r[2] > w[0] + 3 || r[3] > w[1] + 3)) { bad.add(r[1]) } }
+  for (const r of rec || []) if (!ss[r[0]] && bad.has(r[1]) && idOf[wikiSchoolKey(r[1])] != null && !(r[0] in out) && own[r[1]] == null) out[r[0]] = 0;
+  /* the women's team at the school he has now: everything before the men's job was women's basketball */
+  if ([...bad].some(n => own[n] != null)) { const y0 = Math.min(...Object.keys(ss).map(Number)); for (const r of rec) if (+r[0] < y0 && idOf[wikiSchoolKey(r[1])] != null) out[r[0]] = 0 }
+  return Object.keys(out).length ? out : null }
 export async function wikiCoaches({ getPack, putPack, log, coaches, full }) {
   let W = full ? null : await getPack("p2000_cbb-wiki").catch(() => null); if (!W || !W.c || W.v !== 3) W = { v: 3, c: {} };   /* v3: batched */
   /* every coach since 2013–14, not just this season's (Oct 13 — the owner: "just finish coaches"): past coaches' pages are re-read every 90 days, current ones weekly */

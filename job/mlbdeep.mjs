@@ -6,7 +6,7 @@
    files of their own, every game he played; every position he played with putouts, assists and errors; family; and, for men still playing, ten careers like his.
    Lines are V below. The check holds each man's home and road plays to his season line, wherever a season has every game's plays. */
 import fs from "node:fs"; import path from "node:path";
-import { readPlay, siteFix } from "./mlbplays.mjs"; import { csv, HAND_FIX, NOTICE } from "./mlbtables.mjs";
+import { readPlay, siteFix } from "./mlbplays.mjs"; import { csv, HAND_FIX, NOTICE } from "./mlbtables.mjs"; import { needOf } from "./mlblead.mjs";
 export const DEEP_GROUPS = 256;
 export const deepOf = id => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 1000003; return String(h % DEEP_GROUPS).padStart(3, "0") };
 /* a game log is one string a season, one character a number (base 36; "-" = the box score of the time didn't have it), so a man's every game fits in a small file.
@@ -50,7 +50,8 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
   const rec = (M, k) => { let r = M.get(k); if (!r) M.set(k, r = { s: new Int16Array(NS * NV), z: new Int16Array(NZ), d: new Int32Array(ND) }); return r }, line = (M, k) => { let r = M.get(k); if (!r) M.set(k, r = new Int16Array(NV)); return r };
   const best = {}, HS = {}, RUN = {}, LOGS = {}, CLUB = {}, DAYS = {};   /* best games, longest streaks; runs in each club's home and road games, for the parks */
   for (const y of years) { const dir = path.join(S, String(y)), files = fs.readdirSync(dir), ros = {}, box = {}, cv = cover[y] = { g: 0, plays: 0, pa: 0, pitches: 0, count: 0, inplay: 0, typed: 0, spotted: 0 }, LZ = [new Int32Array(ZONE * 3), new Int32Array(ZONE * 3)], LV = new Float64Array(NV), LF = {}, yg = {}, pg = {};
-    { const club = new Set(), say = {}, gl = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gl) for (const l of fs.readFileSync(path.join(dir, gl), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); club.add(c[3]); club.add(c[6]) }
+    const SPL = {};   /* who started, by the game log: 27 files since 1979 name a man who never faced anybody (Dec 24, the Baseball Checker) */
+    { const club = new Set(), say = {}, gl = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gl) for (const l of fs.readFileSync(path.join(dir, gl), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); club.add(c[3]); club.add(c[6]); if (c[101] && c[103]) SPL[c[6] + c[0] + c[1]] = [c[101], c[103]] }
       for (const f of files.filter(f => /\.ROS$/i.test(f))) { const own = club.has(f.slice(0, 3)) ? 0 : 1; for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { const c = l.split(","); if (!c[0]) continue; const o = say[c[0]] = say[c[0]] || [[new Set(), new Set()], [new Set(), new Set()]]; [3, 4].forEach((j, i) => { if (/^[LRB]$/.test(c[j])) o[i][own].add(c[j]) }) } }
       for (const [id, o] of Object.entries(say)) ros[id] = [0, 1].map(i => { const all = new Set([...o[i][0], ...o[i][1]]), S = all.size > 1 && o[i][0].size ? o[i][0] : all, b = bio[id] && bio[id][i]; return all.has(b) ? b : [...S][0] || "" }) }
     const handOf = (id, i) => (ros[id] && ros[id][i]) || (bio[id] && /^[LRB]$/.test(bio[id][i]) ? bio[id][i] : "");
@@ -67,10 +68,10 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
     /* the plays */
     for (const f of files.filter(f => /\.EV[ANF]$/i.test(f)).sort()) { let g = null, s = null; const fin = () => { if (g && g.sc[0] != null) { counts.scoreGames++; if (s.sc[0] === g.sc[0] && s.sc[1] === g.sc[1]) counts.scoreOk++ } };
       for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { const c = l.split(",");
-        if (c[0] === "id") { fin(); g = box[c[1].trim()] || null; if (g) cv.plays++; s = { cur: [null, null], sp: [null, null], slot: [{}, {}], sc: [0, 0], st: [0, 0, 0, 0], o: 0, inn: 0, half: -1, ba: {}, pa: {}, np: null, tto: new Map(), radj: null } }
+        if (c[0] === "id") { fin(); g = box[c[1].trim()] || null; if (g) cv.plays++; s = { cur: [null, null], sp: [null, null], lg: SPL[c[1].trim()], slot: [{}, {}], sc: [0, 0], st: [0, 0, 0, 0], o: 0, inn: 0, half: -1, ba: {}, pa: {}, np: null, tto: new Map(), radj: null } }
         else if (!g) continue;
         else if (c[0] === "badj") s.ba[c[1]] = c[2]; else if (c[0] === "padj") s.pa[c[1]] = c[2]; else if (c[0] === "radj") { const q = +c[2]; if (q >= 1 && q <= 3) s.radj = [c[1], q] }
-        else if (c[0] === "start" || c[0] === "sub") { const t = +c[3]; if ((c[5] || "").trim() === "1") { s.cur[t] = c[1]; if (c[0] === "start") s.sp[t] = c[1] } if (+c[4] > 0) s.slot[t][c[1]] = +c[4] }
+        else if (c[0] === "start" || c[0] === "sub") { const t = +c[3]; if ((c[5] || "").trim() === "1") { s.cur[t] = c[1]; if (c[0] === "start") s.sp[t] = s.lg ? s.lg[t] : c[1] } if (+c[4] > 0) s.slot[t][c[1]] = +c[4] }
         else if (c[0] === "play") { const inn = +c[1], hf = +c[2], def = 1 - hf; if (inn !== s.inn || hf !== s.half) { s.inn = inn; s.half = hf; s.o = 0; s.st = [0, 0, 0, 0] } if (s.radj) { s.st[s.radj[1]] = 1; s.radj = null }
           const raw = c.slice(6).join(","), p = readPlay(raw); let who = c[3], pi = s.cur[def]; const st = s.st, a = advance(raw, st, 1);
           if (!p) { if (/^NP/.test(raw)) { if (!s.np || s.np.side !== c[2] || s.np.inn !== c[1]) s.np = { side: c[2], inn: c[1], n: [] }; s.np.n.push([c[3], pi, c[4] || ""]) } else { s.st = a.ns; s.o += a.outs; s.sc[hf] += a.runs } continue }
@@ -134,7 +135,7 @@ export function deepPacks(R, tables, REPO, { log = () => {} } = {}) {
   /* teams, ballparks, opponents */
   for (const [side, w] of [[0, "b"], [1, "p"]]) for (const [MAP, f] of [[T[side], "t"], [K[side], "k"]]) for (const [k, v] of MAP) { const m = man(name(Math.floor(k / 65536))); if (m) (m[w + f] ??= {})[name(k % 65536).slice(2)] = enc(v) }
   const OP = {}; for (const [k, at] of O) { const v = OV.subarray(at * NV, at * NV + NV); if (v[0] < 10) continue; const b = name(Math.floor(k / 65536)), p = name(k % 65536); (OP[b] ??= [[], []])[0].push([p, v]); (OP[p] ??= [[], []])[1].push([b, v]) }
-  for (const [id, L] of Object.entries(OP)) { const m = man(id); if (m) L.forEach((a, s) => { if (a.length) { a.sort((x, z) => z[1][0] - x[1][0]); m[s ? "po" : "bo"] = Object.fromEntries(a.slice(0, 80).map(([i, v]) => [i, enc(v)])) } }) }
+  for (const [id, L] of Object.entries(OP)) { const m = man(id); if (m) L.forEach((a, s) => { if (a.length) { a.sort((x, z) => z[1][0] - x[1][0]); m[s ? "po" : "bo"] = Object.fromEntries(a.filter(([, v], i) => i < 80 || v[0] >= 25).map(([i, v]) => [i, enc(v)])) } }) }
   for (const [id, o] of Object.entries(best)) { const m = man(id); if (!m) continue; if (o.b?.length) m.bg = o.b; if (o.hr) m.mh = o.hr; if (o.h4) m.h4 = o.h4; if (o.p?.length) m.pg = o.p; if (o.k10) m.k10 = o.k10; if (o.nh) m.nh = o.nh; if (HS[id]) m.hs = HS[id] }
   for (const [k, a] of FLD) { const [id, y, tm, p] = k.split("|"), m = man(id); if (m) (m.f ??= []).push([+y, tm, +p, a[0].size, ...a.slice(1)]) }
   for (const m of Object.values(M)) if (m.f) m.f.sort((a, b) => a[0] - b[0] || b[3] - a[3]);
@@ -186,9 +187,12 @@ export function sameStart(tables, RUN, people, last, k = 10) { const { c, p } = 
   return out }
 
 /* who led his league: the best mark each season and league, so a page can paint it red. Rates need 3.1 times up, or an inning, a team game */
-export function addLeaders(league, tables) { for (const [name, w, cols] of [["bat", "b", ["R", "H", "2B", "3B", "HR", "RBI", "BB", "SB"]], ["pit", "p", ["W", "SV", "SO", "OUTS", "CG", "SHO"]]]) { const { c, p } = tables["p2000_mlb-" + name], ix = Object.fromEntries(c.map((n, i) => [n, i])), by = {};
-    for (const [id, L] of Object.entries(p)) for (const r of L) { const k = r[0] + "|" + r[2] + "|" + id, o = by[k]; if (!o) by[k] = r.slice(); else { for (let i = 3; i < c.length; i++) if (typeof r[i] === "number") o[i] += r[i]; o[c.length - 1] += " " + r[c.length - 1] } }
+export function addLeaders(league, tables) { const need = needOf(tables["p2000_mlb-teams"], league); for (const [name, w, cols] of [["bat", "b", ["R", "H", "2B", "3B", "HR", "RBI", "BB", "SB"]], ["pit", "p", ["W", "SV", "SO", "OUTS", "CG", "SHO"]]]) { const { c, p } = tables["p2000_mlb-" + name], ix = Object.fromEntries(c.map((n, i) => [n, i])), by = {}, at = {};
+    for (const [id, L] of Object.entries(p)) for (const r of L) { const k = r[0] + "|" + r[2] + "|" + id, o = by[k]; (at[k] ??= []).push(r[1]); if (!o) by[k] = r.slice(); else { for (let i = 3; i < c.length; i++) if (typeof r[i] === "number") o[i] += r[i]; o[c.length - 1] += " " + r[c.length - 1] } }
     for (const [k, r] of Object.entries(by)) { const [y, lg] = k.split("|"), Y = league.y[y]; if (!Y || !lg) continue; const o = ((Y.lead ??= {})[lg] ??= {})[w] ??= {}, g = n => r[ix[n]] || 0, gaps = new Set(String(r[c.length - 1]).split(" ")), up = (n, v, low) => { if (o[n] === undefined || (low ? v < o[n] : v > o[n])) o[n] = v };
       for (const n of cols) if (!gaps.has(n) && g(n) > 0) up(n, g(n));
-      if (w === "b" && g("PA") >= 3.1 * league.games[y]) { const ob = g("AB") + g("BB") + g("HBP") + (y < SF_FROM ? 0 : g("SF")), a = g("H") / g("AB"), e = (g("H") + g("BB") + g("HBP")) / ob, s = (g("H") + g("2B") + 2 * g("3B") + 3 * g("HR")) / g("AB"); up("AVG", a); up("OBP", e); up("SLG", s); up("OPS", e + s) }
-      if (w === "p" && g("OUTS") >= 3 * league.games[y]) { if (!gaps.has("ER")) up("ERA", 27 * g("ER") / g("OUTS"), 1); up("WHIP", 3 * (g("H") + g("BB")) / g("OUTS"), 1) } } } }
+      if (w === "b" && g("PA") >= need(y, at[k], "b")) { const ob = g("AB") + g("BB") + g("HBP") + (y < SF_FROM ? 0 : g("SF")), a = g("H") / g("AB"), e = (g("H") + g("BB") + g("HBP")) / ob, s = (g("H") + g("2B") + 2 * g("3B") + 3 * g("HR")) / g("AB"); up("AVG", a); up("OBP", e); up("SLG", s); up("OPS", e + s) }
+      if (w === "p" && g("OUTS") >= need(y, at[k], "p")) { if (!gaps.has("ER")) up("ERA", 27 * g("ER") / g("OUTS"), 1); up("WHIP", 3 * (g("H") + g("BB")) / g("OUTS"), 1) } }
+    /* no complete list, no leader (Dec 24, the Baseball Checker: Sam Crawford's 67 batted in were red in 1906, when Harry Davis had 85 and a box or two without his). A man with some of it missing whose part alone is 60 percent of the leader's could have passed him: 1903 to 1906 batted in, a few seasons of walks */
+    for (const [k, r] of Object.entries(by)) { const [y, lg] = k.split("|"), o = league.y[y]?.lead?.[lg]?.[w]; if (!o) continue; for (const n of String(r[c.length - 1]).split(" ")) if (cols.includes(n) && o[n] !== undefined && r[ix[n]] >= .6 * o[n]) (o.no ??= new Set()).add(n) }
+    for (const Y of Object.values(league.y)) for (const L of Object.values(Y.lead || {})) if (L[w]?.no) { for (const n of L[w].no) delete L[w][n]; delete L[w].no } } }

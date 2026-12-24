@@ -24,7 +24,7 @@ export const TC = ["AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "SO", "HBP", "
    innings (base 36, "-" unknown), and how it stood: a behind at some point and ahead after eight ... see WAY */
 export const LOGT = 10; const WAY = { ahead: 0, tied: 1, behind: 2, none: 3 };   /* the last character: 0-3 how it stood after eight innings, plus 4 if they trailed after any inning; "-" no line score */
 export const TK = ["R", "H", "HR", "BB", "SO", "SB", "E", "DP", "AVG", "OBP", "SLG", "OPS"], TKP = ["SP", "RP", "K", "BBP", "HR9"];
-const num = x => { const s = (x ?? "").trim(); return s === "" || s === "?" ? -1 : +s }, z36 = n => n > 35 ? "z" : n.toString(36);
+const num = x => { const s = (x ?? "").trim(); return s === "" || s === "?" ? -1 : +s }, z36 = n => n > 61 ? "Z" : n > 35 ? String.fromCharCode(29 + n) : n.toString(36);   /* one letter a score: past 35 it goes on in capitals, A is 36 (Chicago 36, Louisville 7, June 29, 1897) */
 
 /* Who ran the club (Dec 24, the Baseball Pages Maker's, from his mlbpages.mjs). The logs name whoever was in the dugout, so a coach's fill-in games counted against the real man (McGraw 2,497 wins, officially 2,763).
    A stretch of 20 games or fewer with the same man before and after it goes to him; FILLED has the ones who came back after longer: [the man who filled in, the manager]. By hand, held to the official seasons */
@@ -37,10 +37,12 @@ export function whoRan(L, max = 20) { const who = L.map(g => { const f = FILLED[
 export function realNames(REPO, nm) { const f = path.join(REPO, "reference", "biofile0.csv"); if (!fs.existsSync(f)) return nm; const L = fs.readFileSync(f, "utf8").split(/\r?\n/), h = csv(L[0]).map(x => x.trim().toLowerCase()), at = n => h.indexOf(n), [i0, l0, u0] = [at("id"), at("lastname"), at("usename")]; if (i0 < 0 || l0 < 0 || u0 < 0) throw new Error("biofile0.csv: the names have moved: " + h.slice(0, 8).join(","));
   for (const l of L.slice(1)) { const c = csv(l); if (nm[c[i0]] && c[u0] && c[l0]) { const jr = /\b(Jr|Sr)\.?$/.exec(nm[c[i0]]); nm[c[i0]] = `${c[u0]} ${c[l0]}${jr && !/(Jr|Sr)\.?$/.test(c[l0]) ? ` ${jr[1]}.` : ""}` } } return nm }
 export function buildTeams(REPO, { from = 1895, to = 2100, throws = () => "", log = () => {} } = {}) {
-  const S = path.join(REPO, "seasons"), years = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d)).map(Number).filter(y => y >= from && y <= to).sort((a, b) => a - b), Y = {}, CL = {}, DUG = {};
+  const S = path.join(REPO, "seasons"), years = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d)).map(Number).filter(y => y >= from && y <= to).sort((a, b) => a - b), Y = {}, CL = {}, DUG = {}, DHS = {};
   for (const y of years) { const dir = path.join(S, String(y)), files = fs.readdirSync(dir), T = Y[y] = {}, tl = CL[y] = [], ti = t => { let i = tl.indexOf(t); if (i < 0) i = tl.push(t) - 1; if (i > 35) throw new Error(y + ": more than 36 clubs"); return i.toString(36) }, GL = {};
     /* managers and double plays: the game log */
     const gf = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gf) for (const l of fs.readFileSync(path.join(dir, gf), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); GL[c[0] + c[1] + c[6]] = [[c[89], c[90], num(c[47])], [c[91], c[92], num(c[75])]];
+      /* who started as the designated hitter: spot 10 in the log's lineups (Dec 24, the Baseball Checker: a card gave the spot to whoever was left with the most times up, and 216 were the wrong man) */
+      for (const [t, i0] of [[c[3], 105], [c[6], 132]]) for (let i = i0; i < i0 + 27; i += 3) if (c[i + 2] === "10" && c[i]) { const q = (DHS[y + t] ??= {}); q[c[i]] = (q[c[i]] || 0) + 1 }
       /* a manager's record is the log's: a forfeit goes to who was given it, whatever the score was (the 1979 White Sox, 73-87), as in mlbtables.mjs */
       const a = +c[9], b = +c[10], ff = String(c[14] || "").trim().toUpperCase(); if (c[9] === "" || c[10] === "" || !Number.isFinite(a) || !Number.isFinite(b)) continue; const w = ff === "V" ? 0 : ff === "H" ? 1 : ff === "T" || a === b ? -1 : a > b ? 0 : 1;
       for (const [s, t, id, n] of [[0, c[3], c[89], c[90]], [1, c[6], c[91], c[92]]]) (DUG[t] ??= []).push({ o: c[0] + c[1], y, t, id: id && n !== "(none)" ? id : "", n, r: w < 0 ? 0 : w === s ? 1 : 2 }) }
@@ -64,7 +66,7 @@ export function buildTeams(REPO, { from = 1895, to = 2100, throws = () => "", lo
   for (const L of Object.values(DUG)) { L.sort((a, b) => a.o < b.o ? -1 : 1); whoRan(L).forEach((id, i) => { const g = L[i], q = Y[g.y][g.t]; if (!id || !q) return; const m = q.m[id] ??= [said[id] || id, 0, 0]; if (g.r) m[g.r]++ }) }
   /* October: one line a series */
   const PO = {}; for (const [f, r] of [["GLWC", "WC"], ["GLDV", "DV"], ["GLLC", "LC"], ["GLWS", "WS"]]) { const p = path.join(REPO, "gamelog", f + ".TXT"); if (!fs.existsSync(p)) continue; for (const l of fs.readFileSync(p, "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l), y = +c[0].slice(0, 4); if (y < from || y > to) continue; for (const [t, o, a, b] of [[c[3], c[6], +c[9], +c[10]], [c[6], c[3], +c[10], +c[9]]]) { const s = PO[`${t}|${y}|${r}|${o}`] ??= [0, 0, 0]; s[a > b ? 0 : a < b ? 1 : 2]++ } } }
-  return { years, Y, CL, PO } }
+  return { years, Y, CL, PO, DHS } }
 
 const rate = (v, y) => { const [AB, , H, D, T, HR, , BB, , HBP, SF] = v, sf = y < 1954 ? 0 : SF, ob = AB + BB + HBP + sf, a = AB ? H / AB : 0, o = ob ? (H + BB + HBP) / ob : 0, s = AB ? (H + D + 2 * T + 3 * HR) / AB : 0; return { AVG: a, OBP: o, SLG: s, OPS: o + s } };
 /* where each club stood in its season: 1 is best for the club whose page it is. null where any part of it wasn't kept that year */
@@ -96,7 +98,7 @@ export function teamPacks(R, tables, book = null) { const ty = tables["p2000_mlb
       const mg = Object.entries(q.m).map(([id, m]) => [id, ...m]).sort((a, b) => b[2] + b[3] - a[2] - a[3]);
       f.h.push([y, t, name, lg, d, W, L, T, RS, RA, pl, grp.length, gb, mg.map(m => [m[0], m[1], m[2], m[3]]), Object.entries(q.pk).sort((a, b) => b[1] - a[1]), q.at[1] ? Math.round(q.at[0] / q.at[1]) : 0, grp.some(x => x[0] !== t && Math.abs(pct(x) - pct(r)) < 1e-9) ? 1 : 0]);   /* last: level with another club (the standings we have don't say who won a tiebreaker, so the page says "tied") */
       const M = men[y + t] || { b: [], a: [] }; M.b.sort((a, b) => b[2] - a[2]); M.a.sort((a, b) => b[6] - a[6]);
-      f.s[y] = { g: q.g, cl: R.CL[y], u: q.u, o: q.o, gu: [...q.gu].join(" "), go: [...q.go].join(" "), rk: RK[t], n: rows.length, inn: q.inn, li: q.li, sp: q.sp, rp: q.rp, gp: [...q.gp].join(" "), late: q.late, fb: q.fb, hm: [hw, hl], b: M.b, a: M.a, dv: grp.map(x => [x[0], x[3], x[4]]).sort((a, b) => b[1] / (b[1] + b[2]) - a[1] / (a[1] + a[2])) } } }
+      f.s[y] = { g: q.g, cl: R.CL[y], u: q.u, o: q.o, gu: [...q.gu].join(" "), go: [...q.go].join(" "), rk: RK[t], n: rows.length, inn: q.inn, li: q.li, sp: q.sp, rp: q.rp, gp: [...q.gp].join(" "), late: q.late, fb: q.fb, hm: [hw, hl], ...(R.DHS?.[y + t] ? { dh: Object.entries(R.DHS[y + t]).sort((a, b) => b[1] - a[1]).slice(0, 4) } : {}), b: M.b, a: M.a, dv: grp.map(x => [x[0], x[3], x[4]]).sort((a, b) => b[1] / (b[1] + b[2]) - a[1] / (a[1] + a[2])) } } }
   const po = {}; for (const [k, s] of Object.entries(R.PO)) { const [t, y, r, o] = k.split("|"); (po[frOf(t)] ??= []).push([+y, r, o, ...s]) }
   const list = []; for (const [k, f] of Object.entries(F)) { const L = f.h, z = L[L.length - 1], ld = Object.fromEntries(Object.entries(tot[k]).map(([c, m]) => [c, Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10)])), ro = { WC: 0, DV: 1, LC: 2, WS: 3 };
     list.push([k, z[2], z[0] === last ? ABBR[k] || k : "", L[0][0], z[0], z[3], z[4], [...new Set(L.map(r => r[2]))].filter(x => x !== z[2]).join("; ")]); const ks = Object.keys(f.s), one = Object.fromEntries(ks.filter(y => +y === z[0]).map(y => [y, f.s[y]]));

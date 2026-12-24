@@ -64,10 +64,10 @@ export async function runMlb({ site, jobToken, dry = false, from = 1895, log = c
       log(`::notice title=mlb::pages: ${P.C.games} games, ${q.ok}/${q.seasons} club seasons and ${q.sOk}/${q.series} October series right; ${Object.entries(kb).map(([k, L]) => `${k} ${L.length > 1 ? L.length + " of up to " : ""}${Math.max(...L).toFixed(0)} KB`).join(", ")}`) }
     const auth = { Authorization: "Bearer " + jobToken }, index = {};
     for (const [n, o] of [...Object.entries(packs), ...Object.entries(zipped)]) { const gz = Buffer.isBuffer(o) ? o : gzipSync(Buffer.from(JSON.stringify(o)));
-      if (!/_mlb-([mxdglwsbcf]\d+|[tu][a-z\d]{3})$/.test(n)) log(`${n}: ${(gz.length / 1024).toFixed(0)} KB gzipped`);
+      if (!/_mlb-([mxdglwsbcfy]\d+|[tu][a-z\d]{3})$/.test(n)) log(`${n}: ${(gz.length / 1024).toFixed(0)} KB gzipped`);
       if (dry) continue;
       const r = await fetch(site + "/api/pack/" + n, { method: "PUT", body: gz, headers: { ...auth, "x-encoding": "gzip", "Content-Type": "application/json" } });
-      if (!r.ok) throw new Error(`pack ${n}: ${r.status}`); const x = await r.json(); if (!/_mlb-(s\d{4}|b\d{6})$/.test(n)) index[n] = { sha: x.sha, bytes: x.bytes, at: Date.now() } }   /* the days and boxes (1,074) are opened by name; in the index they would only make every visit read a longer list */
+      if (!r.ok) throw new Error(`pack ${n}: ${r.status}`); const x = await r.json(); if (!/_mlb-([sy]\d{4}|b\d{6})$/.test(n)) index[n] = { sha: x.sha, bytes: x.bytes, at: Date.now() } }   /* the days and boxes (1,074) are opened by name; in the index they would only make every visit read a longer list */
     if (!dry) { const r = await fetch(site + "/api/pack-index", { method: "PUT", body: JSON.stringify(index), headers: { ...auth, "Content-Type": "application/json" } }); if (!r.ok) throw new Error("pack index " + r.status) }
     log(`::notice title=mlb::${dry ? "dry run — nothing written" : Object.keys(index).length + " packs written"} · ${Math.round((Date.now() - t0) / 1000)} s in all`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }) } }

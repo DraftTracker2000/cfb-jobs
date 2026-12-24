@@ -13,7 +13,7 @@ import { gzipSync } from "node:zlib";
    between two power programs from here on: 236–163 together since 2014. The 4th-quarter team total under is done.
    Dec 24 (his BT-E: "Keep only the newly ranked one"; the Data Checker found no split before 2024 for the other three): points, yards a carry and yards a pass are done too, before their power rows had
    made a pick. The newly ranked one is a new row (…-pow-…), so weeks already saved keep the old ones and their count (rule 17). end: the last week an angle picks for · from: the first; no earlier week is filled */
-const LAST = [2026, 15], NEXT = [2026, 16], POW_H = [126, 93], POW_HIT = 57.5, wkIn = (A, g) => { const n = g.season * 100 + g.week; return (!A.end || n <= A.end[0] * 100 + A.end[1]) && (!A.from || n >= A.from[0] * 100 + A.from[1]) };
+const LAST = [2026, 15], NEXT = [2026, 16], FALL = [2027, 1], POW_H = [126, 93], POW_HIT = 57.5, wkIn = (A, g) => { const n = g.season * 100 + g.week; return (!A.end || n <= A.end[0] * 100 + A.end[1]) && (!A.from || n >= A.from[0] * 100 + A.from[1]) };
 const TESTED = [
   { k: "give", bet: "ats-me", hit: 56.6, h: [111, 85], lab: "Ball security" },
   { k: "give", bet: "tt-over", hit: 55.4, h: [107, 86], lab: "Ball security" },
@@ -23,12 +23,17 @@ const TESTED = [
   /* hunt 81 (Nov 28 — the owner, 10:41 am: "sure add it"; docs/research/pattern-hunt-81.md): the week's biggest success-rate mismatch (that
      offense vs the other defense) → bet against that team. Forward 58–45 in 7 seasons; power vs power 28–22, the rest 22–17. Counts from the
      week it was added (rule 17): weeks already saved keep what they had. */
-  { k: "succ", bet: "ats-other", hit: 56.3, h: [58, 45], lab: "Success rate", add: [2026, 13] },
+  { k: "succ", bet: "ats-other", hit: 56.3, h: [58, 45], lab: "Success rate", add: [2026, 13], end: LAST },
+  /* Dec 24 (his BT-J: "Off the page, keep counting it"; docs/research/two-gaps-dec24): weeks 1 to 10 only, 71–48 by one count and 63–48 by the other, picked and graded here from the 2027 season and shown nowhere
+     (the page lists only the angles in its COL_ANG_FWD) */
+  { k: "succ", id: "succ-wk10-watch", bet: "ats-other", hit: 56.8, h: [63, 48], lab: "Success rate", from: FALL, lastWk: 10 },
   /* hunt 81, walked forward inside the Group of 5 (Nov 28 — the owner, 10:52 am: "Add both, G5 games only"): among Group of 5 vs Group of 5
      games only, the week's biggest 4th-quarter-points mismatch (that offense vs the other defense) → under. Forward inside the Group of 5:
      its team total under 61–44 (7 seasons), the game under 78–57 (9 seasons). */
   { k: "q4", bet: "tt-under", hit: 58.1, h: [61, 44], lab: "4th-quarter points", g5: true, add: [2026, 13], end: LAST },
-  { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true, add: [2026, 13] }];
+  { k: "q4", bet: "tot-under", hit: 57.8, h: [78, 57], lab: "4th-quarter points", g5: true, add: [2026, 13], end: LAST },
+  /* Dec 24 (his BT-J: "Yes, only at 7 or more"): the week's biggest, and only when the spread is 7 or more: from the 2027 season. Under 62–41 to 2025 by the Data Checker's count (72–43 by the other), 64–46 with 2026 to week 12; under 7 it lost on both */
+  { k: "q4", id: "q4-big-tot-under", bet: "tot-under", hit: 58.2, h: [64, 46], lab: "4th-quarter points", g5: true, from: FALL, minSp: 7 }];
 /* hunt 82 (Nov 28 — the owner, 12:29 pm: "we should definitely exhaust all areas of angles"; 12:4x pm picks; docs/research/pattern-hunt-82.md):
    spots from the schedule — every game in the spot gets the bet, not just the week's biggest. Forward records (walk forward, by tier):
      alt   home team at 4,000+ ft vs a visitor from under 2,000 ft → home covers 92–60 (power vs power 39–20, the rest 45–37)
@@ -129,7 +134,7 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
     for (const m in M) { const sg = M[m], a = z(S5.map(s => s.L["o_" + m] == null ? null : sg * s.L["o_" + m])), b = z(S5.map(s => s.O["d_" + m] == null ? null : sg * s.O["d_" + m]));
       S5.forEach((s, i) => { s["m5_" + m] = a[i] == null || b[i] == null ? null : a[i] + b[i] }) }
     const team = [];
-    for (const A of TESTED) { const mk = (A.g5 ? "m5_" : "mo_") + A.k, s = (A.g5 ? S5 : S).filter(x => x[mk] != null).sort((a, b) => b[mk] - a[mk])[0]; if (!s || !wkIn(A, s.g)) continue;
+    for (const A of TESTED) { const mk = (A.g5 ? "m5_" : "mo_") + A.k, s = (A.g5 ? S5 : S).filter(x => x[mk] != null).sort((a, b) => b[mk] - a[mk])[0]; if (!s || !wkIn(A, s.g) || (A.lastWk && s.g.week > A.lastWk) || (A.minSp && !(Math.abs(s.sp) >= A.minSp))) continue;
       if ((A.bet === "tot-under" || A.bet === "tt-over" || A.bet === "tt-under") && s.ou == null) continue;
       const bet = A.bet === "ats-me" ? { t: "ats", side: s.t, line: r2(-s.sp) } : A.bet === "ats-other" ? { t: "ats", side: s.o, line: r2(s.sp) } : A.bet === "tot-under" ? { t: "tot", dir: "under", line: r2(s.ou) } : { t: "tt", side: s.t, dir: A.bet === "tt-under" ? "under" : "over", line: Math.round(s.imp * 2) / 2 };
       team.push({ k: A.id || A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: s.t, opp: s.o, bet, why: why(A.k, s), hit: A.hit, h: A.h }) }

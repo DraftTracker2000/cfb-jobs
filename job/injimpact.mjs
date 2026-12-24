@@ -2,7 +2,8 @@
    specific injury data. like sometimes a player doesnt fall off when they get a particular injury").
 
    Every NFL stint since 2016 where a QB, RB, WR or TE missed at least one game hurt (the injury history pack), against his own games:
-     before — his last 4 regular-season games played before the stint (this season, or the end of last season)
+     before — his last 4 regular-season games played before the one he was hurt in (this season, or the end of last season). He's first on the
+              report the week after, so the last game before it is the one he left hurt, and it isn't his usual (Dec 24: 7.2 points, against 8.7)
      after  — his first 4 games back (rest of the season, or next season if it ended his year)
    PPR points a game and snap share, before and after. Grouped by position and injury (hamstring, high ankle, ACL …), the typical player's
    "after" as a share of his "before" (the median), how often he fell off (under 80%), and how many came back that season.
@@ -27,6 +28,8 @@ export function injKey(name) {
 }
 const med = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2 };
 
+/* his games before the one he was hurt in: a game two weeks or less before he's first on the report is that one (a bye can fall between) */
+export const beforeHurt = (L, w0) => { const b = L.filter(x => x.w < w0); if (b.length && w0 - b[b.length - 1].w <= 2) b.pop(); return b };
 export async function buildInjImpact({ getPack, season, nflSeason = season, log = console.log }) {
   const IHp = await getPack(`p${season}_injhist`), IH = IHp && IHp.injhist; if (!IH) throw new Error("no injury history pack");
   const PL = await getPack(`p${nflSeason}_nfl-players`); const posOf = {};
@@ -47,7 +50,7 @@ export async function buildInjImpact({ getPack, season, nflSeason = season, log 
         else { cur = { w0: w, w1: w, i, m, lm: m }; S.push(cur) } }
       for (const st of S) { if (!st.m) continue; const key = injKey(st.i >= 0 ? IH.inj[st.i] : ""); if (!key) continue;
         const mine = (games[y] && games[y][g]) || [], prevY = (games[y - 1] && games[y - 1][g]) || [];
-        let before = mine.filter(x => x.w < st.w0).slice(-4); if (before.length < 2) before = [...prevY.slice(-(4 - before.length)), ...before];
+        let before = beforeHurt(mine, st.w0).slice(-4); if (before.length < 2) before = [...prevY.slice(-(4 - before.length)), ...before];
         let after = mine.filter(x => x.w > st.w1).slice(0, 4), same = after.length > 0; if (after.length < 4) after = [...after, ...((games[y + 1] && games[y + 1][g]) || []).slice(0, 4 - after.length)];
         if (before.length < 2 || after.length < 2) continue;
         const b = before.reduce((a, x) => a + x.fp, 0) / before.length, a = after.reduce((s2, x) => s2 + x.fp, 0) / after.length;
@@ -87,11 +90,11 @@ export async function buildInjImpact({ getPack, season, nflSeason = season, log 
     const rep = Object.entries(keys).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}:${n}`).join(",");
     if (missed || qN || rep) SUM[g] = [Math.round(lost), seasons, missed, qN, qP, qP ? +(qFp / qP).toFixed(1) : null, wW, wL, wN ? +(wPF / wN).toFixed(1) : null, wN, oW, oL, oN ? +(oPF / oN).toFixed(1) : null, oN, rep] }
   const posAvg = {}; for (const p in posTot) posAvg[p] = +(posTot[p][0] / Math.max(1, posTot[p][1])).toFixed(2);
-  /* the yardstick: the same comparison with no injury in between — any 4 games against the 4 before them, players at 5+ points — because
+  /* the yardstick: the same comparison with no injury in between — any 4 games against the 4 before them with one left out between, as above, players at 5+ points — because
      points bounce around anyway; an injury "costs" only what it takes beyond this */
   const base = {};
   for (const y in games) for (const g in games[y]) { const pos = posOf[g] === "FB" ? "RB" : posOf[g]; if (!["QB", "RB", "WR", "TE"].includes(pos)) continue;
-    const L = games[y][g]; for (let i = 4; i + 4 <= L.length; i += 4) { const b = L.slice(i - 4, i).reduce((a, x) => a + x.fp, 0) / 4, a = L.slice(i, i + 4).reduce((s2, x) => s2 + x.fp, 0) / 4;
+    const L = games[y][g]; for (let i = 4; i + 5 <= L.length; i += 5) { const b = L.slice(i - 4, i).reduce((a, x) => a + x.fp, 0) / 4, a = L.slice(i + 1, i + 5).reduce((s2, x) => s2 + x.fp, 0) / 4;
       if (b >= 5) (base[pos] = base[pos] || []).push(a / b) } }
   const B = {}; for (const pos in base) B[pos] = [base[pos].length, +med(base[pos]).toFixed(3), +(base[pos].filter(x => x < 0.8).length / base[pos].length).toFixed(3)];
   log(`injury impact: ${Object.keys(out).length} position-injury groups, ${Object.keys(P).length} players · no-injury yardstick ${JSON.stringify(B)}`);

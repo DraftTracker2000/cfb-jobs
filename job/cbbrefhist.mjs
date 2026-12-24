@@ -11,6 +11,7 @@
       wins and loses with (p2000_cbb-refcar-<lg><shard>), and for each coach every official he's had (p2000_cbb-coachref-<lg><shard>).
       Fouls "vs their usual" = a team's fouls in his games against that team's own average that season. */
 import { bbRefRow, BB_REF_COLS, refNm } from "./lib/bbref.mjs";
+import { csvRows } from "./lib/files.mjs";
 
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
 const LGP = { c: "mens-college-basketball", n: "nba" };
@@ -68,6 +69,16 @@ export function nbaLines(H) { const K = {}, med = v => { v = v.filter(x => x != 
   return row => { const x = K[row[I.home] + "|" + row[I.away] + "|" + row[I.date]]; return x ? [x[1], x[2]] : null } }
 export function fillLines(P, find) { let n = 0; for (const r of Object.values(P.g || {})) { if (r[I.spread] != null || r[I.total] != null) continue; const l = find(r); if (!l || (l[0] == null && l[1] == null)) continue; r[I.spread] = l[0]; r[I.total] = l[1]; n++ } return n }
 
+/* ---------- fouls ESPN's page doesn't have (Dec 24) ----------
+   Its pages for the NBA's 2017-18 say 0 or 1 foul a game, and 1,140 nights counted as nearly foulless: Scott Foster read 40.9 a game, not 42.6. The public box scores
+   have them all (each man's, added up: the same as the team's in 2,626 of 2,626 team games). An NBA game under 15 fouls isn't one: the fewest in three seasons of real games is 21 */
+export const NO_FOULS = 15;
+const thin = r => r[I.hF] != null && r[I.aF] != null && r[I.hF] + r[I.aF] < NO_FOULS;
+export const thinFouls = P => Object.values((P && P.g) || {}).filter(thin).length;
+/* the box file's rows → "game|team" → fouls */
+export function boxFouls(R) { const h = R[0] || [], g = h.indexOf("game_id"), t = h.indexOf("team_id"), f = h.indexOf("fouls"), o = {}; if (g < 0 || t < 0 || f < 0) return o; for (let i = 1; i < R.length; i++) { const x = R[i], v = parseFloat(x[f]); if (!x[g] || !isFinite(v)) continue; const k = parseInt(x[g]) + "|" + parseInt(x[t]); o[k] = (o[k] || 0) + v } return o }
+export function fillFouls(P, F) { let n = 0; for (const [id, r] of Object.entries(P.g || {})) { if (!thin(r)) continue; const a = F[id + "|" + r[I.hId]], b = F[id + "|" + r[I.aId]]; if (a == null || b == null || a + b < NO_FOULS) continue; r[I.hF] = a; r[I.aF] = b; n++ } return n }
+
 /* ---------- 3. totals ---------- */
 /* a season's tuple: games, games with fouls, fouls, road−home fouls, games with FTA, FTA, points, O/U games, overs, home games, home wins,
    home ATS games, home covers (older box scores sometimes lack fouls, so they keep their own count) */
@@ -114,12 +125,17 @@ export async function refHist({ getPack, putPack, log, NEXT, curNba, getOdds = n
       else if (getOdds) { const H = await getOdds(y); if (H && H.n) find = nbaLines(H) }
       if (!find) { log(`refhist ${lg} ${y}: no saved lines to fill from`); continue }
       const n = fillLines(P, find); if (n) { P.ln = n; await putPack(`p${y}_cbb-refraw-${lg}`, P) } log(`refhist ${lg} ${y}: ${n} of ${Object.keys(P.g).length} games given our saved line`) } catch (e) { log(`refhist lines ${lg} ${y}: ${e.message}`) } }
+  /* once per season: the fouls ESPN's page is missing */
+  for (const [y, P] of Object.entries(raw.n)) { if (!P || !P.done || P.fl) continue; const n0 = thinFouls(P); if (n0 < 20) continue;
+    try { const r = await fetch(`https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`, { redirect: "follow" }); if (!r.ok) throw new Error("box file " + r.status);
+      const n = fillFouls(P, boxFouls(csvRows(await r.text()))); if (n) { P.fl = n; await putPack(`p${y}_cbb-refraw-n`, P) } log(`refhist n ${y}: ${n0} games with no fouls on ESPN's page, ${n} filled from the box scores`) } catch (e) { log(`refhist fouls ${y}: ${e.message}`) } }
   /* the last two seasons from the daily pack */
   const D = await getPack("p2000_cbb-refs").catch(() => null);
   const rows = { c: [], n: [] };
   for (const lg of ["c", "n"]) { for (const [y, P] of Object.entries(raw[lg])) for (const r of Object.values(P.g || {})) rows[lg].push({ season: +y, ...Object.fromEntries(BB_REF_COLS.map((k, i) => [k, r[i]])) });
     if (D && D.g && D.cols) for (const r of Object.values(D.g[lg] || {})) rows[lg].push(Object.fromEntries(D.cols.map((k, i) => [k, r[i]]))) }
   for (const lg of ["c", "n"]) for (const r of rows[lg]) r.refs = [...new Set((r.refs || []).map(refNm))];   /* games kept before Dec 15 */
+  for (const r of rows.n) if (r.hF != null && r.aF != null && r.hF + r.aF < NO_FOULS) r.hF = r.aF = null;   /* still none on file: not counted, never a night without fouls */
   /* old box lines without team ids borrow them from the same abbreviation in the same season or later */
   for (const lg of ["c", "n"]) { const id = {}; for (const r of [...rows[lg]].sort((a, b) => a.season - b.season)) { if (r.hId) id[r.home] = r.hId; if (r.aId) id[r.away] = r.aId }
     for (const r of rows[lg]) { if (!r.hId && id[r.home]) r.hId = id[r.home]; if (!r.aId && id[r.away]) r.aId = id[r.away] } }

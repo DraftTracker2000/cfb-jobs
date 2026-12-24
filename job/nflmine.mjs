@@ -130,6 +130,14 @@ export function mineBuildBbPbp(PB) { const out = parts(() => ({ v: V, p: {}, t: 
   return { parts: out, rank: { season: PB.season, through: PB.through, players: rank } } }
 /* a college player's page also wants (Dec 24): p<S>_cbb-nowc-<00..63> { v, p: {player id: his rows of p<S>_cbb-careers} }, and p<S>_cbb-lite { season, coaches: {id: { nm, score }}, bySeason: {year: {team: coach}}, nba: {college id: NBA id} },
    15 KB in place of every coach's whole record and every NBA player's (0.8 MB) */
+/* a college team's page (Dec 24): p<S>_cbb-tlogs { v, season, cols, teams }: every team's own game lines, and p<S>_cbb-tmen-<00..31> { v, t: {team id: { p: {player id: his games for that team}, n: {player id: name} }} }.
+   And p<S>_cbb-lwho { v, season, w: {player id: [name, his last team]} }, what a list of names needs to link them. Everybody's games, 1.5 MB, were read for each of these */
+export const teamPart = id => String((+id || 0) % 32).padStart(2, "0");   /* the page has the same sum (loadTmLogs) */
+export function mineTeams(L) { const out = {}; for (let i = 0; i < 32; i++) out[String(i).padStart(2, "0")] = { v: V, t: {} }; const t = L.cols.player.indexOf("team"), nm = L.names || {};
+  for (const id in L.teams || {}) out[teamPart(id)].t[id] = { p: {}, n: {} };
+  for (const id in L.players) for (const r of L.players[id]) { const F = out[teamPart(r[t])].t, T = F[r[t]] = F[r[t]] || { p: {}, n: {} }; (T.p[id] = T.p[id] || []).push(r); if (nm[id]) T.n[id] = nm[id] }
+  const w = {}; for (const id in L.players) { const R = L.players[id]; if (R.length) w[id] = [nm[id] || "", R[R.length - 1][t]] }
+  return { parts: out, teams: { v: V, season: L.season, cols: L.cols, teams: L.teams }, who: { v: V, season: L.season, w } } }
 export function mineCareers(C) { const out = parts(() => ({ v: V, p: {} })); for (const id in C) out[mineOf(id)].p[id] = C[id]; return out }
 export function bbLite({ S, coaches, bySeason, nba }) { const c = {}, n = {}; for (const [id, x] of Object.entries(coaches || {})) { c[id] = { nm: x.nm, score: x.score }; if (x.past) c[id].past = x.past }
   for (const [eid, x] of Object.entries(nba || {})) if (x && x.cid != null && !(x.cid in n)) n[x.cid] = eid; return { season: S, coaches: c, bySeason, nba: n } }

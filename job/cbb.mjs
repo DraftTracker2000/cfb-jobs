@@ -26,12 +26,13 @@ import { buildNcaaRuns } from "./cbbncaa.mjs";
 import { buildCombine } from "./cbbcombine.mjs";
 import { buildNbaStats } from "./cbbnbastats.mjs";
 import { buildPast, confTourneyIds } from "./cbbpast.mjs";
+import { sameMen, homesOf, ASK_HOMES } from "./onemen.mjs";
 import { awardPos } from "./cbbawardpos.mjs";
 import { runPbp } from "./cbbpbp.mjs";
 import { buildCoachX } from "./cbbcoachx.mjs";
 import { buildOldDraft } from "./cbbolddraft.mjs";
 import { NBA_COLLEGE, collegeOf } from "./nbacollege.mjs";
-import { wikiSchoolKey } from "./cbbcoach.mjs";
+import { styleRow, wikiSchoolKey } from "./cbbcoach.mjs";
 import { buildNba, buildNbaGames, refreshNbaOnCourt, beforeShot } from "./cbbnba.mjs";
 import { buildNbaFront } from "./cbbfront.mjs";
 import { fetchRosters, fetchSummary } from "./cbbespn.mjs";
@@ -85,6 +86,10 @@ async function cbLive(path, params = {}) {
     } catch (e) { if (k >= 3) throw e; await sleep(3000 * (k + 1)) }
   }
 }
+/* this season's pace from the counts, like the past seasons' (Dec 24): the source's own is off by more than 1.5 for 31 teams (South Alabama 56, by the counts 66). Its number only when there are no counts */
+export const paceNow = ts => { const v = ts && ts.teamStats ? styleRow(ts)[2] : null, w = ts && ts.pace; return v != null ? v : w >= 50 && w <= 95 ? Math.round(10 * w) / 10 : null };
+/* the share of its own misses a team gets back (Dec 24): the source's number is offensive rebounds over the team's own rebounds (Houston 35.5, really 43.0) */
+export const orbOf = (u, o) => { const a = u && u.rebounds && u.rebounds.offensive, b = o && o.rebounds && o.rebounds.defensive; return a != null && b > 0 ? Math.round(1000 * a / (a + b)) / 10 : null };
 /* CBBD's adjusted net rating isn't on one scale (Oct 11): against its own SRS the slope is 0.29 in 2014/2018/2023, 1.1 in 2020, 1.75–1.9
    from 2022, and in 2014 and 2023 it barely tracks results. adj: { season: { teamId: [net, conf] } }, srs: { season: { teamId: rating } }.
    Each season's net is divided by its slope against SRS and multiplied by 1.8 (the recent scale); a season where they correlate under 0.8
@@ -392,7 +397,7 @@ export async function main() {
     const seasons = []; for (let y = add || HFROM; y < S; y++) seasons.push(y);
     await pool(seasons, 3, async y => {
       const st = await cb("/stats/player/season", { season: y }); H.stats[y] = await fillPos(st.filter(r => r.minutes > 0).map(trimRow), y);
-      const ro = await cb("/teams/roster", { season: y }); for (const t of ro) for (const p of t.players || []) { if (p.height) H.ht[p.id] = [p.height, p.weight || null]; if (p.startSeason) H.start[p.id] = Math.min(H.start[p.id] || 9999, p.startSeason) }
+      const ro = await cb("/teams/roster", { season: y }); homesOf(H.home = H.home || {}, ro); (H.homeYs = H.homeYs || []).push(y); for (const t of ro) for (const p of t.players || []) { if (p.height) H.ht[p.id] = [p.height, p.weight || null]; if (p.startSeason) H.start[p.id] = Math.min(H.start[p.id] || 9999, p.startSeason) }
       let adj = await cb("/ratings/adjusted", { season: y }); if (!adj.length) adj = (await cb("/ratings/srs", { season: y })).map(t => ({ teamId: t.teamId, conference: t.conference, netRating: t.rating * 1.0 }));
       H.adj[y] = Object.fromEntries(adj.map(t => [t.teamId, [r1(t.netRating), t.conference]]));
     });
@@ -402,6 +407,10 @@ export async function main() {
   /* last season's lines once more in the new season (Dec 23, BK-4): the source keeps correcting them after they're put away. A short answer changes nothing */
   if (inSeason && H.late !== S - 1 && (H.stats[S - 1] || []).length) try { const now = await fillPos((await cb("/stats/player/season", { season: S - 1 })).filter(r => r.minutes > 0).map(trimRow), S - 1), was = Object.fromEntries(H.stats[S - 1].map(r => [r.id + "|" + r.tm, r]));
     if (now.length >= .98 * H.stats[S - 1].length) { const mv = now.filter(r => { const o = was[r.id + "|" + r.tm]; return o && ["g", "pts", "reb", "ast", "stl", "blk", "tov"].some(k => o[k] !== r[k]) }).length; H.stats[S - 1] = now; H.late = S - 1; await putPack("p2000_cbb-hist", H); log(`history cache: ${S - 1}'s lines read again: ${mv} of ${now.length} players changed`) } else log(`history cache: ${S - 1} came back short (${now.length}), kept`) } catch (e) { log("last season again: " + e.message) }
+  /* hometowns (Dec 24), to tell one man under two ids (job/onemen.mjs): a roster call for each finished season, once; after that one a year. A season that doesn't answer is asked again, three times at most */
+  { H.home = H.home || {}; H.homeYs = H.homeYs || []; H.homeNo = H.homeNo || {}; const need = []; if (ASK_HOMES) for (let y = HFROM; y < S; y++) if (!H.homeYs.includes(y) && !(H.homeNo[y] >= 3)) need.push(y);
+    if (need.length) { await pool(need, 3, async y => { const ro = await cb("/teams/roster", { season: y }).catch(() => null); if (!ro || !ro.length) { H.homeNo[y] = (H.homeNo[y] || 0) + 1; return } H.homeYs.push(y); homesOf(H.home, ro) });
+      await putPack("p2000_cbb-hist", H); log(`history cache: hometowns for ${Object.keys(H.home).length} men (${H.homeYs.length} of ${S - HFROM} seasons)`) } }
   /* Dec 15: the games the source left out, from ESPN's season totals (espnTotals above); the cache is stored filled, so this writes once */
   try { const { readFileSync } = await import("node:fs"); const n = espnTotals(H.stats, JSON.parse(readFileSync(new URL("./cbb-espn-totals.json", import.meta.url), "utf8")));
     if (n) { await putPack("p2000_cbb-hist", H); log(`history cache: ${n} season lines filled from ESPN's totals`) } } catch (e) { log("espn totals: " + e.message) }
@@ -421,6 +430,7 @@ export async function main() {
   for (const r of rowsS) if (r.np && r.pf0 && RO[r.id] && !RO[r.id].posFull) RO[r.id].posFull = r.pf0;
   for (const [id, r] of Object.entries(RO)) { if (r.ht) H.ht[id] = [r.ht, r.wt || null]; if (r.start) H.start[id] = Math.min(H.start[id] || 9999, r.start) }
   fixHeights(H.ht);
+  const HOME = homesOf({ ...H.home }, rosterS);
   let adjS = await cb("/ratings/adjusted", { season: S });
   const ADJ = Object.fromEntries(adjS.map(t => [t.teamId, t]));
   H.adj[S] = Object.fromEntries(adjS.map(t => [t.teamId, [r1(t.netRating), t.conference]]));
@@ -444,8 +454,11 @@ export async function main() {
   /* in season the class that enrolled this year (recruits of S−1) keeps its recruiting grade until it has played enough (Oct 13 opening-night check) */
   const recFresh = await cb("/recruiting/players", { year: off ? S : S - 1 });
   const ALL = (await import("./cbbrecords.mjs")).splitMen({ ...H.stats, [S]: rowsS });   /* two men under one id, each his own (Dec 24) */
+  /* one man under two ids (Dec 24): the ids stay, and what's added up over a career reads all of his */
+  const ONE = sameMen(ALL, { home: HOME, ht: H.ht, normName }), idsOf = id => ONE.of[id] || [id], manOf = id => { const l = ONE.of[id]; return l ? l[l.length - 1] : id };
+  { const nm = {}; for (const rows of Object.values(ALL)) for (const r of rows) if (ONE.of[r.id]) nm[r.id] = r.nm; log(`one man, two ids: ${ONE.pairs.length} joined (${ONE.pairs.filter(p => p[2] === "home").length} by hometown, ${ONE.pairs.filter(p => p[2] === "school").length} at one school)`); const L = ONE.pairs.filter(p => p[3] >= 5).map(p => `${nm[p[1]]} ${p[0]}→${p[1]}${p[2] === "school" ? " (school)" : ""}`); for (let i = 0; i < L.length; i += 40) log("one man, both halves 5+ games: " + L.slice(i, i + 40).join(", ")) }
   /* college basketball records (Dec 2 — the owner's audit pick): season and career top 10s from these same season totals, no new calls */
-  try { const { buildCbbRecords } = await import("./cbbrecords.mjs"); await putPack("p2000_cbb-records", buildCbbRecords({ ALL, TEAM, S })); log("college records: written") } catch (e) { log("college records: " + e.message) }
+  try { const { buildCbbRecords } = await import("./cbbrecords.mjs"); await putPack("p2000_cbb-records", buildCbbRecords({ ALL, TEAM, S, manOf })); log("college records: written") } catch (e) { log("college records: " + e.message) }
 
   /* the NBA draft, each pick linked to a college player where we can */
   const draft = await cb("/draft/picks");
@@ -460,6 +473,7 @@ export async function main() {
     d._id = id; if (id && (!DRAFTED[id] || DRAFTED[id].overall > d.overall)) DRAFTED[id] = d;
   }
   log(`draft: ${draft.length} picks, ${Object.keys(DRAFTED).length} linked to college players`);
+  for (const id of Object.keys(ONE.of)) if (DRAFTED[id]) for (const x of ONE.of[id]) DRAFTED[x] = DRAFTED[x] || DRAFTED[id];
 
   /* NBA careers (job/cbbnba.mjs), joined on the ESPN id CBBD keeps for every college player */
   const sidToCbbd = {}; for (const rows of Object.values(ALL)) for (const r of rows) if (r.sid) sidToCbbd[r.sid] = r.id;
@@ -499,6 +513,7 @@ export async function main() {
   const REC = {};
   const firstSeason = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) firstSeason[r.id] = Math.min(firstSeason[r.id] || 9999, +y);
   const firstTeam = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) if (+y === firstSeason[r.id]) firstTeam[r.id] = r.tm;
+  const startOf = { ...H.start }; for (const L of new Set(Object.values(ONE.of))) { const a = L[0], st = Math.min(...L.map(i => H.start[i] || 9999)); for (const i of L) { firstSeason[i] = firstSeason[a]; firstTeam[i] = firstTeam[a]; if (st < 9999) startOf[i] = st } }
   const recIx = {}; for (const [y, list] of Object.entries(H.rec)) for (const r of list) (recIx[r[0] + "|" + (+y + 1)] = recIx[r[0] + "|" + (+y + 1)] || []).push(Object.assign(r.slice(0, 8), { 8: +y }));
   const playedAt = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) (playedAt[r.id] = playedAt[r.id] || new Set()).add(y + "|" + r.tm);
   /* Oct 11: CBBD's recruit rows carry the athlete id — match on it first; the name-and-school match stays as the fallback */
@@ -506,8 +521,8 @@ export async function main() {
   let byId = 0, changed = 0, notHis = 0;
   for (const [y, rows] of Object.entries(ALL)) for (const r of rows) {
     if (REC[r.id] !== undefined) continue;
-    const fs = Math.min(firstSeason[r.id], H.start[r.id] || 9999);
-    const idHit = recById[String(r.id)];
+    const fs = Math.min(firstSeason[r.id], startOf[r.id] || 9999);
+    const idHit = idsOf(r.id).map(i => recById[String(i)]).find(Boolean);
     if (idHit) { const c0 = recIx[normName(r.nm) + "|" + fs] || recIx[normName(r.nm) + "|" + (fs + 1)] || recIx[normName(r.nm) + "|" + (fs - 1)];
       const nameHit = c0 ? (c0.find(x => x[1] === firstTeam[r.id]) || (c0.length === 1 ? c0[0] : null)) : null; if (nameHit !== idHit) changed++; byId++; REC[r.id] = idHit; continue }
     const c = recIx[normName(r.nm) + "|" + fs] || recIx[normName(r.nm) + "|" + (fs + 1)] || recIx[normName(r.nm) + "|" + (fs - 1)];
@@ -525,7 +540,7 @@ export async function main() {
     d.p5 = awardPos(r.nm, r.s) || pos5({ pos: r.pos, ht: ht || null, d, listed: rc ? rc[7] : null });   /* the Hall of Fame position awards decide when they name him */ d.pPG = d.p5 === "PG" ? 1 : 0; d.pSG = d.p5 === "SG" ? 1 : 0; d.pSF = d.p5 === "SF" ? 1 : 0; d.pPF = d.p5 === "PF" ? 1 : 0;
     return d;
   }
-  const yrOf = r => Math.max(1, Math.min(5, r.s - Math.min(firstSeason[r.id] || r.s, H.start[r.id] || 9999) + 1));
+  const yrOf = r => Math.max(1, Math.min(5, r.s - Math.min(firstSeason[r.id] || r.s, startOf[r.id] || 9999) + 1));
   const TRAIN_FROM = 2012, KNOWN_TO = S - 3;                     // a season's outcome is known three drafts later
   const hist = [];
   for (let y = TRAIN_FROM; y <= S; y++) for (const r of (ALL[y] || [])) {
@@ -660,7 +675,7 @@ export async function main() {
   const board = [];
   const CLS = ["FR", "SO", "JR", "SR", "GR"];
   /* career totals (every Division I season since 2008) — the tiles show last season and the career side by side */
-  const CAR = {}; for (const [y, rows] of Object.entries(ALL)) for (const x of rows) { if (!x.g) continue; const c = CAR[x.id] = CAR[x.id] || { g: 0, gs: 0, n: 0, min: 0, pts: 0 }; c.g += x.g; c.gs += x.gs; c.n++; c.min += x.min; c.pts += x.pts }
+  const CAR = {}; for (const [y, rows] of Object.entries(ALL)) for (const x of rows) { if (!x.g) continue; for (const id of idsOf(x.id)) { const c = CAR[id] = CAR[id] || { g: 0, gs: 0, n: 0, min: 0, pts: 0 }; c.g += x.g; c.gs += x.gs; c.n++; c.min += x.min; c.pts += x.pts } }
   /* this season's line from a stats row, for rows that carry no graded line of their own (Nov 29 — the owner: "well thats an issue", on
      freshmen and players with no stats on file showing nothing after 7 games; asked "add this season's line … run it once": "Yes, fix and
      run it"). Additive: the grade, the id and the board place are unchanged */
@@ -750,8 +765,8 @@ export async function main() {
   /* careers: every season of every board player */
   const careers = {};
   const ids = new Set(board.map(p => p.id));
-  for (const [y, rows] of Object.entries(ALL)) for (const r of rows) if (ids.has(r.id) && r.min > 0)
-    (careers[r.id] = careers[r.id] || []).push([+y, r.tm, r.g, r.gs, r.min, r.pts, r.reb, r.ast, r.stl, r.blk, r.tov, r.fgm, r.fga, r.tpm, r.tpa, r.ftm, r.fta, r1(r.usg), r1(r.ortg), r1(r.ws), r3(r.ws40)]);
+  for (const [y, rows] of Object.entries(ALL)) for (const r of rows) if (r.min > 0) for (const id of idsOf(r.id)) if (ids.has(id))
+    (careers[id] = careers[id] || []).push([+y, r.tm, r.g, r.gs, r.min, r.pts, r.reb, r.ast, r.stl, r.blk, r.tov, r.fgm, r.fga, r.tpm, r.tpa, r.ftm, r.fta, r1(r.usg), r1(r.ortg), r1(r.ws), r3(r.ws40)]);
   for (const k in careers) careers[k].sort((a, b) => a[0] - b[0]);
 
   /* ---------- teams ---------- */
@@ -778,7 +793,7 @@ export async function main() {
   const tstats = await cb("/stats/team/season", { season: S });
   const TST = Object.fromEntries(tstats.map(t => [t.teamId, t]));
   /* conference-tournament games, so conference records are the regular season only */
-  const TOURN = confTourneyIds(G.filter(g => g.season === S).map(g => [g.id, String(g.startDate).slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0]), id => (TEAM[id] || {}).conference || (ADJ[id] || {}).conference);
+  const TOURN = confTourneyIds(G.filter(g => g.season === S).map(g => [g.id, String(g.startDate).slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0]), id => (ADJ[id] || {}).conference || (TEAM[id] || {}).conference);   /* the conference he played in that season first: by today's, 73 teams' last-season conference records left out regular games (Dec 24) */
   /* our own ratings (Oct 21, job/cbbrate.mjs): offense, defense, net and tempo per 100 possessions, adjusted for opponent and home court;
      the lab shows them and the lab's pick uses them (live keeps CBBD's until the owner promotes it). Worked out once, after the games step has
      its results cache (a first run fills every finished season; after that only this season is read) */
@@ -799,8 +814,8 @@ export async function main() {
       bx: (() => { const N = v => v == null ? null : typeof v === "object" ? (v.total ?? v.made ?? null) : +v, one = X => X && Object.keys(X).length ? { pts: N(X.points), fgm: N(X.fieldGoals && X.fieldGoals.made), fga: N(X.fieldGoals && X.fieldGoals.attempted), tpm: N(X.threePointFieldGoals && X.threePointFieldGoals.made), tpa: N(X.threePointFieldGoals && X.threePointFieldGoals.attempted),
           ftm: N(X.freeThrows && X.freeThrows.made), fta: N(X.freeThrows && X.freeThrows.attempted), reb: N(X.rebounds), oreb: N(X.rebounds && X.rebounds.offensive), dreb: N(X.rebounds && X.rebounds.defensive), ast: N(X.assists), stl: N(X.steals), blk: N(X.blocks), tov: N(X.turnovers), pf: N(X.fouls) } : null;
         const u0 = one(u); return u0 ? { g: ts.games || gs.length || null, ...u0, opp: one(o) } : null })(),
-      rec: [w, l, cw, cl], ap: AP[id] || null, apLast: APlast[id] || null, pace: r1(ts.pace),
-      ff: u.fourFactors ? { efg: r1(u.fourFactors.effectiveFieldGoalPct), tov: r1(pctOf(u.fourFactors.turnoverRatio)), orb: r1(u.fourFactors.offensiveReboundPct), ftr: r1(u.fourFactors.freeThrowRate), oefg: r1((o.fourFactors || {}).effectiveFieldGoalPct), otov: r1(pctOf((o.fourFactors || {}).turnoverRatio)), oorb: r1((o.fourFactors || {}).offensiveReboundPct), oftr: r1((o.fourFactors || {}).freeThrowRate) } : null,
+      rec: [w, l, cw, cl], ap: AP[id] || null, apLast: APlast[id] || null, pace: paceNow(ts),
+      ff: u.fourFactors ? { efg: r1(u.fourFactors.effectiveFieldGoalPct), tov: r1(pctOf(u.fourFactors.turnoverRatio)), orb: orbOf(u, o), ftr: r1(u.fourFactors.freeThrowRate), oefg: r1((o.fourFactors || {}).effectiveFieldGoalPct), otov: r1(pctOf((o.fourFactors || {}).turnoverRatio)), oorb: orbOf(o, u), oftr: r1((o.fourFactors || {}).freeThrowRate) } : null,
       games: res, next, roster: board.filter(p => p.tm === id).map(p => p.id),
       recruits: recFresh.filter(r => (r.committedTo || {}).id === id).map(r => ({ nm: r.name, pos: r.position, st: r.stars, rk: r.ranking, r: r3(r.rating), ht: r.heightInches })),
       portalIn: [...portal, ...portalNext].filter(p => p.destination && p.destination.id === id).map(p => ({ nm: p.firstName + " " + p.lastName, pos: p.position, from: (p.origin || {}).name, st: p.stars, y: p.year })),

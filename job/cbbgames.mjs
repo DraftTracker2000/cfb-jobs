@@ -35,7 +35,9 @@ export function pollsByWeek(rows, y) { const last = AP_LAST[y]; if (!last) retur
 export function seasonMins(PL, PB) { const C = (PL.cols && PL.cols.player) || [], ix = k => C.indexOf(k), out = {}, nm = id => (PB.players[id] && PB.players[id].nm) || null;
   for (const [id, rows] of Object.entries(PL.players)) { let g = 0, m = 0, n = 0, st = 0, tm = null; for (const r of rows) { const mn = r[ix("min")]; if (!(mn > 0)) continue; g += r[ix("gameScore")] || 0; m += mn; n++; if (ix("start") >= 0 && +r[ix("start")]) st++; tm = r[ix("team")] } if (n) out[id] = [nm(id), g, m, n, st, tm] }
   for (const id in PB.players) if (!out[id] && nm(id)) out[id] = [nm(id)];
-  return { v: 1, season: PL.season || PB.season, at: Date.now(), players: out } }
+  /* v2 (Dec 24): n = the box scores' name for a man the play-by-play never names (3,866 of 9,997, all under 100 minutes: "?" on their old team's Gone list). Apart, so the board's own spelling still comes first */
+  const n = {}; for (const id in out) if (!out[id][0] && (PL.names || {})[id]) n[id] = PL.names[id];
+  return { v: 2, season: PL.season || PB.season, at: Date.now(), players: out, n } }
 
 export const partOf = (v, P) => v == null || (P && P.total != null && v > P.total) ? null : v;
 export const etDay = d => etDate(d) || String(d || "").slice(0, 10);
@@ -212,7 +214,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   /* ---- series since 2008 ---- */
   const pairKey = (a, b) => a < b ? a + "|" + b : b + "|" + a;
   const SER = {};
-  for (const y of sY) for (const r of GH.seasons[y]) if (r[4] != null && r[5] != null) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
+  for (const y of sY) for (const r of HET[y]) /* on their Eastern day: a night game's "last met" was a day late (Dec 24) */ if (r[4] != null && r[5] != null) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
   for (const r of curRowsET) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
   const seriesFor = (h, a, before) => { const L = (SER[pairKey(h, a)] || []).filter(x => x[0] < before).sort((x, y) => x[0].localeCompare(y[0])); let hw = 0, aw = 0; for (const x of L) { const hWon = (x[1] === h) === (x[3] > x[4]); hWon ? hw++ : aw++ }
     return { h: hw, a: aw, last: L.slice(-5).reverse().map(x => [x[0], x[1] === h ? x[3] : x[4], x[1] === h ? x[4] : x[3]]) } };
@@ -367,7 +369,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
         PL.et = 1; await putPack(`p${S - 1}_cbb-logs`, PL); log(`logs ${S - 1}: re-dated to the Eastern day — ${moved} rows moved`) }
       LG.prevEt = 1 } catch (e) { log(`logs ${S - 1} re-date: ${e.message}`) } }
     /* (Dec 23) last season's line a player for the basketball pages' projections, in place of its whole logs and play-by-play there: written once, and again if those logs are read again */
-    try { const mn = `p${S - 1}_cbb-mins`; if (minsNew || !(await getPack(mn).catch(() => null))) { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null), PC = (await getPack(`p${S - 1}_cbb-pbpc`).catch(() => null)) || (await getPack(`p${S - 1}_cbb-pbp`).catch(() => null));
+    try { const mn = `p${S - 1}_cbb-mins`; const mh = await getPack(mn).catch(() => null); if (minsNew || !mh || !(mh.v >= 2)) { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null), PC = (await getPack(`p${S - 1}_cbb-pbpc`).catch(() => null)) || (await getPack(`p${S - 1}_cbb-pbp`).catch(() => null));
       if (PL && PL.players && PC && PC.players) { const M = seasonMins(PL, PC); if (Object.keys(M.players).length > 3000) { await putPack(mn, M); log(`mins ${S - 1}: ${Object.keys(M.players).length} players, one line each`) } } } } catch (e) { log(`mins ${S - 1}: ${e.message}`) }
     /* (Dec 23) and each player's own games from the finished seasons, split by player (job/nflmine.mjs): his page read everybody's. Written once, and again if last season's logs are read again */
     try { const nx = `p${S}_cbb-mine-ix`; if (minsNew || !(await getPack(nx).catch(() => null))) { const { mineBuildBb, putMine } = await import("./nflmine.mjs"), Q = {}; for (const y of [S - 1, S - 2, S - 3]) { const L = await getPack(`p${y}_cbb-logs`).catch(() => null); if (L && L.players && Object.keys(L.players).length > 3000) Q[y] = L }
@@ -376,6 +378,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
       player: ["gid", "date", "team", "opp", "ha", "start", "min", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "gameScore", "ortg", "usg", "drtg", "net"] };
     await putPack(`p${S}_cbb-logs`, LG);
     try { const { mineBuildBb, putMine } = await import("./nflmine.mjs"); await putMine(putPack, `p${S}_cbb-nowl-`, mineBuildBb({ [S]: LG })) } catch (e) { log(`nowl ${S}: ${e.message}`) }   /* (Dec 23) this season's games by player, with every write of them */
+    try { const { mineTeams, putMine } = await import("./nflmine.mjs"), M = mineTeams(LG); await putMine(putPack, `p${S}_cbb-tmen-`, M.parts); await putPack(`p${S}_cbb-lwho`, M.who); await putPack(`p${S}_cbb-tlogs`, M.teams) } catch (e) { log(`tmen ${S}: ${e.message}`) }   /* (Dec 24) and by team, for a team's page; the teams' lines last, so the page never finds them without the men */
     log(`logs: ${Object.keys(LG.teams).length} teams, ${Object.keys(LG.players).length} players`);
   }
   /* every player's name with his logs (Oct 12 — Michigan's Ins & outs showed "?" for Howard Eisley Jr. and Charlie May: 12 and 19

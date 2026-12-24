@@ -12,6 +12,11 @@
 import { REL, readParquet, crosswalk } from "./cbbcombine.mjs";
 import { buildNbaCoaches, teamOf } from "./cbbnbacoach.mjs";
 
+export function teamStats(K, C) { const { s, inj, ...co } = K, out = { ...co, s: {} };
+  for (const [y, B] of Object.entries(s)) { const p = {}; for (const [id, x] of Object.entries(B.p || {})) if (x.h) p[id] = { nm: x.nm, tm: x.tm, h: x.h, ...(x.m ? { m: x.m } : {}) }; out.s[y] = { t: B.t, lu: B.lu, p } }
+  /* its honors box: every man's honors and the teams he played for, for the men who have some (the careers file is 314 KB) */
+  if (C && C.aw && C.p) { out.aw = C.aw; out.awp = Object.fromEntries(Object.keys(C.aw).filter(n => C.p[n]).map(n => [n, C.p[n]])) }
+  return out }
 export const PT_O = ["transition", "isolation", "prballhandler", "prrollman", "postup", "spotup", "handoff", "cut", "offscreen", "offrebound", "misc"];
 export const PT_D = ["isolation", "prballhandler", "prrollman", "postup", "spotup", "handoff", "offscreen"];
 export const H_COLS = ["g", "min", "contested", "contested3", "deflections", "charges", "screenAst", "screenAstPts", "looseBalls", "boxOuts"];
@@ -173,5 +178,7 @@ export async function buildNbaStats({ getPack, putPack, packStatus, log, curNba,
   /* the coaches alone, for the coach pages (Dec 24): everything but the players' play types and injuries */
   if (K && K.coach) { const had = await getPack("p2000_cbb-nbaco").catch(() => 1); if (files || !had || had !== 1 && !had.aw) { const { s, inj, ...co } = K, C = await getPack("p2000_cbb-nbacareers").catch(() => null);
     await putPack("p2000_cbb-nbaco", { ...co, ...(C && C.aw ? { aw: C.aw } : {}) }) } }   /* aw: every player's honors, 17 KB of the 316 in the careers file, for his page */
+  /* what a team's page reads (Dec 24, the Speed Audit): the teams' play types, the lineups and each man's hustle and shots allowed, and the honors, without anybody's play types: 168 KB for the 733 and the careers' 314 */
+  if (K && K.s) { const had = await getPack("p2000_cbb-nbatmst").catch(() => 1); if (files || !had || had !== 1 && !had.awp) await putPack("p2000_cbb-nbatmst", teamStats(K, await getPack("p2000_cbb-nbacareers").catch(() => null))) }
   return K;
 }

@@ -238,14 +238,16 @@ export function stateFromRows(S, season, today = null) { const h = S[0], c = k =
 /* (Dec 4 — the owner, 10:39 am: "we cant just work it out every tuesday on our own and then share the worked out one?"; his pick ~10:49 am)
    full: the Tuesday run — every question gets the bigger searches, no 10-minute cap (minutes = fullMinutes). prev: the pack as it stands; on the
    other days a pack already worked out for this week is kept (returns { keep: true }), and only a missing one is made, the quick way. A full run
-   whose schedule file is behind (a game of this week already played but no score yet) is done the quick way and left for the next run. */
-export async function buildNflClinch({ season, text = null, budget = 20000, esc = [2e5, 1e6], minutes = 10, escFrom = 15, fromWeek = 10, log = console.log, full = false, fullMinutes = 90, prev = null, today = new Date().toISOString().slice(0, 10) } = {}) {
+   whose schedule file is behind (a game of this week already played but no score yet) is done the quick way and left for the next run.
+   redo: asked for by name (CLINCH=full), so it's worked out again even when this week's was already full (Dec 24: a rule was fixed on a Thursday, and the asked run kept Tuesday's answer) */
+/* keep what is on file for this week? full: this run may take the long way; redo: asked for by name */
+export const keepClinch = ({ prev, season, week, full, redo }) => !!prev && prev.season === season && prev.week === week && !(redo && full) && (!!prev.full || !full);
+export async function buildNflClinch({ season, text = null, budget = 20000, esc = [2e5, 1e6], minutes = 10, escFrom = 15, fromWeek = 10, log = console.log, full = false, fullMinutes = 90, prev = null, redo = false, today = new Date().toISOString().slice(0, 10) } = {}) {
   const t0 = Date.now(), S = csvRows(text || await fetch(SCHED, { redirect: "follow" }).then(r => { if (!r.ok) throw new Error("games.csv: " + r.status); return r.text() }));
   const st = stateFromRows(S, season, today); if (!st) return { v: 1, at: Date.now(), season, week: null, done: {}, lines: [], open: 0, why: "season over" };
   if (st.week < fromWeek) return { v: 1, at: Date.now(), season, week: st.week, done: {}, lines: [], open: 0, why: "too early" };
-  const same = prev && prev.season === season && prev.week === st.week;
   if (st.stale && full) { full = false; log(`clinching: the schedule file is behind (${st.stale} game(s) of week ${st.week} played without a score) — the quick way for now`) }
-  if (same && (prev.full || !full)) return { keep: true, week: st.week, now: standingsNow(st.fixed, st.nSeed) };
+  if (keepClinch({ prev, season, week: st.week, full, redo })) return { keep: true, week: st.week, now: standingsNow(st.fixed, st.nSeed) };
   /* the bigger searches only from week 15, when lines start to exist (the owner's pick, Dec 3 ~9:2x pm: "Late season only"), capped at 10 minutes */
   const L = weekLines(st.fixed, st.wk, st.future, st.nSeed, full ? { budget, esc, escNow: esc, deadline: t0 + fullMinutes * 6e4 } : { budget, esc: st.week >= escFrom ? esc : [], escNow: [], deadline: t0 + minutes * 6e4 }), done = {};
   for (const o of L) if (o.done) done[o.t] = (done[o.t] || "") + o.kind;

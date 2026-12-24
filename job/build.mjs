@@ -158,7 +158,7 @@ async function main() {
          lines with the league's tiebreakers, and who has settled what; from week 10 on; never fails the run */
       try { const { buildNflClinch } = await import("./nflclinch.mjs"); const { gzipSync } = await import("node:zlib"); const C = await buildNflClinch({ season: curYear, log: x => console.log(x),
           /* the full run on Tuesdays (UTC — after Monday night's game) or when asked (CLINCH=full); the other runs keep Tuesday's pack for the week */
-          full: now.getUTCDay() === 2 || process.env.CLINCH === "full", prev: await getPack("p2000_nflclinch").catch(() => null) });
+          full: now.getUTCDay() === 2 || process.env.CLINCH === "full", redo: process.env.CLINCH === "full", prev: await getPack("p2000_nflclinch").catch(() => null) });
         let Cw = C; if (C.keep) { const P = await getPack("p2000_nflclinch").catch(() => null); Cw = P ? { ...P, now: C.now, nowAt: Date.now() } : null; console.log(`clinching: week ${C.week} already worked out — kept; the standings-now tiebreakers refreshed`) }
         /* (Dec 4) the first full run (22 min of searching) lost its save to "fetch failed" — the connection had gone stale while it worked; try it again */
         const again = async f => { for (let i = 0; ; i++) { try { return await f() } catch (e) { if (i >= 2) throw e; console.log(`clinching: saving again after "${e.message}"`); await new Promise(r => setTimeout(r, 5000 * (i + 1))) } } };

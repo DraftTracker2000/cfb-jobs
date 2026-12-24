@@ -11,6 +11,11 @@ import { nameKey, sharedNames } from "./nbacollege.mjs";
 const URL_OF = y => `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* a CSV line → fields (quotes and commas inside quotes handled) */
+/* every man with 1,000+ minutes in two seasons running: [id, name, season, team, team the season before, production per 36, a season before] — the same sums as nbaPairs in public/cbb/index.html */
+export function nbaPairs(NH) { const v36 = r => r && r[4] >= 1000 ? 36 * (r[5] + r[6] + r[7] + r[8] + r[9] - r[10]) / r[4] : null, j = [];
+  for (const y of Object.keys(NH.seasons).map(Number).sort((a, b) => a - b).slice(1)) { const A = NH.seasons[y], B = NH.seasons[y - 1]; if (!B) continue;
+    for (const [id, r] of Object.entries(A)) { const a = v36(r), b = v36(B[id]); if (a != null && b != null) j.push([id, r[0], y, r[1], B[id][1], +a.toFixed(6), +b.toFixed(6)]) } }
+  return { v: 1, j } }
 export function csvLine(s) { const out = []; let cur = "", q = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '"') { if (s[i + 1] === '"') { cur += '"'; i++ } else q = false } else cur += c } else if (c === '"') q = true; else if (c === ",") { out.push(cur); cur = "" } else cur += c } out.push(cur); return out }
 /* one season's box scores → { espnId: [name, team, gp, gs, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta] } (regular season + playoffs kept apart: playoffs in p) */
 /* the season's real teams: 20+ games in the file (All-Star sides play 1–3) */
@@ -111,6 +116,7 @@ export async function buildNba({ getPack, putPack, log, full, curNba, live, sidT
   }
   if (mgOk) NH.mg = 1; if (secOk) NH.sec = 1; if (cupOk) NH.cup = 1;
   await putPack("p2000_cbb-nbahist", NH);
+  try { await putPack("p2000_cbb-nbaunder", nbaPairs(NH)) } catch (e) { log("nba coaches' new men: " + e.message) }   /* the coach page's "Players in their first season with him" (Dec 24): the whole file was read for it */
   /* p2000_cbb-nbabig { v, s: { season: { espnId: [r30s, r40s … r100+, p30s … p100+] } } }: every regular-season and playoff game of 30+
      points since 2001–02, by ten-point band. Past seasons are read once; the current one again each live run */
   try { const BG = (await getPack("p2000_cbb-nbabig").catch(() => null)) || { v: 1, s: {} }; if (BG.v !== 1) { BG.v = 1; BG.s = {} } let nb = 0, bgOk = true;

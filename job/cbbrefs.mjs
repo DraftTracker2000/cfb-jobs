@@ -13,6 +13,7 @@ async function j(u) { for (let k = 0; k < 3; k++) { try { const r = await fetch(
 /* season S runs Nov (S−1) to mid-April S (college), Oct (S−1) to June S (NBA) */
 const span = (lg, S) => lg === "c" ? [new Date(Date.UTC(S - 1, 10, 1)), new Date(Date.UTC(S, 3, 10))] : [new Date(Date.UTC(S - 1, 9, 15)), new Date(Date.UTC(S, 5, 25))];
 
+export const nbaRefs = P => ({ v: P.v, cols: P.cols, at: P.at, g: { n: P.g.n } });
 export async function buildBbRefs({ getPack, putPack, log = console.log, S, CAP = 2500 }) {
   let P = await getPack("p2000_cbb-refs").catch(() => null);
   if (!P || P.v !== 1) P = { v: 1, cols: BB_REF_COLS, g: { c: {}, n: {} }, days: { c: {}, n: {} }, none: { c: {}, n: {} } };
@@ -39,6 +40,8 @@ export async function buildBbRefs({ getPack, putPack, log = console.log, S, CAP 
   }
   P.cols = ["season", ...BB_REF_COLS]; P.at = Date.now();
   if (added || read) await putPack("p2000_cbb-refs", P);
+  /* the NBA's games alone, for the NBA pages (Dec 24): 47 KB of the 335 */
+  if (added || read || !(await getPack("p2000_cbb-refs-n").catch(() => 1))) await putPack("p2000_cbb-refs-n", nbaRefs(P));
   log(`refs: read ${read} summaries, ${added} games added · college ${Object.keys(P.g.c).length} · NBA ${Object.keys(P.g.n).length}`);
   return P;
 }

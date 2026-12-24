@@ -8,16 +8,22 @@
 import { gzipSync } from "node:zlib";
 import { colDriveAdd, driveOut, driveModel } from "./drives.mjs";
 export const COLC_COLS = ["team", "season", "g", "n4", "go", "cv", "sn", "sgo", "scv", "run", "runm", "pass", "passm"];
-const RUN = /^(Rush|Rushing Touchdown)$/, PASS = /^(Pass Reception|Pass Incompletion|Passing Touchdown|Sack|Pass Interception Return|Interception|Interception Return Touchdown)$/,
+const RUN = /^(Rush|Rushing Touchdown)$/, PASS = /^(Pass Reception|Pass Completion|Pass Incompletion|Passing Touchdown|Sack|Pass Interception Return|Interception|Interception Return Touchdown)$/,
   PICK = /Interception/,   /* a pass picked off never converts (Dec 15, data audit #54): "Interception Return Touchdown" ends in Touchdown too, and the feed's yards on any pick are the defender's return */
-  KICK = /^(Punt|Blocked Punt|Blocked Punt Touchdown|Field Goal Good|Field Goal Missed|Blocked Field Goal|Blocked Field Goal Touchdown|Missed Field Goal Return|Missed Field Goal Return Touchdown)$/;
+  KICK = /^(Punt|Punt Return|Punt Return Touchdown|Punt Team Fumble Recovery|Blocked Punt|Blocked Punt Touchdown|Field Goal Good|Field Goal Missed|Blocked Field Goal|Blocked Field Goal Touchdown|Missed Field Goal Return|Missed Field Goal Return Touchdown)$/;
+/* (Dec 24) the feed files a punt that's run back under its own name (1,820 this season, 780 last, a handful before), and a play that ends in a fumble under who got the ball: then the play's own words say what was called
+   (a touchdown's text ends with the extra point, "(Smith KICK)", which isn't the call). A completion is "Pass Completion" in some games since 2025.
+   A fumble the other side gets never converts, whatever the yards say, and its "Touchdown" is theirs */
+const FUM = /^Fumble/, OWN = /^Fumble Recovery \(Own\)/;
+export const callOf = p => { const pt = p.playType || ""; if (RUN.test(pt)) return "run"; if (PASS.test(pt)) return "pass"; if (KICK.test(pt)) return "kick"; if (!FUM.test(pt)) return "";
+  const t = String(p.playText || "").replace(/\([^()]*\bkick[^()]*(\)|$)/gi, " "); return /\bkick-?off|kicks off/i.test(t) ? "" : /\bpunt|field goal/i.test(t) ? "kick" : /\bsack|\bpass/i.test(t) ? "pass" : /\b(run|rush)/i.test(t) ? "run" : "" };
 export function colCallsAdd(X, p, season) {
   const t = p.offense; if (!t) return; const k = t + "|" + season, x = X[k] = X[k] || { gs: new Set(), v: new Array(COLC_COLS.length - 2).fill(0) }, add = n => x.v[COLC_COLS.indexOf(n) - 2]++;
   if (p.gameId) x.gs.add(p.gameId);
-  if (p.down !== 4) return; const pt = p.playType || "", run = RUN.test(pt), pass = PASS.test(pt), kick = KICK.test(pt); if (!run && !pass && !kick) return;
+  if (p.down !== 4) return; const pt = p.playType || "", c = callOf(p), run = c === "run", pass = c === "pass"; if (!c) return;
   const per = +p.period, clk = p.clock ? (+p.clock.minutes || 0) * 60 + (+p.clock.seconds || 0) : 900, mg = Math.abs((+p.offenseScore || 0) - (+p.defenseScore || 0));
   if (per >= 5 || (per === 4 && clk < 300) || mg > 21) return;
-  const go = run || pass, cv = go && !PICK.test(pt) && (/Touchdown$/.test(pt) || (+p.yardsGained || 0) >= (+p.distance || 99)), short = (+p.distance) <= 2 && (+p.yardsToGoal) <= 60;
+  const go = run || pass, cv = go && !PICK.test(pt) && !(FUM.test(pt) && !OWN.test(pt)) && (/Touchdown$/.test(pt) || (+p.yardsGained || 0) >= (+p.distance || 99)), short = (+p.distance) <= 2 && (+p.yardsToGoal) <= 60;
   add("n4"); if (go) { add("go"); if (cv) add("cv"); add(run ? "run" : "pass"); if (cv) add(run ? "runm" : "passm") }
   if (short) { add("sn"); if (go) { add("sgo"); if (cv) add("scv") } }
 }

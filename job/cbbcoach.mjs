@@ -219,18 +219,35 @@ export function coachRecords({ C, seasons, lines, adj, S, split, rankAt }) {
 
 /* ---- each team's style by season (Oct 10 — the owner: "coaches for pace of play for his team and all of that") ----
    Pack p2000_cbb-teamhist (cache): { seasons: { year: { teamId: [adjO, adjD, pace, 3PA rate, TO% forced, eFG%, opp eFG%, off. reb %] } } }
-   Finished seasons are read once; the current one every run. Two CBBD calls a season. */
-export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full }) {
+   Finished seasons are read once; the current one every run. Two CBBD calls a season.
+   Dec 24: pace, turnovers forced and the rebound rate are worked out from the season's counts. The source's own come from play-by-play it hardly has for the old years
+   (Kentucky's 2012 champions: pace 3.9, forced 2.5%), and its rebound rate is offensive rebounds over a team's own rebounds, not over its misses. TH.sv: which seasons are done
+   that way. The finished ones are done over once ASK_PACE is true: one read a season, ratings kept as they were. */
+export const ASK_PACE = false;
+const STYLE_V = 2;
+/* one team's line from the source's season counts. a: its ratings (or the line on file, whose ratings stay) */
+export function styleRow(t, a = {}, old = null) {
+  const r1 = x => x == null || !isFinite(x) ? null : Math.round(10 * x) / 10, N = v => v == null ? null : typeof v === "object" ? v.total ?? null : +v, okR = v => v != null && v > 60 && v < 150 ? v : null;   /* broken source ratings (2020 CAA: 1148 adj offense) are left out */
+  const u = t.teamStats || {}, o = t.opponentStats || {}, fg = u.fieldGoals || {}, tp = u.threePointFieldGoals || {}, uf = u.fourFactors || {}, of = o.fourFactors || {}, rb = X => X.rebounds || {};
+  const poss = X => { const f = (X.fieldGoals || {}).attempted, ft = (X.freeThrows || {}).attempted, or = rb(X).offensive, tv = N(X.turnovers); return f > 0 && ft != null && or != null && tv > 0 ? f + .44 * ft - or + tv : null };
+  const p = poss(u), q = poss(o), g = +t.games || 0; let m = g ? (+t.totalMinutes || 0) / g : 0; if (m > 100) m /= 5; if (!(m >= 40 && m <= 46)) m = 40;   /* minutes a game, overtime in; the old years' minutes are thin too */
+  const pace = p && q && g ? 40 * (p + q) / 2 / (g * m) : null, forced = q ? 100 * N(o.turnovers) / q : null, or = rb(u).offensive, dr = rb(o).defensive;
+  return [old ? old[0] : r1(okR(a.offensiveRating)), old ? old[1] : r1(okR(a.defensiveRating)), pace >= 50 && pace <= 95 ? r1(pace) : null, fg.attempted ? r1(100 * (tp.attempted || 0) / fg.attempted) : null, forced >= 5 && forced <= 40 ? r1(forced) : null,
+    r1(uf.effectiveFieldGoalPct), r1(of.effectiveFieldGoalPct), or != null && dr > 0 ? r1(100 * or / (or + dr)) : null];
+}
+export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full, ask = ASK_PACE }) {
   let TH = full ? null : await getPack("p2000_cbb-teamhist").catch(() => null);
   if (!TH || !TH.seasons) TH = { seasons: {} };
-  const r1 = x => x == null || isNaN(x) ? null : Math.round(10 * x) / 10, pc = x => x == null ? null : (x < 1 ? 100 * x : x);
-  for (let y = from; y <= S; y++) { if (TH.seasons[y] && y < S) continue;
-    const [adj, ts] = await Promise.all([cb("/ratings/adjusted", { season: y }).catch(() => []), cb("/stats/team/season", { season: y }).catch(() => [])]);
+  TH.sv = TH.sv || {}; const redone = [], wait = [];
+  for (let y = from; y <= S; y++) { const old = TH.seasons[y], again = old && y < S && TH.sv[y] !== STYLE_V;
+    if (old && y < S && !again) continue; if (again && !ask) { wait.push(y); continue }
+    const [adj, ts] = await Promise.all([again ? [] : cb("/ratings/adjusted", { season: y }).catch(() => []), cb("/stats/team/season", { season: y }).catch(() => [])]);
     const A = Object.fromEntries(adj.map(t => [t.teamId, t])), out = {};
-    for (const t of ts) { const a = A[t.teamId] || {}, u = t.teamStats || {}, o = t.opponentStats || {}, fg = u.fieldGoals || {}, tp = u.threePointFieldGoals || {}, uf = u.fourFactors || {}, of = o.fourFactors || {};
-      const okR = v => v != null && v > 60 && v < 150 ? v : null;   /* broken source ratings (2020 CAA: 1148 adj offense) are left out */
-      out[t.teamId] = [r1(okR(a.offensiveRating)), r1(okR(a.defensiveRating)), r1(t.pace), fg.attempted ? r1(100 * (tp.attempted || 0) / fg.attempted) : null, r1(pc(of.turnoverRatio)), r1(uf.effectiveFieldGoalPct), r1(of.effectiveFieldGoalPct), r1(uf.offensiveReboundPct)] }
-    if (Object.keys(out).length) TH.seasons[y] = out }
+    for (const t of ts) if (!again || old[t.teamId]) out[t.teamId] = styleRow(t, A[t.teamId], again ? old[t.teamId] : null);
+    if (again) { const n = Object.keys(old).length, k = Object.values(out).filter(r => r[2] != null).length; if (k < .9 * n) { log(`team history ${y}: ${k} of ${n} teams have counts, left as it was`); wait.push(y); continue }
+      const d = Object.keys(out).filter(i => out[i][2] != null && !(Math.abs(old[i][2] - out[i][2]) <= 8 && Math.abs(old[i][4] - out[i][4]) <= 8)).length; redone.push(`${y} (${d} of ${n} were far off)`); TH.fixAt = Date.now() }
+    if (Object.keys(out).length) { TH.seasons[y] = out; TH.sv[y] = STYLE_V } }
+  if (redone.length) log(`team history: pace, turnovers forced and rebound rate from the counts: ${redone.join(", ")}`); if (wait.length) log(`team history: still the source's own pace: ${wait.join(", ")}`);
   await putPack("p2000_cbb-teamhist", TH);
   log(`team history: ${Object.keys(TH.seasons).length} seasons`);
   return TH;

@@ -28,9 +28,9 @@ export function apPolls(rows) {
    on campus play everyone twice in the season); every conference game of that league from then on is the tournament.
    rows: [id, date, home, away, hPts, aPts, neutral, confGame, …]; confOf: team id → conference. Returns the set of game ids. */
 export function confTourneyIds(rows, confOf) {
-  const cg = rows.filter(r => r[7]).sort((a, b) => String(a[1]).localeCompare(String(b[1]))), meet = {}, start = {};
+  const cg = rows.filter(r => r[7]).sort((a, b) => String(a[1]).localeCompare(String(b[1]))), meet = {}, start = {}, thrice = {};   /* thrice: leagues that play everyone three times in the season (third meetings before Feb 25), so a third meeting isn't the tournament there: the WAC, 2026 (Dec 24) */
   for (const r of cg) { const k = Math.min(r[2], r[3]) + "-" + Math.max(r[2], r[3]), n = meet[k] = (meet[k] || 0) + 1, c = confOf(r[2]) || confOf(r[3]), md = String(r[1]).slice(5, 10);
-    if (c && !start[c] && md >= "02-25" && md <= "04-30" && (r[6] || n >= 3)) start[c] = r[1] }
+    if (c && n === 3 && md < "02-25") thrice[c] = 1; if (c && !start[c] && md >= "02-25" && md <= "04-30" && (r[6] || n >= (thrice[c] ? 4 : 3))) start[c] = r[1] }
   const out = new Set(); for (const r of cg) { const c = confOf(r[2]) || confOf(r[3]); if (c && start[c] && r[1] >= start[c]) out.add(r[0]) }
   return out;
 }
@@ -71,7 +71,7 @@ export async function buildPast({ cb, getPack, putPack, log, S, off, full, hist,
   let wrote = 0;
   for (let y = last; y >= first; y--) {
     const old = await getPack(`p${y}_cbb-past`).catch(() => null);
-    if (!full && old && old.v === PAST_V && Date.now() - old.built < 7 * 864e5 && y < S && !(GH && GH.fixAt > old.built)) continue;   /* fixAt: past results were put right since (Dec 23) */
+    if (!full && old && old.v === PAST_V && Date.now() - old.built < 7 * 864e5 && y < S && !(GH && GH.fixAt > old.built) && !(TH && TH.fixAt > old.built)) continue;   /* fixAt: past results, or the teams' pace, were put right since (Dec 23, 24) */
     if (!byS[y] || !byS[y].length) { log(`past ${y}: no player seasons`); continue }
     const polls = old && old.polls ? old.polls : apPolls(await cb("/rankings", { season: y }).catch(() => []));
     const games = y === S ? curGames : ((GH && GH.seasons && GH.seasons[y]) || []);   /* the cache holds finished seasons; this one comes from the run */

@@ -3,10 +3,10 @@
    2. build the tables (job/mlbtables.mjs) and refuse to upload if the self-check against Retrosheet's game logs misses more than a handful;
    3. put the league's official numbers on the seasons and careers where they differ (job/mlbofficial.mjs, from Retrosheet's own list);
    4. deal the same rows out again man by man, 96 small files, so a player's page opens one (job/mlbmen.mjs, Dec 23);
-   5. write the thirteen packs p2000_mlb-… and the 96 with the job token. They are the admin's and the job's only (src/api/packs.js, `_mlb-`, Dec 21).
+   5. write the thirteen packs p2000_mlb-… and the small ones with the job token. They are the admin's and the job's only (src/api/packs.js, `_mlb-`, Dec 21).
    dry = build and report, write nothing. Nothing here calls a paid API. */
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { gzipSync } from "node:zlib";
-import { buildMlbTables, leaguesOff } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs"; import { checkPack, say } from "./impossible.mjs"; import { applyOfficial } from "./mlbofficial.mjs"; import { splitMen, checkMen } from "./mlbmen.mjs";
+import { buildMlbTables, leaguesOff } from "./mlbtables.mjs"; import { buildMlbPlays } from "./mlbplays.mjs"; import { checkPack, say } from "./impossible.mjs"; import { applyOfficial } from "./mlbofficial.mjs"; import { splitMen, checkMen } from "./mlbmen.mjs"; import { buildDeep, deepPacks, addLike, addLeaders } from "./mlbdeep.mjs"; import { buildTeams, teamCheck, teamPacks } from "./mlbteams.mjs"; import { leadPacks } from "./mlblead.mjs";
 
 const REPO_URL = process.env.MLB_REPO || "https://github.com/chadwickbureau/retrosheet";   /* MLB_REPO: a local copy, for a dry run */
 const MAX_OFF = 20;   /* Dec 21 build: 3 of 217,642 games with a team line differ from the game logs (one RBI or one double play, Retrosheet's own two files) */
@@ -29,19 +29,33 @@ export async function runMlb({ site, jobToken, dry = false, from = 1895, log = c
     for (const x of q.siteOff.slice(0, 20)) log("park to look up: " + x);   /* a new one is written as the game has it, and named here */
     if (q.siteOff.length > MAX_OFF || q.noPark || Object.keys(q.unknownPark).length || q.check.off.length > MAX_OFF || q.pcheck.off.length > MAX_OFF) throw new Error(`parks and hands self-check failed (${q.siteOff.length} parks at odds with the log, ${q.noPark} no park, ${Object.keys(q.unknownPark).join(" ")}, ${q.check.off.length} batters, ${q.pcheck.off.length} pitchers) — nothing written`);
     Object.assign(packs, pl.packs);
+    /* everything a player's page needs beyond his lines (Dec 23): every play read with the bases and the score kept. Held to the final score of every game and to every man's season line, before the official numbers go on */
+    const dr = buildDeep(dir, { from }), dq = dr.counts, dp = deepPacks(dr, packs, dir), db = dp.check.bad;
+    log(`::notice title=mlb::every play: ${dq.pa} plate appearances, final scores right ${dq.scoreOk}/${dq.scoreGames}, seasons matching their line ${dp.check.ok}/${dp.check.rows}, ${dp.men} men, ${dp.ties} family ties`); for (const x of db.slice(0, 20)) log(x);
+    if (dq.scoreGames - dq.scoreOk > MAX_OFF || db.length > MAX_OFF) throw new Error(`every play: self-check failed (${dq.scoreGames - dq.scoreOk} scores, ${db.length} seasons) — nothing written`);
+    /* every game of every season (Dec 23): each man's games added up again and held to his season */
+    const lk = dp.logCheck; log(`::notice title=mlb::game logs: ${lk.games} games, seasons matching their line ${lk.ok}/${lk.rows}`); for (const x of lk.bad.slice(0, 20)) log(x); if (lk.bad.length > MAX_OFF) throw new Error(`game logs: ${lk.bad.length} seasons don't add up — nothing written`);
+    /* the clubs (Dec 23): every box score again, by club, held to the season tables and to its own men */
+    const ppl = packs["p2000_mlb-people"].p, tr = buildTeams(dir, { from, throws: id => ppl[id]?.[6] || "" }), tc = teamCheck(tr, packs);
+    log(`::notice title=mlb::clubs: ${tc.games} club games, seasons matching ${tc.ok}/${tc.seasons}, ${tc.forfeits} off by a forfeit or a protest, ${tc.old} before 1901, championship series between division winners ${tc.lcsOk}/${tc.lcs}`); for (const x of tc.bad.slice(0, 20)) log(x); if (tc.bad.length || tc.old > 40 || tc.forfeits > 80) throw new Error(`clubs: ${tc.bad.length} seasons don't match (${tc.forfeits} forfeits, ${tc.old} before 1901) — nothing written`);
     /* the league's official numbers on the seasons and careers (Dec 22), after the checks above, which hold the plays to the box scores */
     const of = applyOfficial(packs, JSON.parse(fs.readFileSync(new URL("./mlb-official.json", import.meta.url), "utf8")), { log });
     log(`::notice title=mlb::official numbers: ${of.cells} on ${of.rows} seasons, ${of.filled} gaps filled, ${of.moved} left alone because ours has changed, ${of.noRow} without a season`);
-    for (const p of Object.values(packs)) p.release = rel.release;
+    addLeaders(dp.packs["p2000_mlb-league"], packs); { const [h, a] = addLike(dp.packs, packs, dr); log(`ten careers like his: ${h} hitters, ${a} pitchers`) } for (const p of Object.values(packs)) p.release = rel.release;
     /* every pack held to the shared list (job/impossible.mjs) before the first one is written, so a bad one never leaves half a set */
     const imp = Object.entries(packs).map(([n, o]) => { const r = checkPack(n, o); for (const w of r.warn) log("::warning title=mlb::" + w); return r.bad.length ? say(n, r.bad) : "" }).filter(Boolean); if (imp.length) throw new Error(imp.join(" | "));
     /* one small file for a player's page (Dec 23): the same rows, read back and held to the whole-league packs, or nothing is written */
     const men = splitMen(packs), mc = checkMen(packs, men.packs); if (mc.off.length) throw new Error(`players' files don't match the packs (${mc.off.length}: ${mc.off.slice(0, 5).join("; ")}) — nothing written`);
     const kb = Object.values(men.packs).map(o => gzipSync(Buffer.from(JSON.stringify(o))).length / 1024).sort((a, b) => a - b); for (const p of Object.values(men.packs)) p.release = rel.release;
     log(`::notice title=mlb::players' files: ${kb.length}, ${mc.rows} rows all matching, ${kb[0].toFixed(0)} to ${kb[kb.length - 1].toFixed(0)} KB`); Object.assign(packs, men.packs);
+    { const k = Object.entries(dp.packs).filter(([n]) => /-d\d+$/.test(n)).map(([, o]) => gzipSync(Buffer.from(JSON.stringify(o))).length / 1024).sort((a, b) => a - b); log(`::notice title=mlb::deep files: ${k.length}, ${k[0].toFixed(0)} to ${k[k.length - 1].toFixed(0)} KB, ${(k.reduce((a, b) => a + b) / 1024).toFixed(0)} MB in all`); for (const p of Object.values(dp.packs)) p.release = rel.release; Object.assign(packs, dp.packs) }
+    { const k = Object.values(dp.logs).map(o => { o.release = rel.release; return gzipSync(Buffer.from(JSON.stringify(o))).length / 1024 }).sort((a, b) => a - b); log(`::notice title=mlb::game log files: ${k.length}, ${k[0].toFixed(0)} to ${k[k.length - 1].toFixed(0)} KB, ${(k.reduce((a, b) => a + b) / 1024).toFixed(0)} MB in all`); Object.assign(packs, dp.logs) }
+    { const tp = teamPacks(tr, packs, JSON.parse(fs.readFileSync(new URL("./mlb-parkbook.json", import.meta.url), "utf8"))), k = Object.values(tp).map(o => { o.release = rel.release; return gzipSync(Buffer.from(JSON.stringify(o))).length / 1024 }).sort((a, b) => a - b); log(`::notice title=mlb::clubs' files: ${k.length}, up to ${k[k.length - 1].toFixed(0)} KB, ${(k.reduce((a, b) => a + b) / 1024).toFixed(0)} MB in all`); Object.assign(packs, tp) }
+    /* the leaderboards (Dec 23), from the finished tables: the first man on every list has to be the mark the league file calls the best */
+    { const L = leadPacks(packs, packs["p2000_mlb-league"], packs), q = L.counts; if (q.firstsOff.length) throw new Error(`leaders: ${q.firstsOff.length} of ${q.firsts} lists start with the wrong man (${q.firstsOff.slice(0, 5).join("; ")}) — nothing written`); for (const p of Object.values(L.packs)) p.release = rel.release; log(`::notice title=mlb::leaders: ${q.seasons} seasons, ${q.firsts} lists all starting with the league's best mark, ${q.career} careers, ${q.best} seasons, ${q.clubs} club seasons`); Object.assign(packs, L.packs) }
     const auth = { Authorization: "Bearer " + jobToken }, index = {};
     for (const [n, o] of Object.entries(packs)) { const gz = gzipSync(Buffer.from(JSON.stringify(o)));
-      if (!/_mlb-[mx]\d\d$/.test(n)) log(`${n}: ${(gz.length / 1024).toFixed(0)} KB gzipped`);
+      if (!/_mlb-([mxdgl]\d+|[tu][a-z\d]{3})$/.test(n)) log(`${n}: ${(gz.length / 1024).toFixed(0)} KB gzipped`);
       if (dry) continue;
       const r = await fetch(site + "/api/pack/" + n, { method: "PUT", body: gz, headers: { ...auth, "x-encoding": "gzip", "Content-Type": "application/json" } });
       if (!r.ok) throw new Error(`pack ${n}: ${r.status}`); const x = await r.json(); index[n] = { sha: x.sha, bytes: x.bytes, at: Date.now() } }

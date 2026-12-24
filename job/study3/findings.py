@@ -3,7 +3,7 @@
 # them). Signed-in readable like any pack; finished numbers only, no raw study data.
 # EVERY VALUE RE-CHECKS ITSELF ON EACH RUN: each family's repeat test is re-run on the data of the day, and a tag's `shows` is true only
 # while its numbers pass the hunt's bar —
-#   team-season tags (defense, home court, late risers): the family repeats (year-to-year r > 0, p < .001, and the 2022+ holdout r > 0 at
+#   team-season tags (defense, late risers): the family repeats (year-to-year r > 0, p < .001, and the 2022+ holdout r > 0 at
 #     one-sided p < .10) AND the team is in its season's top or bottom fifth (|z| >= 0.84) AND last season pointed the same way;
 #   coach / program names: Benjamini-Hochberg q < .10 within the family's named tests, the later half of his seasons keeps the sign
 #     (one-sided p < .10), and leave-one-out holds (lib3.named);
@@ -251,17 +251,36 @@ def cbb():
     home.run(Reg(None), log, do_tests=False); G = home.FRAMES['basketball'].dropna(subset=['exp_srs']).copy()
     G['edge'] = G.margin - G.exp_srs; G['cover'] = G.margin - G.exp_line
     # ---------- program home-court edge ----------
+    # Dec 23 (the Data checker's test, two ratings and 18 seasons): on the feed's rating the tag mostly said "good team", and one season's number says next to nothing about the next (r .09).
+    # What carries is the program's own history. So: our own rating (home.fair), finals only, and the tag reads a program's average over 8+ seasons (8+ home games in each, 2020-21 left out, no crowds):
+    # strong at +0.8 a game and 2.5 standard errors, weak the same way down. A season joins once most teams have 8 home games in it.
     try:
-        G['e0'] = G.edge - G.groupby('season').edge.transform('mean')
-        Sx = G.groupby(['season', 'home']).e0.agg(['mean', 'size']).reset_index().rename(columns={'mean': 'v', 'size': 'n', 'home': 'team'})
-        fam = family(Sx, 'team', 'v', 'Home edge beyond SRS, compared with the league that season'); rows, cnt = team_rows(Sx, 'team', 'v', fam, 1, min_n=8)
-        Tn, _ = named(Reg(None), 'x', 'home edge', G.rename(columns={'gid': 'game_id'}), 'home', 'e0', min_seasons=8, unit='points'); Tn = names_bh(Tn)
-        prog = {x.agent: {'name': tname.get(x.agent, x.agent), 'v': R3(x.est), 'seasons': int(x.ns), 'games': int(x.n), 'q': R4(x.q), 'shows': bool(x.shows and fam['passes'])} for x in Tn.itertuples()} if len(Tn) else {}
-        P['home_court'] = {'label': 'Program home-court edge: home margin beyond the SRS gap, minus the league\'s home edge that season', 'unit': 'points',
-                           'league_edge': {str(int(k)): R3(v) for k, v in G.groupby('season').edge.mean().items()}, 'family': fam,
+        Gf = G.dropna(subset=['exp_fair']).copy(); Gf['fe'] = Gf.margin - Gf.exp_fair; Gf['e0'] = Gf.fe - Gf.groupby('season').fe.transform('mean')
+        Sx = Gf.groupby(['season', 'home']).agg(v=('e0', 'mean'), n=('e0', 'size'), hc=('hc', 'last')).reset_index().rename(columns={'home': 'team'})
+        full = Sx.groupby('season').n.apply(lambda n: float((n >= 8).mean())); wait = sorted(int(y) for y in full[full < .5].index); Sx = Sx[(Sx.n >= 8) & ~Sx.season.isin(wait)].copy()
+        rows = {str(t): [[int(r.season), R3(r.v), None, int(r.n), 1 if r.v > 0 else -1, False, False] for r in d.itertuples()] for t, d in Sx.sort_values('season').groupby('team')}
+        H_ = Sx[Sx.season != 2021]; prog = {}
+        for t, d in H_.groupby('team'):
+            v = d.v.values
+            if len(v) < 8: continue
+            m_, se_ = v.mean(), v.std(ddof=1) / len(v) ** .5
+            prog[str(t)] = {'name': tname.get(str(t), str(t)), 'v': R3(m_), 'seasons': len(v), 'games': int(d.n.sum()), 'up': int((v > 0).sum()), 'z': R3(m_ / se_), 'since': int(d.season.min()), 'shows': bool(d.season.max() >= Sx.season.max() - 1 and abs(m_) >= .8 and abs(m_ / se_) >= 2.5)}
+        # does it carry? each program's average over 5+ earlier seasons against its next one; it has to hold from 2022 on by itself too
+        pr_ = []
+        for t, d in H_.sort_values('season').groupby('team'):
+            v, y = d.v.values, d.season.values
+            pr_ += [(y[k], v[:k].mean(), v[k], d.hc.iloc[k]) for k in range(5, len(v))]
+        pr_ = pd.DataFrame(pr_, columns=['y', 'past', 'now', 'hc']); r_, p_, k_ = rtest(pr_.past, pr_.now); rh, ph, kh = rtest(pr_.past[pr_.y >= HOLD], pr_.now[pr_.y >= HOLD])
+        ok = bool(r_ > 0 and p_ < .001 and rh > 0 and ph < .10); hm = pr_.hc.isin(['ACC', 'Big Ten', 'Big 12', 'SEC', 'Big East', 'Pac-12'])
+        for x in prog.values(): x['shows'] = bool(x['shows'] and ok)
+        st = [x for x in prog.values() if x['shows'] and x['v'] > 0]; wk = [x for x in prog.values() if x['shows'] and x['v'] < 0]
+        P['home_court'] = {'label': 'Home court by program: home margin beyond our own rating of both teams, minus the league\'s home edge that season', 'unit': 'points', 'by': 'program',
+                           'league_edge': {str(int(k)): R3(v) for k, v in Gf.groupby('season').fe.mean().items()}, 'family': {'label': 'a program\'s average over 5+ earlier seasons against its next', 'r': R3(r_), 'p': R4(p_), 'pairs': int(k_), 'r_hold': R3(rh), 'p_hold': R4(ph), 'passes': ok},
                            'cols': ['season', 'value', 'z', 'games', 'side', 'repeat', 'shows'], 't': rows, 'names': {k: tname.get(k, k) for k in rows},
-                           'programs': prog, 'counts': {**cnt, 'programs_named': len(prog), 'programs_shows': sum(v['shows'] for v in prog.values())}}
-        log(f'cbb home court: family r {fam["r"]} passes {fam["passes"]}; {P["home_court"]["counts"]}')
+                           'programs': prog, 'counts': {'latest_season': int(Sx.season.max()), 'programs': len(prog), 'strong': len(st), 'weak': len(wk), 'seasons_waiting': len(wait)}}
+        hr_ = rtest(pr_.past[hm], pr_.now[hm]); rr_ = rtest(pr_.past[~hm], pr_.now[~hm])
+        log(f'cbb home court: history against the next season r {R3(r_)} ({k_}), high-majors {R3(hr_[0])} ({hr_[2]}), the rest {R3(rr_[0])} ({rr_[2]}), 2022+ {R3(rh)}; passes {ok}; waiting {wait}; {P["home_court"]["counts"]}')
+        log('  strong: ' + ' · '.join(f"{x['name']} {x['v']:+.1f} ({x['up']} of {x['seasons']})" for x in sorted(st, key=lambda x: -x['v']))); log('  weak: ' + ' · '.join(f"{x['name']} {x['v']:+.1f}" for x in sorted(wk, key=lambda x: x['v'])))
     except Exception as e: P['errors'].append('home_court: ' + repr(e)[:200]); log(traceback.format_exc()[-1500:])
     # ---------- home underdog note ----------
     try:
@@ -340,9 +359,10 @@ def cbb():
     except Exception as e: P['errors'].append('development/transfers: ' + repr(e)[:200]); log(traceback.format_exc()[-1500:])
     # ---------- late-season risers ----------
     try:
-        h_ = G.assign(team=G.home, over=G.margin - G.exp_srs - G.groupby('season').edge.transform('mean'))
-        a_ = G.assign(team=G.away, over=-(G.margin - G.exp_srs - G.groupby('season').edge.transform('mean')))
-        TG = pd.concat([h_, a_]); TG = TG[TG.exp_srs.abs() <= 10]; TG['mo'] = pd.to_datetime(TG.date).dt.month
+        # (Dec 23) off the page, his pick: "Take it off". One season's rise says nothing about the next, by team or by coach. The numbers stay in the file, on our own rating now
+        Gl = G.dropna(subset=['exp_fair']).copy(); Gl['fo'] = Gl.margin - Gl.exp_fair; Gl['fo'] -= Gl.groupby('season').fo.transform('mean')
+        h_ = Gl.assign(team=Gl.home, over=Gl.fo); a_ = Gl.assign(team=Gl.away, over=-Gl.fo)
+        TG = pd.concat([h_, a_]); TG = TG[TG.exp_fair.abs() <= 10]; TG['mo'] = pd.to_datetime(TG.date).dt.month
         TG['late'] = np.where(TG.mo.isin([2, 3]), 1, np.where(TG.mo.isin([11, 12]), -1, 0)); TG = TG[TG.late != 0]
         ls = TG.groupby(['season', 'team', 'late']).over.agg(['mean', 'size']).unstack()
         Sl = pd.DataFrame({'v': ls[('mean', 1)] - ls[('mean', -1)], 'n': ls[('size', 1)].fillna(0) + ls[('size', -1)].fillna(0)}).dropna().reset_index()

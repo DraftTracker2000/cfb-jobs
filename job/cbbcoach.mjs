@@ -92,6 +92,24 @@ export function dedupeCoachSeasons(seasons) {
     out[y] = keep }
   return out;
 }
+/* this season's head coaches ESPN's staff list has wrong or missing (Dec 23, the Portals Checker; a source for each in docs/audits/portal-checker-2026-12-23/cbb-coaches-now.json).
+   A man ESPN has no id for gets one of ours (h-…), so he has his own page and isn't called an interim; once ESPN lists him at that school under his own id, handNames uses that one */
+export const HAND_NAMES = { "h-nevada-smith": "Nevada Smith", "h-joe-crispin": "Joe Crispin", "h-darion-brown": "Darion Brown", "h-tanner-smith": "Tanner Smith", "h-tevon-saddler": "Tevon Saddler", "71387": "Eric Reveno", "3988945": "Allen Edwards", "2317": "Jamion Christian" };
+export const HAND_NOW = {
+  "2027|264": [["h-nevada-smith", 999]],   /* Siena: hired Apr 1, 2026; ESPN's list still had Jamion Christian, there in 2018–19 */
+  "2027|31": [["2317", 999]],   /* Bryant: Christian, his second season */
+  "2027|30": [["71387", 999]],   /* Brown: hired July 2026; Tyson Wheeler was the summer's interim */
+  "2027|2": [["h-joe-crispin", 999]],   /* Air Force: hired Mar 18, 2026 */
+  "2027|195": [["h-darion-brown", 999]],   /* Nicholls: hired June 30, 2026 */
+  "2024|195": [["h-tevon-saddler", 999]], "2025|195": [["h-tevon-saddler", 999]], "2026|195": [["h-tevon-saddler", 999]],   /* Nicholls: Saddler, three seasons */
+  "2027|1073": [["h-tanner-smith", 999]],   /* West Florida: its first Division I season */
+  "2027|161": [["71401", 7], ["3988945", 999]] };   /* Massachusetts: Frank Martin 4–3, on leave Dec 4 and out Dec 18; Allen Edwards since */
+for (const [k, sp] of Object.entries(HAND_NOW)) HAND_SPLIT[k] = { who: sp[sp.length - 1][0], sp };
+export function handNames(C) { let n = 0;
+  for (const [k, sp0] of Object.entries(HAND_NOW)) { const t = k.split("|")[1], sp = sp0.map(([c, g]) => { if (!/^h-/.test(c)) return [c, g];
+      for (const m of Object.values(C.seasons)) { const r = m[t]; if (r && !/^h-/.test(r) && C.names[r] === HAND_NAMES[c]) { n++; return [r, g] } } return [c, g] });
+    HAND_SPLIT[k] = { who: sp[sp.length - 1][0], sp } }
+  for (const c in HAND_NAMES) if (!C.names[c]) C.names[c] = HAND_NAMES[c]; return n }
 /* midseason changes (Oct 13 audit — the owner: "did you audit all the other coaches and teams"): ESPN names one coach per team per season, so
    Jake Diebler had all of Ohio State's 2023–24 (Chris Holtmann coached 25 of those games). When the credited coach's Wikipedia record
    for that season has fewer games than the team played, and another coach's record has that team-season with the rest of the games,
@@ -108,7 +126,7 @@ export const WIKI_SCH = { appalachianstate: "appstate", texasamcommerce: "eastte
   albany: "ualbany", seattle: "seattleu", oklahomasooners: "oklahoma", penn: "pennsylvania", samhoustonstate: "samhouston", stthomas: "stthomasminnesota",
   queens: "queensuniversity", american: "americanuniversity", gramblingstate: "grambling" };
 export const wikiSchoolKey = s => { const a = String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "").replace(/[^a-z0-9]/g, ""); return WIKI_SCH[a] || a };
-export function midseasonSplits({ C, seasons, R, names }) {
+export function midseasonSplits({ C, seasons, R, names, now }) {
   const k = s => wikiSchoolKey(String(s || "").replace(/&amp;/g, "&"));
   const out = {}; if (!R || !R.c) return out; const recBy = {};
   for (const [cid, x] of Object.entries(R.c)) for (const r of x.r) (recBy[r[0]] = recBy[r[0]] || []).push([cid, r]);
@@ -121,7 +139,10 @@ export function midseasonSplits({ C, seasons, R, names }) {
       if (!rb) { /* the other coach has no Wikipedia record here (an interim, or a coach gone before 2014): only when the losses are short too —
           equal losses mean vacated wins or a few games missed (Self 2017–18, 2022–23), not a change — and then the rest go to no one, or to last year's coach */
         const lA = ra[1][3], my = rows.filter(r => r[4] != null && r[5] != null && (r[2] == tid || r[3] == tid)), lost = my.filter(r => r[2] == tid ? r[4] < r[5] : r[5] < r[4]).length;
-        if (lost - lA <= 2) continue; const P = prev[tid] && prev[tid] !== A ? prev[tid] : null;
+        if (lost - lA <= 2) continue;
+        /* (Dec 23) not in the season being played: the career record is re-read weekly and runs behind, so three losses it hasn't got yet looked like an interim's —
+           Ohio State was 8–6 and Diebler had 6–3, 50 teams in all. A real change this season goes in HAND_SPLIT, or splits here once the season is past */
+        if (+y === +now) continue; const P = prev[tid] && prev[tid] !== A ? prev[tid] : null;
         /* which run of his games: the one whose wins match Wikipedia (Mack missed Louisville's first six in 2021–22, then was let go) — else first if he was there last year, last if he is new */
         const srt = [...my].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), won = srt.map(r => (r[2] == tid ? r[4] > r[5] : r[5] > r[4]) ? 1 : 0), Nt = srt.length;
         const wAt = i => won.slice(i, i + nA).reduce((a, b) => a + b, 0), wA = ra[1][2], def = prev[tid] === A ? 0 : Nt - nA;

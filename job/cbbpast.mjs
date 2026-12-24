@@ -71,7 +71,7 @@ export async function buildPast({ cb, getPack, putPack, log, S, off, full, hist,
   let wrote = 0;
   for (let y = last; y >= first; y--) {
     const old = await getPack(`p${y}_cbb-past`).catch(() => null);
-    if (!full && old && old.v === PAST_V && Date.now() - old.built < 7 * 864e5 && y < S) continue;
+    if (!full && old && old.v === PAST_V && Date.now() - old.built < 7 * 864e5 && y < S && !(GH && GH.fixAt > old.built)) continue;   /* fixAt: past results were put right since (Dec 23) */
     if (!byS[y] || !byS[y].length) { log(`past ${y}: no player seasons`); continue }
     const polls = old && old.polls ? old.polls : apPolls(await cb("/rankings", { season: y }).catch(() => []));
     const games = y === S ? curGames : ((GH && GH.seasons && GH.seasons[y]) || []);   /* the cache holds finished seasons; this one comes from the run */

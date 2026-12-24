@@ -1,0 +1,90 @@
+/* The clubs' pages (Dec 23, 2026; docs/plans/baseball-team-page). The owner: "Good, keep going", next "Team pages".
+   One pass over every box score since 1895, kept by club and season: every game in order, runs by inning, what the club and its opponents did, starters and
+   bullpen, managers, ballparks, the crowd; then each club's place among the clubs of its season, its division, its Octobers and its leaders.
+   One page a franchise: a club that moved keeps its older years (FR). Two files each (small letters: the site takes no others): p2000_mlb-t<code> opens the page (a line a season, Octobers, leaders,
+   the last season in full), p2000_mlb-u<code> holds every other season in full and is fetched when somebody picks one.
+   Checks, or nothing is written: wins, losses, runs and home record against the season tables; runs by inning against runs; hits, homers, at-bats and
+   strikeouts against the club's own men added up (forfeits aside); and, 1969-93, every league championship series between two division winners. */
+import fs from "node:fs"; import path from "node:path"; import { siteFix } from "./mlbplays.mjs"; import { csv, NOTICE } from "./mlbtables.mjs";
+
+/* today's club → the codes it has had, oldest first; the ones that folded stand alone */
+export const FR = { ANA: ["LAA", "CAL", "ANA"], ATH: ["PHA", "KC1", "OAK", "ATH"], ATL: ["BSN", "MLN", "ATL"], BAL: ["MLA", "SLA", "BAL"], LAN: ["BRO", "LAN"], MIA: ["FLO", "MIA"], MIL: ["SE1", "MIL"], MIN: ["WS1", "MIN"], SFN: ["NY1", "SFN"], TEX: ["WS2", "TEX"], WAS: ["MON", "WAS"], NEW: ["IND", "NEW"] };
+const HOME = Object.fromEntries(Object.entries(FR).flatMap(([k, L]) => L.map(c => [c, k]))); export const frOf = t => HOME[t] || t;
+/* what people write on a scoreboard */
+export const ABBR = { ANA: "LAA", ATH: "ATH", CHA: "CWS", CHN: "CHC", KCA: "KC", LAN: "LAD", NYA: "NYY", NYN: "NYM", SDN: "SD", SFN: "SF", SLN: "STL", TBA: "TB", WAS: "WSH" };
+/* divisions since 1969: E, C, W by the years each club was in it */
+const DV = { AL: { E: "BAL BOS NYA DET:1969-1997 CLE:1969-1993 WS2 MIL:1972-1993 TOR TBA", C: "CHA:1994- CLE:1994- KCA:1994- MIN:1994- MIL:1994-1997 DET:1998-", W: "OAK ATH CAL ANA CHA:1969-1993 KCA:1969-1993 MIN:1969-1993 SE1 MIL:1970-1971 TEX SEA HOU:2013-" },
+  NL: { E: "NYN PHI MON WAS CHN:1969-1993 PIT:1969-1993 SLN:1969-1993 ATL:1994- FLO MIA", C: "CHN:1994- PIT:1994- SLN:1994- CIN:1994- HOU:1994-2012 MIL:1998-", W: "LAN SFN SDN ATL:1969-1993 CIN:1969-1993 HOU:1969-1993 COL ARI" } };
+const DVX = []; for (const [lg, D] of Object.entries(DV)) for (const [d, s] of Object.entries(D)) for (const x of s.split(" ")) { const [t, r] = x.split(":"), [a, b] = (r || "1969-").split("-"); DVX.push([lg, d, t, +a, +b || 9999]) }
+export const divOf = (t, lg, y) => { const m = DVX.filter(x => x[0] === lg && x[2] === t && y >= x[3] && y <= x[4]); return m.length === 1 ? m[0][1] : "" };
+
+/* a club's season: these for it and for its opponents (from the batters' lines; errors and double plays are the fielders') */
+export const TC = ["AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "SO", "HBP", "SF", "SB", "CS", "GDP", "E", "DP"], BIX = [0, 1, 2, 3, 4, 5, 6, 10, 12, 9, 8, 13, 14, 15], TP = ["OUTS", "ER", "SO", "BB", "HR", "BF"], PIX = [0, 8, 11, 9, 6, 2];
+/* one game, 10 characters: month, day, opponent (his place in the season's list), at home 1, runs, runs against (base 36), the other starter's hand (L, R, ?), day or night (D, N, ?),
+   innings (base 36, "-" unknown), and how it stood: a behind at some point and ahead after eight ... see WAY */
+export const LOGT = 10; const WAY = { ahead: 0, tied: 1, behind: 2, none: 3 };   /* the last character: 0-3 how it stood after eight innings, plus 4 if they trailed after any inning; "-" no line score */
+export const TK = ["R", "H", "HR", "BB", "SO", "SB", "E", "DP", "AVG", "OBP", "SLG", "OPS"], TKP = ["SP", "RP", "K", "BBP", "HR9"];
+const num = x => { const s = (x ?? "").trim(); return s === "" || s === "?" ? -1 : +s }, z36 = n => n > 35 ? "z" : n.toString(36);
+
+export function buildTeams(REPO, { from = 1895, to = 2100, throws = () => "", log = () => {} } = {}) {
+  const S = path.join(REPO, "seasons"), years = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d)).map(Number).filter(y => y >= from && y <= to).sort((a, b) => a - b), Y = {}, CL = {};
+  for (const y of years) { const dir = path.join(S, String(y)), files = fs.readdirSync(dir), T = Y[y] = {}, tl = CL[y] = [], ti = t => { let i = tl.indexOf(t); if (i < 0) i = tl.push(t) - 1; if (i > 35) throw new Error(y + ": more than 36 clubs"); return i.toString(36) }, GL = {};
+    /* managers and double plays: the game log */
+    const gf = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gf) for (const l of fs.readFileSync(path.join(dir, gf), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); GL[c[0] + c[1] + c[6]] = [[c[89], c[90], num(c[47])], [c[91], c[92], num(c[75])]] }
+    const club = t => T[t] ??= { g: [], u: Array(16).fill(0), o: Array(16).fill(0), gu: new Set(), go: new Set(), inn: [Array(10).fill(0), Array(10).fill(0)], li: 0, sp: Array(6).fill(0), rp: Array(6).fill(0), gp: new Set(), late: [0, 0, 0, 0, 0, 0], fb: 0, m: {}, at: [0, 0], pk: {}, W: 0, L: 0, T: 0, RS: 0, RA: 0, hw: 0, hl: 0 };
+    for (const f of files.filter(f => /\.EB[ANF]$/i.test(f)).sort()) { let g = null;
+      const fin = () => { if (!g || !g.L || !g.L[0] || !g.L[1]) { if (g) (CL.noLine ??= []).push(g.id); if (!g) return } const w = g.i, tm = [w.visteam, w.hometeam], d = (w.date || "").replace(/\D/g, ""), ln = g.L || [[], []];
+        const rb = [0, 1].map(s => g.b.filter(c => +c[3] === s).reduce((a, c) => a + Math.max(0, num(c[7])), 0)), run = [0, 1].map(s => ln[s] && ln[s].length ? ln[s].reduce((a, x) => a + x, 0) : rb[s]), log = GL[d + (w.number || "0") + tm[1]];
+        /* each side's line, unknown parts named */
+        const line = [0, 1].map(s => { const v = Array(16).fill(0), gap = new Set(); for (const c of g.b) if (+c[3] === s) { const x = c.slice(6, 23).map(num); BIX.forEach((j, i) => { if (x[j] < 0) gap.add(TC[i]); else v[i] += x[j] }) } let e = 0; for (const c of g.d) if (+c[3] === s) { const x = num(c[10 - 1]); if (x < 0) gap.add("E"); else e += x } v[14] = e; const dp = log ? log[s][2] : -1; if (dp < 0) gap.add("DP"); else v[15] = dp; v[1] = run[s]; return [v, gap] });
+        const sp = [0, 1].map(s => (g.p.find(c => +c[3] === s && +c[4] === 1) || [])[2]);
+        for (const s of [0, 1]) { const q = club(tm[s]), me = run[s], op = run[1 - s], a = ln[s] || [], b = ln[1 - s] || [], n = Math.max(a.length, b.length), win = me > op, tie = me === op; q.RS += me; q.RA += op; if (tie) q.T++; else if (win) { q.W++; if (s) q.hw++ } else { q.L++; if (s) q.hl++ }
+          line[s][0].forEach((x, i) => q.u[i] += x); line[s][1].forEach(x => q.gu.add(x)); line[1 - s][0].forEach((x, i) => q.o[i] += x); line[1 - s][1].forEach(x => q.go.add(x));
+          for (const c of g.p) if (+c[3] === s) { const x = c.slice(5, 22).map(num), t = +c[4] === 1 ? q.sp : q.rp; PIX.forEach((j, i) => { if (x[j] < 0) q.gp.add(TP[i]); else t[i] += x[j] }) }
+          let st = "-", tr = 0; if (a.length && b.length) { q.li++; let x = 0, y2 = 0; for (let i = 0; i < n; i++) { const p = a[i] || 0, r = b[i] || 0; x += p; y2 += r; q.inn[0][Math.min(9, i)] += p; q.inn[1][Math.min(9, i)] += r; if (x < y2) tr = 1; if (i === 7) st = x > y2 ? 0 : x === y2 ? 1 : 2 } if (st === "-") st = 3; if (st < 3 && !tie) q.late[st * 2 + (win ? 0 : 1)]++; if (win && tr) q.fb++; st = String(st + 4 * tr) }
+          const h = throws(sp[1 - s], y), dn = /night/i.test(w.daynight || "") ? "N" : /day/i.test(w.daynight || "") ? "D" : "?";
+          q.g.push([d + (+w.number || 0), z36(+d.slice(4, 6)) + z36(+d.slice(6, 8)) + ti(tm[1 - s]) + s + z36(me) + z36(op) + (/^[LR]$/.test(h) ? h : "?") + dn + (n ? z36(n) : "-") + st]);
+          const mg = log && log[s]; if (mg && mg[0]) { const m = q.m[mg[0]] ??= [mg[1], 0, 0]; if (!tie) m[win ? 1 : 2]++ }
+          if (s) { const p = siteFix(g.id, w.site) || "?"; q.pk[p] = (q.pk[p] || 0) + 1; const at = num(w.attendance); if (at > 0) { q.at[0] += at; q.at[1]++ } } } };
+      for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { if (l.startsWith("id,")) { fin(); g = { id: l.slice(3).trim(), i: {}, b: [], p: [], d: [], L: null } } else if (!g) continue; else if (l.startsWith("info,")) { const c = l.split(","); g.i[c[1]] = (c[2] || "").trim() } else if (l.startsWith("stat,")) { const c = l.split(","); (c[1] === "bline" ? g.b : c[1] === "pline" ? g.p : c[1] === "dline" ? g.d : []).push(c) } else if (l.startsWith("line,")) { const c = l.split(","); (g.L ??= [null, null])[+c[1]] = c.slice(2).map(x => +x || 0) } } fin() }
+    for (const q of Object.values(T)) { q.g.sort((a, b) => a[0] < b[0] ? -1 : 1); q.g = q.g.map(x => x[1]).join("") } log(`${y}: ${Object.keys(T).length} clubs`) }
+  /* October: one line a series */
+  const PO = {}; for (const [f, r] of [["GLWC", "WC"], ["GLDV", "DV"], ["GLLC", "LC"], ["GLWS", "WS"]]) { const p = path.join(REPO, "gamelog", f + ".TXT"); if (!fs.existsSync(p)) continue; for (const l of fs.readFileSync(p, "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l), y = +c[0].slice(0, 4); if (y < from || y > to) continue; for (const [t, o, a, b] of [[c[3], c[6], +c[9], +c[10]], [c[6], c[3], +c[10], +c[9]]]) { const s = PO[`${t}|${y}|${r}|${o}`] ??= [0, 0, 0]; s[a > b ? 0 : a < b ? 1 : 2]++ } } }
+  return { years, Y, CL, PO } }
+
+const rate = (v, y) => { const [AB, , H, D, T, HR, , BB, , HBP, SF] = v, sf = y < 1954 ? 0 : SF, ob = AB + BB + HBP + sf, a = AB ? H / AB : 0, o = ob ? (H + BB + HBP) / ob : 0, s = AB ? (H + D + 2 * T + 3 * HR) / AB : 0; return { AVG: a, OBP: o, SLG: s, OPS: o + s } };
+/* where each club stood in its season: 1 is best for the club whose page it is. null where any part of it wasn't kept that year */
+function ranks(T, y) { const L = Object.keys(T), G = t => T[t].W + T[t].L + T[t].T, out = Object.fromEntries(L.map(t => [t, [[], [], []]])), put = (t, k, w, f, hi, ok) => {};
+  const go = (w, f, hi, ok) => { const all = L.every(ok), v = Object.fromEntries(L.map(t => [t, f(t)])); for (const t of L) out[t][w].push(all ? 1 + L.filter(o => hi ? v[o] > v[t] + 1e-12 : v[o] < v[t] - 1e-12).length : null) };
+  const need = { AVG: ["AB", "H"], OBP: ["AB", "H", "BB", "HBP"], SLG: ["AB", "H", "2B", "3B", "HR"], OPS: ["AB", "H", "2B", "3B", "HR", "BB", "HBP"] };
+  for (const [w, k, gk] of [[0, "u", "gu"], [1, "o", "go"]]) for (const s of TK) { const i = TC.indexOf(s), good = ["SO", "E"].includes(s) ? w === 1 : w === 0; go(w, t => i >= 0 ? T[t][k][i] / G(t) : rate(T[t][k], y)[s], good, t => (need[s] || [s]).every(x => !T[t][gk].has(x))) }
+  const all = t => T[t].sp.map((x, i) => x + T[t].rp[i]), has = (...a) => t => a.every(x => !T[t].gp.has(x));
+  go(2, t => T[t].sp[0] ? T[t].sp[1] / T[t].sp[0] : 9, false, has("OUTS", "ER")); go(2, t => T[t].rp[0] ? T[t].rp[1] / T[t].rp[0] : 9, false, t => has("OUTS", "ER")(t) && T[t].rp[0] >= 150); go(2, t => all(t)[2] / all(t)[5], true, has("SO", "BF")); go(2, t => all(t)[3] / all(t)[5], false, has("BB", "BF")); go(2, t => all(t)[4] / all(t)[0], false, has("HR", "OUTS")); return out }
+
+/* tables: before the official numbers for the check, after them for the men's lines (call teamCheck first, then teamPacks) */
+export function teamCheck(R, tables) { const bad = [], c = { seasons: 0, ok: 0, forfeits: 0, old: 0, games: 0, lcs: 0, lcsOk: 0 }, ty = tables["p2000_mlb-teams"].y, bt = tables["p2000_mlb-bat"], ix = Object.fromEntries(bt.c.map((n, i) => [n, i])), M = {};
+  for (const L of Object.values(bt.p)) for (const r of L) { const m = M[r[0] + r[1]] ??= [0, 0, 0, 0]; m[0] += r[ix.AB]; m[1] += r[ix.H]; m[2] += r[ix.HR]; m[3] += r[ix.SO] }
+  for (const y of R.years) { const have = new Set(Object.keys(R.Y[y])); for (const [t, , , W, L, T, RS, RA, hw, hl] of ty[y] || []) { c.seasons++; const q = R.Y[y][t]; have.delete(t); if (!q) { bad.push(`${t} ${y}: no games`); continue } c.games += q.g.length / LOGT; const off = [];
+        for (const [n, a, b] of [["W", q.W, W], ["L", q.L, L], ["T", q.T, T], ["RS", q.RS, RS], ["RA", q.RA, RA], ["home W", q.hw, hw], ["home L", q.hl, hl], ["games", q.g.length / LOGT, W + L + T]]) if (a !== b) off.push(`${n} ${a}≠${b}`);
+        const inn = q.inn[0].reduce((a, x) => a + x, 0); if (q.li === W + L + T && inn !== RS) off.push(`innings ${inn}≠${RS}`); const m = M[y + t] || []; [["AB", 0, 0], ["H", 2, 1], ["HR", 5, 2], ["SO", 8, 3]].forEach(([n, i, j]) => { if (q.u[i] !== m[j]) off.push(`${n} ${q.u[i]}≠${m[j]}`) }); /* forfeits, protests and ties settled later are in the standings and not in the box scores (Cleveland's in 1974, Chicago's in 1979): a game or two, wins and losses only. Before 1901 a few games' runs differ too */
+        if (!off.length) c.ok++; else if (off.every(x => /^(W|L|T|home W|home L|games) /.test(x) && Math.abs(x.match(/(\d+)≠(\d+)/).slice(1).reduce((a, b) => a - b)) <= 2)) c.forfeits++; else if (y < 1901) c.old++; else bad.push(`${t} ${y}: ${off.join(", ")}`) } for (const t of have) bad.push(`${t} ${y}: not in the tables`) }
+  /* every championship series of 1969-93 is between the men who led the two divisions (1981 was played in halves) */
+  for (const k of Object.keys(R.PO)) { const [t, y, r] = k.split("|"); if (r !== "LC" || +y > 1993 || +y === 1981) continue; c.lcs++; const row = (ty[y] || []).find(x => x[0] === t), d = row && divOf(t, row[2], +y), top = row && (ty[y] || []).filter(x => x[2] === row[2] && divOf(x[0], x[2], +y) === d).every(x => x[3] / (x[3] + x[4]) <= row[3] / (row[3] + row[4]) + 1e-9); if (d && top) c.lcsOk++; else bad.push(`${t} ${y}: played for the pennant but didn't lead its division (${d || "none"})`) }
+  for (const y of R.years) if (y >= 1969) for (const r of ty[y] || []) if (!divOf(r[0], r[2], y)) bad.push(`${r[0]} ${y}: no division`); return { ...c, bad } }
+
+export function teamPacks(R, tables, book = null) { const ty = tables["p2000_mlb-teams"].y, bt = tables["p2000_mlb-bat"], pt = tables["p2000_mlb-pit"], last = R.years[R.years.length - 1], bi = Object.fromEntries(bt.c.map((n, i) => [n, i])), pi = Object.fromEntries(pt.c.map((n, i) => [n, i]));
+  const BR = ["G", "PA", "AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "SO", "HBP", "SF", "SB", "pos", "gaps"], AR = ["G", "GS", "W", "L", "SV", "OUTS", "BF", "H", "HR", "R", "ER", "BB", "SO", "gaps"], men = {}, tot = {};
+  const LDB = ["G", "H", "HR", "RBI", "R", "SB"], LDP = ["W", "SO", "SV", "OUTS"];
+  for (const [T0, w, cols, x, ld] of [[bt, "b", BR, bi, LDB], [pt, "a", AR, pi, LDP]]) for (const [id, L] of Object.entries(T0.p)) for (const r of L) { ((men[r[0] + r[1]] ??= { b: [], a: [] })[w]).push([id, ...cols.map(c => r[x[c]])]); const f = tot[frOf(r[1])] ??= {}; for (const k of ld) { const v = r[x[k]] || 0; if (v) { const m = f[k] ??= {}; m[id] = (m[id] || 0) + v } } }
+  const packs = {}, head = { v: 1, t: Date.now(), from: R.years[0], thru: last, src: "Retrosheet (Chadwick Baseball Bureau's copy)", notice: NOTICE, tc: TC, tp: TP, tk: TK, tkp: TKP, bc: ["id", ...BR], ac: ["id", ...AR] }, F = {};
+  for (const y of R.years) { const RK = ranks(R.Y[y], y), rows = ty[y] || [], pct = r => r[3] / Math.max(1, r[3] + r[4]);
+    for (const r of rows) { const [t, name, lg, W, L, T, RS, RA, hw, hl] = r, q = R.Y[y][t], d = y >= 1969 ? divOf(t, lg, y) : "", grp = rows.filter(x => x[2] === lg && (y < 1969 || divOf(x[0], x[2], y) === d)), pl = 1 + grp.filter(x => pct(x) > pct(r) + 1e-9).length, top = grp.reduce((a, x) => pct(x) > pct(a) ? x : a, r), gb = (top[3] - W + L - top[4]) / 2, f = F[frOf(t)] ??= { h: [], s: {} };
+      const mg = Object.entries(q.m).map(([id, m]) => [id, ...m]).sort((a, b) => b[2] + b[3] - a[2] - a[3]);
+      f.h.push([y, t, name, lg, d, W, L, T, RS, RA, pl, grp.length, gb, mg.map(m => [m[0], m[1], m[2], m[3]]), Object.entries(q.pk).sort((a, b) => b[1] - a[1]), q.at[1] ? Math.round(q.at[0] / q.at[1]) : 0, grp.some(x => x[0] !== t && Math.abs(pct(x) - pct(r)) < 1e-9) ? 1 : 0]);   /* last: level with another club (the standings we have don't say who won a tiebreaker, so the page says "tied") */
+      const M = men[y + t] || { b: [], a: [] }; M.b.sort((a, b) => b[2] - a[2]); M.a.sort((a, b) => b[6] - a[6]);
+      f.s[y] = { g: q.g, cl: R.CL[y], u: q.u, o: q.o, gu: [...q.gu].join(" "), go: [...q.go].join(" "), rk: RK[t], n: rows.length, inn: q.inn, li: q.li, sp: q.sp, rp: q.rp, gp: [...q.gp].join(" "), late: q.late, fb: q.fb, hm: [hw, hl], b: M.b, a: M.a, dv: grp.map(x => [x[0], x[3], x[4]]).sort((a, b) => b[1] / (b[1] + b[2]) - a[1] / (a[1] + a[2])) } } }
+  const po = {}; for (const [k, s] of Object.entries(R.PO)) { const [t, y, r, o] = k.split("|"); (po[frOf(t)] ??= []).push([+y, r, o, ...s]) }
+  const list = []; for (const [k, f] of Object.entries(F)) { const L = f.h, z = L[L.length - 1], ld = Object.fromEntries(Object.entries(tot[k]).map(([c, m]) => [c, Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10)])), ro = { WC: 0, DV: 1, LC: 2, WS: 3 };
+    list.push([k, z[2], z[0] === last ? ABBR[k] || k : "", L[0][0], z[0], z[3], z[4], [...new Set(L.map(r => r[2]))].filter(x => x !== z[2]).join("; ")]); const ks = Object.keys(f.s), one = Object.fromEntries(ks.filter(y => +y === z[0]).map(y => [y, f.s[y]]));
+    packs["p2000_mlb-t" + k.toLowerCase()] = { ...head, k, h: L, pw: book ? Object.fromEntries([...new Set(L.flatMap(r => r[14].map(x => x[0])))].filter(p => book.w[p]).map(p => [p, book.w[p]])) : {}, pn: book && L[L.length - 1][14][0] && book.now[L[L.length - 1][14][0][0]] ? [book.n, book.now[L[L.length - 1][14][0][0]]] : null, po: (po[k] || []).sort((a, b) => a[0] - b[0] || ro[a[1]] - ro[b[1]]), ld, s: one }; packs["p2000_mlb-u" + k.toLowerCase()] = { v: 1, t: head.t, k, s: Object.fromEntries(ks.filter(y => +y !== z[0]).map(y => [y, f.s[y]])) } }
+  packs["p2000_mlb-clubs"] = { ...head, c: ["club", "name", "short", "first", "last", "league", "division", "was"], fr: HOME, r: list.sort((a, b) => b[4] - a[4] || (a[1] < b[1] ? -1 : 1)) }; return packs }

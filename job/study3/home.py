@@ -82,6 +82,17 @@ def tests(reg, log, sp, G, bins, sigma_hint):
         if len(S) < 30: log(f'{hyp}: only {len(S)} program-seasons'); continue
         o = yoy(S, 'team', 'v'); log(f'{hyp} {lab}: SD {S.v.std():.2f}; ' + reg_yoy(reg, hyp, f'{sp}: {lab} — repeats year to year (r)', o))
 
+def fair(g):
+    """Our own team rating from one season's finals (Dec 23, the Data checker). The feed's rating is squeezed (real margins run about 1.2 points for each rating point), so a good
+    team 'beat its rating' at home every year and the home-court tag mostly said 'good team'. Least squares on the margins, every game, with one home edge fitted beside the teams.
+    g: home, away, margin, neutral -> ({team: points}, the home edge)"""
+    T = sorted(set(g.home) | set(g.away)); ix = {t: i for i, t in enumerate(T)}; n = len(T); A = np.zeros((n + 1, n + 1)); b = np.zeros(n + 1)
+    h = np.array([ix[t] for t in g.home]); a = np.array([ix[t] for t in g.away]); m = g.margin.values.astype(float); e = (~g.neutral.values.astype(bool)).astype(float); k = np.full(len(h), n)
+    for i, u in ((h, 1.0), (a, -1.0), (k, e)):
+        np.add.at(b, i, u * m)
+        for j, v in ((h, 1.0), (a, -1.0), (k, e)): np.add.at(A, (i, j), u * v * np.ones(len(h)))
+    A[:n, :n] += 1e-3 * np.eye(n) + 1e-3; A[n, n] += 1e-9; x = np.linalg.solve(A, b); return dict(zip(T, x[:n])), float(x[n])
+
 FRAMES = {}   # the game tables, kept for findings.py (the site packs) — football and basketball
 
 def run(reg, log, do_tests=True):
@@ -129,10 +140,17 @@ def run(reg, log, do_tests=True):
                           'hp': num(pick(b, 'homePoints')), 'ap': num(pick(b, 'awayPoints')), 'neutral': pick(b, 'neutralSite').fillna(False).astype(bool),
                           'conf': pick(b, 'conferenceGame').fillna(False).astype(bool), 'st': pick(b, 'seasonType').astype(str), 'tour': pick(b, 'tournament'),
                           'hc': pick(b, 'homeConference'), 'ac': pick(b, 'awayConference'),
-                          'date': pd.to_datetime(pick(b, 'startDate'), errors='coerce', utc=True)}).dropna(subset=['hp', 'ap']).drop_duplicates('gid')
+                          'date': pd.to_datetime(pick(b, 'startDate'), errors='coerce', utc=True), 'status': pick(b, 'status', default='').astype(str).str.lower()}).dropna(subset=['hp', 'ap']).drop_duplicates('gid')
+        # finals only (Dec 23): a game not yet played, or called off, sits in the feed as 0-0 and was read as a tie (3,323 of them that day)
+        n0 = len(G); G = G[(G.hp + G.ap > 0) & (G.status.str.startswith('final') | (G.status == '') | (G.status == 'nan'))]; log(f'basketball: {len(G)} finals; {n0 - len(G)} games not played or not finished left out')
+        G['margin'] = G.hp - G.ap
+        s = frame('bb_srs'); sr = pd.DataFrame({'t': pick(s, 'teamId').astype(str), 's': num(pick(s, 'season', '_year')), 'r': num(pick(s, 'rating'))}).dropna().drop_duplicates(['t', 's']).set_index(['t', 's']).r
+        d1 = set(sr.index); FR = {}   # our own rating, from every game between two Division I teams (the neutral ones and March's too)
+        for y, q in G[[(h, y) in d1 and (a, y) in d1 for h, a, y in zip(G.home, G.away, G.season)]].groupby('season'):
+            r_, e_ = fair(q); FR.update({(t, y): v for t, v in r_.items()})
         G = G[~G.neutral & G.st.str.contains('reg', case=False) & G.tour.isna()].copy(); G['margin'] = G.hp - G.ap
         log(f'basketball: conferenceGame flag agrees with same-conference that season in {(G.conf == (G.hc == G.ac)).mean():.3f} of games')
-        s = frame('bb_srs'); sr = pd.DataFrame({'t': pick(s, 'teamId').astype(str), 's': num(pick(s, 'season', '_year')), 'r': num(pick(s, 'rating'))}).dropna().drop_duplicates(['t', 's']).set_index(['t', 's']).r
+        G['exp_fair'] = [FR.get((h, y), np.nan) - FR.get((a, y), np.nan) for h, a, y in zip(G.home, G.away, G.season)]
         G['exp_srs'] = [sr.get((h, y), np.nan) - sr.get((a, y), np.nan) for h, a, y in zip(G.home, G.away, G.season)]
         l = frame('bb_lines', flat=False); L = {}
         for gid, LL in zip(pick(l, 'gameId'), pick(l, 'lines')):
@@ -156,7 +174,7 @@ def run(reg, log, do_tests=True):
             i = np.searchsorted(np.array(ds, dtype='datetime64[ns]'), np.datetime64(d_.tz_convert(None)), side='left') - 1
             return RK[(s_, ds[i])].get(t, np.nan) if i >= 0 else np.nan
         G['hr'] = [before(t, s_, d_) for t, s_, d_ in zip(G.home, G.season, G.date)]; G['ar'] = [before(t, s_, d_) for t, s_, d_ in zip(G.away, G.season, G.date)]
-        FRAMES['basketball'] = G[['gid', 'season', 'home', 'away', 'margin', 'exp_srs', 'exp_line', 'conf', 'hr', 'ar', 'date']].copy()
-        if do_tests: tests(reg, log, 'basketball', FRAMES['basketball'].drop(columns='date'), [0, 3, 6, 10, 15, 1e9], 11.0)
+        FRAMES['basketball'] = G[['gid', 'season', 'home', 'away', 'margin', 'exp_srs', 'exp_fair', 'hc', 'exp_line', 'conf', 'hr', 'ar', 'date']].copy()
+        if do_tests: tests(reg, log, 'basketball', FRAMES['basketball'].drop(columns=['date', 'exp_fair', 'hc']), [0, 3, 6, 10, 15, 1e9], 11.0)
     except Exception as e:
         import traceback; log('home basketball FAILED: ' + repr(e)[:300] + ' | ' + traceback.format_exc()[-1500:])

@@ -7,6 +7,7 @@
    From our own game logs (p<Y>_nfl-logs-<S>, p<Y>_nfl-def-<S>, 1999 on) and nflverse's schedule (coaches).
    Output: pack p2000_nflrevenge = { v, at, season, rows: [[gameId, "p" | "c", gsis | "", name, team, oldTeam, firstSeason, lastSeason, games]] } */
 import { csvRows } from "./lib/files.mjs";
+import { coachOf } from "./nflcoaches.mjs";
 const SCHED = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv";
 const FRAN = { OAK: "LV", SD: "LAC", STL: "LA", LAR: "LA", RAI: "LV", SDG: "LAC", SL: "LA" }, ft = t => FRAN[t] || t;
 
@@ -14,7 +15,7 @@ const FRAN = { OAK: "LV", SD: "LAC", STL: "LA", LAR: "LA", RAI: "LV", SDG: "LAC"
 export function schedFrom(S) { const h = S[0], c = k => h.indexOf(k), G = [];
   for (let i = 1; i < S.length; i++) { const x = S[i]; if (x[c("game_type")] !== "REG") continue; const hs = x[c("home_score")], as = x[c("away_score")];
     G.push({ id: x[c("game_id")], s: +x[c("season")], w: +x[c("week")], d: x[c("gameday")] || "", h: ft(x[c("home_team")]), a: ft(x[c("away_team")]),
-      done: hs !== "" && hs != null && as !== "" && as != null, hc: x[c("home_coach")] || "", ac: x[c("away_coach")] || "" }) }
+      done: hs !== "" && hs != null && as !== "" && as != null, hc: coachOf(x[c("game_id")], x[c("home_team")], x[c("home_coach")]) || "", ac: coachOf(x[c("game_id")], x[c("away_team")], x[c("away_coach")]) || "" }) }
   return G.sort((p, q) => p.s - q.s || p.w - q.w || p.d.localeCompare(q.d)) }
 
 /* logs: { gsis: [[season, week, team]] } (regular season, any order); name: gsis → name */

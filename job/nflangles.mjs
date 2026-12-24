@@ -10,6 +10,7 @@
      past  — earlier weeks' angles with their result (1 won, 0 lost, null push / not graded), for the Tuesday fantasy check */
 import { gzipSync } from "node:zlib";
 import { get0 as get0raw, rows, games } from "./nfl.mjs";
+import { koMs } from "./nflkeys.mjs";
 /* one read of each nflverse file per run (the earlier weeks' backfill builds the angles once a week of the season) */
 const F0 = new Map(), get0 = (p, log) => { if (!F0.has(p)) F0.set(p, get0raw(p, log)); return F0.get(p) };
 
@@ -149,7 +150,25 @@ export async function buildAngles({ season, log = console.log, prev = null, asOf
   for (const w in past) gradeWeek(past[w], SG, GI, PG);
 
   log(`angles: ${season} week ${week} · ${WK.length} games · ${team.length} team angles · ${RB.filter(x => x.best).length} best RB matchups · ${sched.length} from the schedule · ${Object.keys(past).length} past weeks`);
-  return { t: Date.now(), v: 1, season, week, games: WK.map(g => ({ id: g.id, away: g.away, home: g.home, sp: g.sp, tl: g.tl, date: g.date, time: g.time })), team, rb: RB, dal, sched, past, rbHit: RB_TD };
+  const out = { t: Date.now(), v: 1, season, week, games: WK.map(g => ({ id: g.id, away: g.away, home: g.home, sp: g.sp, tl: g.tl, date: g.date, time: g.time })), team, rb: RB, dal, sched, past, rbHit: RB_TD };
+  return asOf == null ? holdWeek(prev, out, SG, Date.now(), log) : out;
+}
+
+/* a week's picks hold from kickoff (Dec 23). Each run builds the week from the games still to play, so Monday morning's run started over with one game and
+   saved that as the week: in weeks 11 to 15 every pick kept was on the Monday game, and what members saw on Thursday and Sunday was gone from the record.
+     team  — one pick a stat a week: once made, the same game and side all week; its line follows the game's until kickoff, then stays
+     sched, rb — a game that has started keeps what it showed; the rest are today's
+   A game that has started never gets a new pick. SG = the season's games ({ id, date, time, hs, home, sp, tl }) */
+export function holdWeek(prev, cur, SG, now = Date.now(), log = () => {}) {
+  const by = Object.fromEntries(SG.map(g => [g.id, g])), on = id => { const g = by[id]; if (!g) return false; if (g.hs != null) return true; const k = koMs(g.date, g.time); return k != null && k <= now };
+  const same = prev && cur.week != null && prev.season === cur.season && prev.week === cur.week, P = same ? prev : {}, ok = x => !on(x.gid);
+  const line = a => { const g = by[a.gid], b = a.bet; if (!g || !b || b.t === "dst" || g.sp == null || g.tl == null) return a; const sp = b.side === g.home ? g.sp : -g.sp;
+    return { ...a, bet: { ...b, line: b.t === "ats" ? r2(-sp) : b.t === "tot" ? g.tl : r2((g.tl + sp) / 2) } } };
+  const had = new Set((P.team || []).map(a => a.k)), held = (P.team || []).map(a => { if (on(a.gid)) return a; const c = cur.team.find(x => x.k === a.k && x.gid === a.gid && x.team === a.team); return c || line(a) });
+  const kept = L => (L || []).filter(x => on(x.gid)), games = kept((P.games || []).map(g => ({ ...g, gid: g.id }))).map(({ gid, ...g }) => g), gid = new Set(games.map(g => g.id));
+  const out = { ...cur, team: [...held, ...cur.team.filter(a => !had.has(a.k) && ok(a))], sched: [...kept(P.sched), ...cur.sched.filter(ok)], rb: [...kept(P.rb), ...cur.rb.filter(ok)], games: [...games, ...cur.games.filter(g => !gid.has(g.id))] };
+  if (same) log(`angles: week ${cur.week} held ${held.filter(a => on(a.gid)).length} team angles and ${kept(P.sched).length} from the schedule on games that have started`);
+  return out;
 }
 function acc() { return { n: 0, e: 0, en: 0, pe: 0, pn: 0, re: 0, rn: 0, su: 0, y: 0, ex: 0, lg: 0, db: 0, sk: 0, gv: 0, t3: 0, t3c: 0, dr: {}, fga: 0, nonoff: 0 } }
 

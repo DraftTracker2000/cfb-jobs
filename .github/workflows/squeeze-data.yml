@@ -1,0 +1,44 @@
+# The big data files squeezed tight (job/squeezedata.mjs, Dec 23): a second, smaller copy of each file over 100 KB that members' pages read, stored beside the original.
+# No calls to any data feed, and no original is changed. Four times a day (the owner, Dec 23: "Yes, then 4 times a day"), after the builds; by hand, "dry" counts and stores nothing.
+name: Squeeze data files
+on:
+  schedule:
+    - cron: "23 14 * * *"   # 9:23 am Eastern (10:23 in summer time), after the morning builds
+    - cron: "23 20 * * *"   # 3:23 pm
+    - cron: "23 1 * * *"    # 8:23 pm
+    - cron: "23 8 * * *"    # 3:23 am
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "count only: yes or no"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+      minutes:
+        description: "stop after this many minutes; the rest is done next time"
+        default: "90"
+        type: string
+      only:
+        description: "part of a file's name (empty: all)"
+        default: ""
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: squeeze-data
+  cancel-in-progress: false
+jobs:
+  squeeze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - env:
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          DRY: ${{ (github.event_name == 'schedule' || github.event.inputs.dry == 'no') && '0' || '1' }}
+          MINUTES: ${{ github.event.inputs.minutes || '40' }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: node job/squeezedata.mjs

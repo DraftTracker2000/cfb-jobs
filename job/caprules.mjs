@@ -98,5 +98,10 @@ export const RAISE = { 2026: {
   "00-0039040": 3, "00-0039041": 1, "00-0039049": 1, "00-0039065": 3, "00-0039068": 1, "00-0039071": 1, "00-0039075": 3, "00-0039111": 3,
   "00-0039137": 3, "00-0039138": 2, "00-0039141": 3, "00-0039149": 1, "00-0039167": 2
 } };
+/* the level his play has earned him: share = the part of his team's plays he was on the field for, each of his first three seasons; pb = named to a Pro Bowl's own ballot in any of them */
+export const raiseLevel = (round, share, pb) => { if (pb) return 3; if (!(round >= 2) || share.length !== 3) return 0; if (Math.min(...share) >= .55) return 2; const t = round === 2 ? .6 : .35; return share.filter(x => x >= t).length >= 2 || (share[0] + share[1] + share[2]) / 3 >= t ? 1 : 0 };
+/* named to a Pro Bowl, by the season it was for; only men whose raise is still to come. From the 2026 season the league names 88 and no replacements, so every one of them counts
+   (nfl.com). By our own lists, matched by season and team, never by name alone: two fathers and another James Williams share names with this class (Dec 23) */
+export const PROBOWL = { "00-0039841": [2025] };
 /* his fourth-year salary with the raise, or null */
 export const raiseSalary = (year, gsis) => { const T = TENDER[year], lv = (RAISE[year] || {})[gsis]; return T && lv ? (lv === 3 ? T.second : T.orig + (lv === 2 ? 250000 : 0)) : null };

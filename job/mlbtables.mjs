@@ -16,6 +16,8 @@ import fs from "node:fs"; import path from "node:path";
 
 export const NOTICE = "The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at \"www.retrosheet.org\".";
 const POST = new Set(["worldseries", "lcs", "divisionseries", "wildcard"]);
+/* men Retrosheet lists by a nickname that's a slur today go by their given names (the owner's yes, Dec 23, LA-B): eleven of them, 1895 to 1944 */
+export const givenName = o => /^(nig|chink|jap)$/i.test(o.usename || "") ? (g => g.length === 1 ? (o.fullname || "").split(" ").slice(0, 2).map(x => x + ".").join(" ") : g || o.usename)((o.fullname || "").split(" ")[0]) : o.usename || "";
 export const BAT = ["G", "PA", "AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "IBB", "SO", "HBP", "SH", "SF", "SB", "CS", "GDP"];
 export const PIT = ["G", "GS", "CG", "SHO", "GF", "W", "L", "SV", "OUTS", "BF", "H", "2B", "3B", "HR", "R", "ER", "BB", "IBB", "SO", "HBP", "WP", "BK", "EROUTS"];   /* EROUTS: the outs of the games whose earned runs are known. A row with ER in its gaps (1903–06) has no ERA to show: ER belongs to EROUTS, never to OUTS */
 const POS = ["", "P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
@@ -151,7 +153,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
   const careers = { b: {}, p: {} }; for (const [id, L] of Object.entries(bat)) careers.b[id] = [L[0][0], L[L.length - 1][0], ...sum(L, 3, BAT.length)];
   for (const [id, L] of Object.entries(pit)) careers.p[id] = [L[0][0], L[L.length - 1][0], ...sum(L, 3, PIT.length)];
   const people = {}, search = [];
-  for (const id of [...ids].sort()) { const o = bio[id] || {}, name = `${o.usename || ""} ${o.lastname || ""}${o.lastname ? jrOf(id, o.fullname) : ""}`.trim() || id;   /* Ken Griffey Jr., not Ken Griffey twice */
+  for (const id of [...ids].sort()) { const o = bio[id] || {}, name = `${givenName(o)} ${o.lastname || ""}${o.lastname ? jrOf(id, o.fullname) : ""}`.trim() || id;   /* Ken Griffey Jr., not Ken Griffey twice */
     people[id] = [name, o.fullname || "", d8(o.birthdate), [o.birthcity, o.birthstate, o.birthcountry].filter(Boolean).join(", "), d8(o.deathdate), o.bats || "", o.throws || "", d8(o.debut_p), d8(o.last_p), o.HOF === "HOF" ? 1 : 0, /^\d{4}/.test(o.debut_p || "") && +o.debut_p.slice(0, 4) < years[0] ? 1 : 0];   /* last: 1 = his career began before the tables do, so the career line is a part, not the whole (Cy Young) */
     const B = bat[id] || [], P = pit[id] || []; let all = [...B, ...P]; if (!all.length) all = [...(pbat[id] || []), ...(ppit[id] || [])]; if (!all.length) continue;   /* Dec 23: a man who only ever played in October (Mark Kiger, 2006) can be found too */
     const y0 = Math.min(...all.map(r => r[0])), y1 = Math.max(...all.map(r => r[0]));

@@ -17,8 +17,9 @@
    the team's own shooting). Together: log loss 0.548 → 0.545, 0.521 → 0.519, 0.536 → 0.533; right 72.4 → 73.0%, 73.9 → 74.4%, 73.0 → 73.0%.
    Altitude and time zones crossed were tried too and didn't help. */
 
+import { resultsFix } from "./cbbfix.mjs";
 import { etDate } from "./cbbgdate.mjs";
-import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
+import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoaches, trustWiki, handNames, repairLateHires, repairByRecord, HAND_SPLIT, addPast, wikiRecords, midseasonSplits, interimNames } from "./cbbcoach.mjs";
 /* a game's day in Eastern time (Dec 15, data audit #66): CBBD's start time is UTC, so a tip at 7 pm or later was filed a day late — the days of rest, the
    AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
 /* points in the paint or on the break can't be more than the team scored (Dec 22, BB-4: the feed had 854 on the break in a 55-point game): then the number isn't known */
@@ -140,6 +141,9 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     for (let y = Math.max(2014, S - 4, add || 0); y < S; y++) { GH.lines[y] = {}; for (const [a, b] of ranges(y, 31)) for (const l of await cb("/lines", { season: y, startDateRange: a, endDateRange: b })) { const L = pickLine(l.lines); if (L && L.sp != null) GH.lines[y][l.gameId] = [L.sp, L.ou] } }
     await putPack("p2000_cbb-ghist", GH);
   }
+  /* the scores our source has wrong, and the games it lacks (job/cbbfix.mjs): put on every run, saved once when anything changes */
+  try { const { readFileSync } = await import("node:fs"), F = JSON.parse(readFileSync(new URL("./cbb-results-fix.json", import.meta.url), "utf8")), sid = Object.fromEntries((teamList || []).filter(t => t.sourceId).map(t => [String(t.sourceId), t.id])), n = resultsFix(GH, F, x => sid[String(x)]);
+    if (n.fix + n.open + n.add + n.drop) { GH.fixAt = Date.now(); await putPack("p2000_cbb-ghist", GH) } log(`past results put right: ${n.fix} scores, ${n.open} unknown, ${n.add} games added, ${n.drop} copies out`) } catch (e) { log("past results: " + e.message) }
   /* ---- this season (and next season's schedule) ---- */
   const LINES = {}, TV = {};
   /* a finished season's lines and TV don't change: the off-season re-uses them from the last games pack */
@@ -191,7 +195,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   /* ---- series since 2008 ---- */
   const pairKey = (a, b) => a < b ? a + "|" + b : b + "|" + a;
   const SER = {};
-  for (const y of sY) for (const r of GH.seasons[y]) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
+  for (const y of sY) for (const r of GH.seasons[y]) if (r[4] != null && r[5] != null) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
   for (const r of curRowsET) (SER[pairKey(r[2], r[3])] = SER[pairKey(r[2], r[3])] || []).push([r[1], r[2], r[3], r[4], r[5]]);
   const seriesFor = (h, a, before) => { const L = (SER[pairKey(h, a)] || []).filter(x => x[0] < before).sort((x, y) => x[0].localeCompare(y[0])); let hw = 0, aw = 0; for (const x of L) { const hWon = (x[1] === h) === (x[3] > x[4]); hWon ? hw++ : aw++ }
     return { h: hw, a: aw, last: L.slice(-5).reverse().map(x => [x[0], x[1] === h ? x[3] : x[4], x[1] === h ? x[4] : x[3]]) } };
@@ -211,12 +215,13 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   try { CI = await buildCoachIds({ getPack, putPack, log, teams: teamList, to: NEXT, full });
     { const Wp = await getPack("p2000_cbb-wiki").catch(() => null), nm0 = Object.fromEntries((teamList || []).map(t => [t.id, t.school]));
       const n = repairLateHires(CI, Wp && Wp.c, nm0); if (n) { log(`coaches: ${n} season(s) given back to the coach before a late hire`); await putPack("p2000_cbb-coachids", CI) } }
+    handNames(CI);   /* the men ESPN's list has wrong or missing (Dec 23) */
     /* whole seasons filed under another era's coach go to the man whose own record has them (Dec 15, data audit #29) */
     try { const R1 = await getPack("p2000_cbb-wikirec").catch(() => null), nm1 = Object.fromEntries((teamList || []).map(t => [t.id, t.school])), pl = {};
       for (const [y, rows] of Object.entries({ ...GH.seasons, [S]: curRows })) { const N = pl[y] = {}; for (const r of rows) if (r[4] != null && r[5] != null) for (const t of [r[2], r[3]]) N[t] = (N[t] || 0) + 1 }
       const was0 = JSON.stringify(CI.seasons), fx = repairByRecord(CI, R1, nm1, pl); for (const [k, h] of Object.entries(HAND_SPLIT)) { const [y, t] = k.split("|"); if (CI.seasons[y]) CI.seasons[y][t] = h.who }
       if (JSON.stringify(CI.seasons) !== was0) { log(`coaches: ${fx.length} season(s) given to the coach whose own record has them: ${fx.slice(0, 80).map(([y, t, a, b]) => `${y} ${nm1[t]} ${(CI.names || {})[a] || "nobody"} → ${(CI.names || {})[b] || b}`).join(", ")}`); await putPack("p2000_cbb-coachids", CI) } } catch (e) { log("coach records check: " + e.message) }
-    const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); for (const [k, h] of Object.entries(HAND_SPLIT)) sp[k] = h.sp; return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
+    const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, now: S, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); for (const [k, h] of Object.entries(HAND_SPLIT)) sp[k] = h.sp; return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
     /* AP polls by week for every season of game data (finished seasons read once, p2000_cbb-polls) — for "against ranked teams" */
     const PL = await (async () => { let P = await getPack("p2000_cbb-polls").catch(() => null); if (!P || !P.s) P = { s: {} }; let got = 0;
       for (const y of [...Object.keys(GH.seasons).map(Number), S]) { if (y < 2009 || (P.s[y] && y < S)) continue;

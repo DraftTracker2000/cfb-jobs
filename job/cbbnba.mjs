@@ -26,7 +26,7 @@ const cupOfRows = rows => cupFinalIds(rows.map(r => [r.team_abbreviation, r.game
 export function seasonFromCsv(text) {
   const lines = text.split(/\r?\n/); const H = csvLine(lines[0]).map(h => h.trim().toLowerCase()); const ix = n => H.indexOf(n);
   const I = { id: ix("athlete_id"), nm: ix("athlete_display_name"), tm: ix("team_abbreviation"), min: ix("minutes"), pts: ix("points"), reb: ix("rebounds"), ast: ix("assists"), stl: ix("steals"), blk: ix("blocks"), tov: ix("turnovers"),
-    fgm: ix("field_goals_made"), fga: ix("field_goals_attempted"), tpm: ix("three_point_field_goals_made"), tpa: ix("three_point_field_goals_attempted"), ftm: ix("free_throws_made"), fta: ix("free_throws_attempted"), st: ix("starter"), dnp: ix("did_not_play"), type: ix("season_type") };
+    fgm: ix("field_goals_made"), fga: ix("field_goals_attempted"), tpm: ix("three_point_field_goals_made"), tpa: ix("three_point_field_goals_attempted"), ftm: ix("free_throws_made"), fta: ix("free_throws_attempted"), st: ix("starter"), dnp: ix("did_not_play"), rs: ix("reason"), type: ix("season_type") };
   if (I.id < 0 || I.min < 0) throw new Error("NBA box score columns changed: " + H.slice(0, 20).join(","));
   /* All-Star games (Oct 25 — the 2026 file codes the three-team All-Star tournament as regular season, so Edwards showed 64 games, ESPN
      61): a real team plays 40+ games a season, an All-Star side 1–3, so any team with fewer than 20 games in the file is left out */
@@ -36,7 +36,10 @@ export function seasonFromCsv(text) {
   const out = {}, gd = ix("game_date"), ymd = f => +String(f[gd] || "").slice(0, 10).replace(/-/g, ""), TD = {};
   if (gd >= 0) for (let k = 1; k < lines.length; k++) { if (!lines[k]) continue; const f = csvLine(lines[k]); if (!realTeam(f[I.tm]) || (I.type >= 0 && +f[I.type] !== 2)) continue; const d = ymd(f); if (d) (TD[f[I.tm]] = TD[f[I.tm]] || new Set()).add(d) }
   for (let k = 1; k < lines.length; k++) { if (!lines[k]) continue; const f = csvLine(lines[k]); const id = f[I.id]; if (!id) continue; if (!realTeam(f[I.tm]) || CUP.has(f[gid])) continue;
-    if (I.dnp >= 0 && /true/i.test(f[I.dnp])) continue; const min = +f[I.min] || 0; if (!min) continue;
+    if (I.dnp >= 0 && /true/i.test(f[I.dnp])) continue; const min = +f[I.min] || 0;
+    /* under 30 seconds (Dec 23, the Field/Court Checker): ESPN rounds him to 0 minutes and we dropped the game; the league counts it. ESPN writes "coach's decision" beside a
+       man who did come in and isn't marked did-not-play: 82 of 83 such lines in 2025–26 are in the league's own plays; with no word beside him, none of 10 are */
+    if (!min && !(I.dnp >= 0 && I.rs >= 0 && /coach/i.test(f[I.rs] || "") && /\S/.test(f[I.nm] || "") && !/^NA$/.test(f[I.nm]))) continue;
     /* Oct 25 (the owner: Anthony Edwards 64 games in 2025–26, ESPN 61): only the regular season (2) and the playoffs (3) count — preseason (1),
        the play-in (5) and anything else were being added to the regular season */
     const ty = I.type >= 0 ? +f[I.type] : 2; if (ty !== 2 && ty !== 3) continue; const po = ty === 3; const key = po ? "p" : "r";
@@ -88,15 +91,15 @@ export function nbaTag(seasons, curY, rk = null, latest = null) {
 export async function buildNba({ getPack, putPack, log, full, curNba, live, sidToCbbd, draftById, nameMatch }) {
   let NH = full ? null : await getPack("p2000_cbb-nbahist").catch(() => null);
   if (!NH || !NH.seasons || NH.v !== 5) NH = { v: 5, seasons: {} };   /* v5 (Oct 25): re-read every season without preseason, play-in, All-Star or NBA Cup final games, and keep the missed dates */
-  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y))) want.push(y);   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
-  let mgOk = true;
+  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y)) || (NH.sec !== 1 && y >= 2022)) want.push(y);   /* sec: 2021–22 on are read once more for the games under 30 seconds (Dec 23) */   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
+  let mgOk = true, secOk = true;
   for (const y of want) {
     let txt = null; for (let k = 0; k < 3 && !txt; k++) { try { const r = await fetch(URL_OF(y), { redirect: "follow" }); if (r.status === 404) break; if (r.ok) txt = await r.text() } catch { } if (!txt) await sleep(2000) }
-    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; continue }
+    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; if (y >= 2022) secOk = false; continue }
     const S = seasonFromCsv(withMissing(y, txt)); NH.miss = NH.miss || {}; NH.miss[y] = Object.fromEntries(Object.entries(S).filter(([, X]) => X.miss && X.miss.length).map(([id, X]) => [id, X.miss])); NH.seasons[y] = Object.fromEntries(Object.entries(S).map(([id, X]) => [id, [X.nm, X.tm, ...X.r.map(v => Math.round(v)), X.p[0] ? X.p.map(v => Math.round(v)) : null]]));
     log(`nba ${y}: ${Object.keys(S).length} players`);
   }
-  if (mgOk) NH.mg = 1;
+  if (mgOk) NH.mg = 1; if (secOk) NH.sec = 1;
   await putPack("p2000_cbb-nbahist", NH);
   /* p2000_cbb-nbabig { v, s: { season: { espnId: [r30s, r40s … r100+, p30s … p100+] } } }: every regular-season and playoff game of 30+
      points since 2001–02, by ten-point band. Past seasons are read once; the current one again each live run */
@@ -285,9 +288,9 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
      the stagnant information on site"); only this season's files are read each run */
   const sched = await getCsv(REL("espn_nba_schedules", `nba_schedule_${curNba}.csv`)), ros = await getCsv(REL("espn_nba_rosters", `rosters_${curNba}.csv`));
   const LT = await getPack("p2000_cbb-nbalastteams").catch(() => null); let T;
-  if (LT && LT.season === curNba - 1 && LT.T && Object.keys(LT.T).length >= 30 && Object.values(LT.T)[0].al) { T = LT.T; log(`nba: ${curNba - 1} team ratings kept`) }
+  if (LT && LT.season === curNba - 1 && LT.v === 2 /* Dec 23: worked out again once, the old copy counted the Cup final */ && LT.T && Object.keys(LT.T).length >= 30 && Object.values(LT.T)[0].al) { T = LT.T; log(`nba: ${curNba - 1} team ratings kept`) }
   else { const box = await getCsv(REL("espn_nba_team_boxscores", `team_box_${curNba - 1}.csv`)); if (!box) { log("nba games: files not out yet"); return null }
-    T = nbaTeamRatings(rowsOf(box)); await putPack("p2000_cbb-nbalastteams", { season: curNba - 1, T: JSON.parse(JSON.stringify(T)) }) }
+    T = nbaTeamRatings(rowsOf(box)); await putPack("p2000_cbb-nbalastteams", { v: 2, season: curNba - 1, T: JSON.parse(JSON.stringify(T)) }) }
   if (!sched) { log("nba games: files not out yet"); return null }
   /* this season, once it starts (Oct 10 — "ready to start populating with the new season?"): this season's box scores blend into the
      rating behind our pick, game by game (15 games = half each), and each team's record this season rides along */

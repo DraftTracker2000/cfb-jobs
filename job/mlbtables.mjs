@@ -80,9 +80,9 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
         if (seen.has(G.id)) { counts.skipped.dup = (counts.skipped.dup || 0) + 1; return } seen.add(G.id);
         counts.games[kind]++; game(G, y, kind, L) };
       for (const ln of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { if (!ln) continue; const c = csv(ln);
-        if (c[0] === "id") { flush(); G = { id: c[1], info: {}, b: [], p: [], d: [] } }
+        if (c[0] === "id") { flush(); G = { id: c[1], info: {}, b: [], p: [], d: [], dh: [] } }
         else if (!G) continue;
-        else if (c[0] === "info") G.info[c[1]] = c[2] || "";
+        else if (c[0] === "info") G.info[c[1]] = c[2] || ""; else if (c[0] === "start") { if (+c[5] === 10) G.dh.push(c) }
         else if (c[0] === "stat") { if (c[1] === "bline") G.b.push(c); else if (c[1] === "pline") G.p.push(c); else if (c[1] === "dline") G.d.push(c) } }
       flush() }
     /* the self-check against this season's game logs */
@@ -110,6 +110,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
           ter[side] += v[8] < 0 ? NaN : v[8]; if (v[8] >= 0 && v[0] >= 0) r.p[PIT.indexOf("EROUTS")] += v[0];
           r.p[0]++; if (i === 0) { r.p[1]++; if (P.length === 1) { r.p[2]++; if (v[7] === 0) r.p[3]++ } } else if (i === P.length - 1) r.p[4]++;
           if (c[2] === G.info.wp) r.p[5]++; if (c[2] === G.info.lp) r.p[6]++; if (c[2] === G.info.save) r.p[7]++ }) }
+      for (const c of G.dh) row(c[1], +c[3]).dh = (row(c[1], +c[3]).dh || 0) + 1;   /* started as the designated hitter: the fielders' lines never say so */
       for (const c of G.d) { const r = row(c[2], +c[3]), p = +c[5]; if (p >= 1 && p <= 10) r.pos[p] = (r.pos[p] || 0) + 1 }   /* one game per position per game; seq rows for the same position count once */
       for (const k of Object.keys(app)) R[k].b[0]++;   /* G: every game he's in a line of */
       /* pitchers against the other side's batters, same game: hits, homers, walks, strikeouts and runs allowed */
@@ -152,6 +153,9 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
   const sum = (L, n0, n) => { const s = Array(n).fill(0), g = new Set(); for (const r of L) { for (let i = 0; i < n; i++) s[i] += r[n0 + i]; for (const x of String(r[r.length - 1]).split(" ").filter(Boolean)) g.add(x) } return [...s, [...g].join(" ")] };
   const careers = { b: {}, p: {} }; for (const [id, L] of Object.entries(bat)) careers.b[id] = [L[0][0], L[L.length - 1][0], ...sum(L, 3, BAT.length)];
   for (const [id, L] of Object.entries(pit)) careers.p[id] = [L[0][0], L[L.length - 1][0], ...sum(L, 3, PIT.length)];
+  /* the spot he played most that year, his starts as the designated hitter and his games on the mound counted in (Dec 24, the Baseball Checker's find: a season's list went by his career's: Betts in right in 2026, at short all year) */
+  const spots = {}, gpOf = {}; for (const [k, r] of Object.entries(rows.reg)) { const [id, y] = k.split("|"), a = (spots[id] ??= {})[y] ??= {}, add = (p, n) => { if (n) { a[p] = (a[p] || 0) + n; const g = gpOf[id] ??= {}; g[p] = (g[p] || 0) + n } }; for (const [p, n] of Object.entries(r.pos)) if (p !== "1" && p !== "10") add(POS[p], n); add("DH", (r.dh || 0) + (r.pos[10] || 0)); add("P", r.p[0]) }
+  const most = o => (Object.entries(o || {}).sort((a, b) => b[1] - a[1])[0] || [""])[0]; for (const Y of Object.values(spots)) for (const y in Y) Y[y] = most(Y[y]);
   const people = {}, search = [];
   for (const id of [...ids].sort()) { const o = bio[id] || {}, name = `${givenName(o)} ${o.lastname || ""}${o.lastname ? jrOf(id, o.fullname) : ""}`.trim() || id;   /* Ken Griffey Jr., not Ken Griffey twice */
     people[id] = [name, o.fullname || "", d8(o.birthdate), [o.birthcity, o.birthstate, o.birthcountry].filter(Boolean).join(", "), d8(o.deathdate), o.bats || "", o.throws || "", d8(o.debut_p), d8(o.last_p), o.HOF === "HOF" ? 1 : 0, /^\d{4}/.test(o.debut_p || "") && +o.debut_p.slice(0, 4) < years[0] ? 1 : 0];   /* last: 1 = his career began before the tables do, so the career line is a part, not the whole (Cy Young) */
@@ -161,7 +165,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
     if (!B.length && !P.length) for (const r of pbat[id] || []) for (const x of String(r[3 + BAT.length]).split(" ").filter(Boolean)) { const [p, n] = x.split(":"); gp[p] = (gp[p] || 0) + +n }
     const pg = P.reduce((s, r) => s + r[3], 0); if (pg) gp.P = Math.max(gp.P || 0, pg);
     const tg = {}; for (const r of all) tg[r[1]] = (tg[r[1]] || 0) + r[3];
-    search.push([id, name, y0, y1, (Object.entries(gp).sort((a, b) => b[1] - a[1])[0] || [""])[0], Object.entries(tg).sort((a, b) => b[1] - a[1])[0][0]]) }
+    search.push([id, name, y0, y1, most(gpOf[id]) || most(gp), Object.entries(tg).sort((a, b) => b[1] - a[1])[0][0]]) }
   const teams = {}; for (const [k, T] of Object.entries(teamSeasons)) { const [y, tm] = k.split("|"); (teams[y] = teams[y] || []).push([tm, tName(tm, +y), T.lg, T.w, T.l, T.t, T.rs, T.ra, T.hw, T.hl]) }
   for (const L of Object.values(teams)) L.sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : b[3] - a[3]);
   const packs = {
@@ -173,4 +177,4 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
     "p2000_mlb-teams": { ...head, c: ["team", "name", "lg", "W", "L", "T", "RS", "RA", "home W", "home L"], y: teams },
     "p2000_mlb-search": { ...head, c: ["id", "name", "first", "last", "pos", "team"], r: search } };
   counts.secs = Math.round((Date.now() - t0) / 1000); counts.players = ids.size;
-  return { packs, counts } }
+  return { packs, counts, spots } }

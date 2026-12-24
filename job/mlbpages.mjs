@@ -10,7 +10,8 @@
    Checks (pagesCheck), or nothing is written: October's series against Retrosheet's own October logs; every club's season against the season tables; every man's homers, hits and strikeouts
    in the boxes against his season lines. Small letters and digits only in a file's name: the site takes no others. */
 import fs from "node:fs"; import path from "node:path";
-import { csv, NOTICE } from "./mlbtables.mjs"; import { siteFix } from "./mlbplays.mjs"; import { frOf } from "./mlbteams.mjs";
+import { csv, NOTICE } from "./mlbtables.mjs"; import { siteFix } from "./mlbplays.mjs"; import { frOf, whoRan, realNames } from "./mlbteams.mjs";   /* who ran a club (FILLED, LEFT) and his name live there: one copy for both */
+export { whoRan } from "./mlbteams.mjs";
 
 export const PAGEV = 1, ROUND = { wildcard: "WC", divisionseries: "DV", lcs: "LC", worldseries: "WS" };
 /* a hitter's line in a box: who (his place in the month's list), spot in the order, positions, then these; zeros at the end dropped */
@@ -144,9 +145,6 @@ export function buildPages(REPO, tables, { from = 1895, to = 2100, boxes = true,
 /* every manager since 1876, from the game logs: who ran the club that day. The National Association (1871–75) isn't counted as a major league.
    The log names whoever was in the dugout; the official record gives a coach's fill-in games to the manager he stood in for. So a gap of up to 20 games between two spells of the same man at the same club is his:
    tested against the official seasons (Dec 24): 3,282 of 4,075 exactly right without it, 3,412 of 3,726 with it, and 20 games is the best length. The longer absences are by hand, from the public record. */
-export const FILLED = { "1896PIT": ["donop101", "mackc101"], "1909BSN": ["dahlb102", "bowef102"], "1913SLN": ["konee101", "huggm101"], "1924BSN": ["rudod101", "bancd101"], "1928NY1": ["bresr102", "mcgrj101"], "1929NY1": ["schar103", "mcgrj101"], "1930NY1": ["bancd101", "mcgrj101"], "1931NY1": ["bancd101", "mcgrj101"], "1932NY1": ["bancd101", "mcgrj101"], "1933CIN": ["ens-j101", "bushd102"], "1995TEX": ["narrj001", "oatej101"], "1999NYA": ["zimmd101", "torrj101"], "2020CLE": ["aloms001", "frant001"], "2021CLE": ["haled801", "frant001"], "2022CHA": ["cairm001", "larut101"], "2025CIN": ["benaf001", "frant001"] };
-export function whoRan(L, max = 20) { const who = L.map(g => { const f = FILLED[g.y + g.t]; return f && g.id === f[0] ? f[1] : g.id }), sp = []; who.forEach((w, i) => { const z = sp[sp.length - 1]; if (z && z[0] === w) z[2] = i + 1; else sp.push([w, i, i + 1]) });
-  for (let i = 0; i < sp.length;) { let j = i + 1; while (j < sp.length && sp[j][1] - sp[i][2] <= max && sp[j][0] !== sp[i][0]) j++; if (sp[i][0] && j < sp.length && j > i + 1 && sp[j][0] === sp[i][0] && sp[j][1] - sp[i][2] <= max) { for (let q = sp[i][2]; q < sp[j][1]; q++) who[q] = sp[i][0]; sp[i][2] = sp[j][2]; sp.splice(i + 1, j - i) } else i++ } return who }
 export function managers(REPO, S, series) { const M = {}, nm = {}, G = {};
   const T = {}; for (const ln of fs.readFileSync(path.join(REPO, "reference", "teams.csv"), "utf8").split(/\r?\n/).slice(1)) { const c = csv(ln); if (c[0]) (T[c[0]] ??= []).push(c) }
   const all = fs.readdirSync(S).filter(d => /^\d{4}$/.test(d) && +d >= 1876).sort(), rec = {};
@@ -156,9 +154,7 @@ export function managers(REPO, S, series) { const M = {}, nm = {}, G = {};
   for (const L of Object.values(G)) { L.sort((a, b) => a.o < b.o ? -1 : 1); whoRan(L).forEach((id, i) => { if (!id) return; const g = L[i], r = (M[id] ??= {})[g.y + g.t] ??= [0, 0, 0, g.lg, g.d, g.d]; r[g.w]++; if (g.d < r[4]) r[4] = g.d; if (g.d > r[5]) r[5] = g.d }) }
   /* his Octobers, from October's own logs: the man in the dugout for each game */
   const O = {}; for (const [f, r] of [["GLWC", "WC"], ["GLDV", "DV"], ["GLLC", "LC"], ["GLWS", "WS"]]) for (const l of fs.readFileSync(path.join(REPO, "gamelog", f + ".TXT"), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l), y = c[0].slice(0, 4), a = +c[9], b = +c[10]; for (const [s, t, id, name] of [[0, c[3], c[89], c[90]], [1, c[6], c[91], c[92]]]) { if (!id || name === "(none)") continue; nm[id] ??= name; const q = (O[id] ??= {})[`${y}|${r}|${t}`] ??= [0, 0]; if (a !== b) q[(a > b ? 0 : 1) === s ? 0 : 1]++ } }
-  /* the logs misspell some (Tony Lovullo, Skip Schumacher): a man's name is the people file's, where it has him */
-  { const L = fs.readFileSync(path.join(REPO, "reference", "biofile0.csv"), "utf8").split(/\r?\n/), h = csv(L[0]).map(x => x.trim().toLowerCase()), at = n => h.indexOf(n), [i0, l0, u0] = [at("id"), at("lastname"), at("usename")]; if (i0 < 0 || l0 < 0 || u0 < 0) throw new Error("biofile0.csv: the names have moved: " + h.slice(0, 8).join(","));
-    for (const l of L.slice(1)) { const c = csv(l); if (nm[c[i0]] && c[u0] && c[l0]) { const jr = /\b(Jr|Sr)\.?$/.exec(nm[c[i0]]); nm[c[i0]] = `${c[u0]} ${c[l0]}${jr && !/(Jr|Sr)\.?$/.test(c[l0]) ? ` ${jr[1]}.` : ""}` } } }
+  realNames(REPO, nm);
   const won = new Set(series.map(o => `${o.y}|${o.r}|${o.t[0]}`)), name = (t, y) => { const L = T[t] || [], q = L.find(x => y >= +x[4] && y <= +x[5]) || L[L.length - 1]; return q ? `${q[2]} ${q[3]}`.replace(/\bSt\.(?=\S)/g, "St. ") : t };
   const old = {}; for (const o of Object.values(M)) for (const k of Object.keys(o)) if (+k.slice(0, 4) < 1895) old[k] = name(k.slice(4), +k.slice(0, 4));
   return { c: ["year and club", "won", "lost", "tied", "league", "first day", "last day"], oc: ["year", "round", "club", "won", "lost", "took the series"], old, club: Object.fromEntries(Object.entries(rec).filter(([k]) => +k.slice(0, 4) < 1895)),

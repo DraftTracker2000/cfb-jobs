@@ -48,7 +48,7 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
   const B = new Map(), P = new Map(), T = [new Map(), new Map()], K = [new Map(), new Map()], O = new Map(), FLD = new Map(), lea = {}, cover = {}, counts = { games: 0, pa: 0, scoreOk: 0, scoreGames: 0 };
   let OV = new Int16Array(NV * 1e6), nO = 0;
   const rec = (M, k) => { let r = M.get(k); if (!r) M.set(k, r = { s: new Int16Array(NS * NV), z: new Int16Array(NZ), d: new Int32Array(ND) }); return r }, line = (M, k) => { let r = M.get(k); if (!r) M.set(k, r = new Int16Array(NV)); return r };
-  const best = {}, HS = {}, RUN = {}, LOGS = {}, CLUB = {};   /* best games, longest streaks; runs in each club's home and road games, for the parks */
+  const best = {}, HS = {}, RUN = {}, LOGS = {}, CLUB = {}, DAYS = {};   /* best games, longest streaks; runs in each club's home and road games, for the parks */
   for (const y of years) { const dir = path.join(S, String(y)), files = fs.readdirSync(dir), ros = {}, box = {}, cv = cover[y] = { g: 0, plays: 0, pa: 0, pitches: 0, count: 0, inplay: 0, typed: 0, spotted: 0 }, LZ = [new Int32Array(ZONE * 3), new Int32Array(ZONE * 3)], LV = new Float64Array(NV), LF = {}, yg = {}, pg = {};
     { const club = new Set(), say = {}, gl = files.find(f => /^GL\d{4}\.TXT$/i.test(f)); if (gl) for (const l of fs.readFileSync(path.join(dir, gl), "latin1").split(/\r?\n/)) { if (!l) continue; const c = csv(l); club.add(c[3]); club.add(c[6]) }
       for (const f of files.filter(f => /\.ROS$/i.test(f))) { const own = club.has(f.slice(0, 3)) ? 0 : 1; for (const l of fs.readFileSync(path.join(dir, f), "latin1").split(/\r?\n/)) { const c = l.split(","); if (!c[0]) continue; const o = say[c[0]] = say[c[0]] || [[new Set(), new Set()], [new Set(), new Set()]]; [3, 4].forEach((j, i) => { if (/^[LRB]$/.test(c[j])) o[i][own].add(c[j]) }) } }
@@ -59,6 +59,7 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
         if (g.sc[0] != null && g.sc[1] != null) for (const [t, h] of [[tm[1], 0], [tm[0], 1]]) { const a = (RUN[y] ??= {})[t] ??= [0, 0, 0, 0]; a[h * 2] += g.sc[0] + g.sc[1]; a[h * 2 + 1]++ }
         const ord = d + (+w.number || 0), by = {}; for (const c of g.b) { const v = c.slice(6, 23).map(num), k = c[2] + c[3]; const o = by[k] ??= [c[2], +c[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; [0, 1, 2, 3, 4, 5, 6, 10, 12, 8].forEach((j, i) => { if (v[j] < 0) o[12] |= 1 << i; else o[2 + i] += v[j] }) }   /* ab r h 2b 3b hr rbi bb k sf */
         for (const o of Object.values(by)) (yg[o[0]] ??= []).push([ord, d.slice(4), tm[1 - o[1]], o[1], ...o.slice(2)]);
+        { const D = DAYS[y] ??= {}, md = d.slice(4), was = new Set(); for (const L of [g.b, g.p, g.d]) for (const c of L) { const k = c[2] + c[3]; if (was.has(k)) continue; was.add(k); const a = (D[tm[+c[3]]] ??= {})[c[2]] ??= [md, md, 0]; if (md < a[0]) a[0] = md; if (md > a[1]) a[1] = md; a[2]++ } }   /* every man's first and last day with the club */
         const n = [0, 0], tot = [0, 0]; for (const c of g.p) tot[+c[3]]++; for (const c of g.p) { const s = +c[3], v = c.slice(5, 22).map(num); (pg[c[2]] ??= []).push([ord, d.slice(4), tm[1 - s], s, +c[4] === 1 ? 1 : 0, v[0], v[3], v[7], v[8], v[9], v[11], v[6], c[2] === w.wp ? "W" : c[2] === w.lp ? "L" : c[2] === w.save ? "S" : "", tot[s] === 1 ? 1 : 0]) }   /* start, outs h r er bb k hr, decision, alone */
         for (const c of g.d) { const p = +c[5]; if (!(p >= 1 && p <= 10)) continue; const k = c[2] + "|" + y + "|" + tm[+c[3]] + "|" + p, a = FLD.get(k) || FLD.set(k, [new Set(), 0, 0, 0, 0, 0, 0]).get(k), v = c.slice(6, 11).map(num); a[0].add(g.id); v.forEach((x, i) => { if (x < 0) a[6] |= 1 << i; else a[1 + i] += x }); if (p < 10) { const l = LF[p] ??= [0, 0, 0, 0, 0]; v.forEach((x, i) => { if (x > 0) l[i] += x }) } }
         g.b = g.p = g.d = null; box[g.id] = g; g = null };
@@ -99,7 +100,7 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
   function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "-" }
   function tc(t) { return idx("t:" + t) } function pc(t) { return idx("k:" + (t || "?")) }
   counts.secs = Math.round((Date.now() - t0) / 1000);
-  return { years, bio, ids, list, B, P, T, K, O, OV, FLD, best, HS, RUN, LOGS, CLUB, lea, cover, counts } }
+  return { years, bio, ids, list, B, P, T, K, O, OV, FLD, best, HS, RUN, LOGS, CLUB, DAYS, lea, cover, counts } }
 
 /* ---- the packs ---- */
 /* what the first man is to the second → [what the page calls him, what the second is to him]. "Great Grandson" runs the other way in the file (Garland Buckeye, born 1897, "Great Grandson", Drew Pomeranz). In-laws and "Related To" are left out */

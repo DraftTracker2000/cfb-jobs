@@ -24,6 +24,14 @@ import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoa
    AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
 /* points in the paint or on the break can't be more than the team scored (Dec 22, BB-4: the feed had 854 on the break in a 55-point game): then the number isn't known */
 /* a finished season, one line a player: [name, game score added up, minutes, games, starts, last team] — the sums teamProjections (public/cbb/index.html) makes from the logs */
+/* AP polls that come with a week and no date (2008–09 to 2015–16; Dec 23, 2026: they were saved as empty, so coaches' records against ranked teams left out three seasons). Every season with dates runs the same way: one before
+   the season, then every Monday to the one after Selection Sunday, and some years one more after the title game. So the last regular poll is that Monday, each week before it seven days earlier, and the first is the preseason
+   one. A season whose second poll doesn't land in the season's first weeks isn't used. → { "YYYY-MM-DD": { team: rank } } or null */
+export const AP_LAST = { 2009: "2009-03-16", 2010: "2010-03-15", 2011: "2011-03-14", 2012: "2012-03-12", 2013: "2013-03-18", 2014: "2014-03-17", 2015: "2015-03-16", 2016: "2016-03-14" };
+export function pollsByWeek(rows, y) { const last = AP_LAST[y]; if (!last) return null; const reg = rows.filter(p => p.seasonType !== "postseason" && p.week != null && p.ranking), post = rows.filter(p => p.seasonType === "postseason" && p.ranking), wk = [...new Set(reg.map(p => p.week))].sort((a, b) => a - b); if (wk.length < 15) return null;
+  const hi = wk[wk.length - 1], day = w => w === wk[0] ? `${y - 1}-11-01` : new Date(Date.parse(last + "T12:00:00Z") - 7 * 864e5 * (hi - w)).toISOString().slice(0, 10), two = day(wk[1]); if (two < `${y - 1}-11-08` || two > `${y - 1}-11-24`) return null;
+  const W = {}; for (const p of reg) if (p.ranking <= 25) (W[day(p.week)] = W[day(p.week)] || {})[p.teamId] = p.ranking; const pw = Math.max(...post.map(p => p.week || 0)); if (post.length) { const d = new Date(Date.parse(last + "T12:00:00Z") + 22 * 864e5).toISOString().slice(0, 10); for (const p of post) if ((p.week || 0) === pw && p.ranking <= 25) (W[d] = W[d] || {})[p.teamId] = p.ranking }
+  return Object.values(W).every(x => Object.keys(x).length >= 24) ? W : null }
 export function seasonMins(PL, PB) { const C = (PL.cols && PL.cols.player) || [], ix = k => C.indexOf(k), out = {}, nm = id => (PB.players[id] && PB.players[id].nm) || null;
   for (const [id, rows] of Object.entries(PL.players)) { let g = 0, m = 0, n = 0, st = 0, tm = null; for (const r of rows) { const mn = r[ix("min")]; if (!(mn > 0)) continue; g += r[ix("gameScore")] || 0; m += mn; n++; if (ix("start") >= 0 && +r[ix("start")]) st++; tm = r[ix("team")] } if (n) out[id] = [nm(id), g, m, n, st, tm] }
   for (const id in PB.players) if (!out[id] && nm(id)) out[id] = [nm(id)];
@@ -233,9 +241,11 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, now: S, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); for (const [k, h] of Object.entries(HAND_SPLIT)) sp[k] = h.sp; return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
     /* AP polls by week for every season of game data (finished seasons read once, p2000_cbb-polls) — for "against ranked teams" */
     const PL = await (async () => { let P = await getPack("p2000_cbb-polls").catch(() => null); if (!P || !P.s) P = { s: {} }; let got = 0;
-      for (const y of [...Object.keys(GH.seasons).map(Number), S]) { if (y < 2009 || (P.s[y] && y < S)) continue;
+      for (const y of [...Object.keys(GH.seasons).map(Number), S]) { if (y < 2009 || (P.s[y] && y < S && (Object.keys(P.s[y]).length || (P.tried || {})[y]))) continue;
         const R = (await cb("/rankings", { season: y }).catch(() => [])).filter(p => /ap/i.test(p.pollType || "")); if (!R.length) continue;
-        const W = {}; for (const p of R) { const d = (p.pollDate || "").slice(0, 10); if (d && p.ranking <= 25) (W[d] = W[d] || {})[p.teamId] = p.ranking } P.s[y] = W; got++ }
+        const W = {}; for (const p of R) { const d = (p.pollDate || "").slice(0, 10); if (d && p.ranking <= 25) (W[d] = W[d] || {})[p.teamId] = p.ranking }
+        if (!Object.keys(W).length) { const X = pollsByWeek(R, y); if (X) Object.assign(W, X); (P.tried = P.tried || {})[y] = 1; log(`polls ${y}: no dates from the source, ${X ? `${Object.keys(X).length} polls dated by their week` : "and its weeks don't fit the calendar: left empty"}`) }
+        P.s[y] = W; got++ }
       if (got) await putPack("p2000_cbb-polls", P); return P })().catch(e => { log("polls: " + e.message); return { s: {} } });
     const PD = {}; for (const [y, W] of Object.entries(PL.s)) PD[y] = Object.keys(W).sort();
     const rankAtY = (y, team, date) => { const D = PD[y]; if (!D || !D.length) return null; let k = null; for (const d of D) if (d <= date) k = d; k = k || D[0]; return PL.s[y][k][team] || null };
@@ -256,6 +266,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     CI = { ...CI, seasons: dedupeCoachSeasons(CI.seasons) };   /* one team per coach per season everywhere, game cards too */
     try { const { readFileSync } = await import("node:fs"); const n = addPast(CO.coaches, JSON.parse(readFileSync(new URL("./cbb-legends.json", import.meta.url), "utf8"))); log(`coaches: ${n} from before our seasons kept with their own careers`) } catch (e) { log("past coaches: " + e.message) }
     await putPack(`p${S}_cbb-coaches`, { season: S, next: NEXT, ...CO, bySeason: CI.seasons });
+    try { const { bbLite } = await import("./nflmine.mjs"), N = await getPack(`p${S}_cbb-nba`); if (N && N.players) await putPack(`p${S}_cbb-lite`, bbLite({ S, coaches: CO.coaches, bySeason: CI.seasons, nba: N.players })) } catch (e) { log(`lite ${S}: ${e.message}`) }   /* the coach's name and "is he in the NBA" for a college player's page (Dec 24) */
     log(`coaches: ${Object.keys(CO.coaches).length} with records, ${Object.keys(CO.current).length} current`) } catch (e) { log("coaches: " + e.message) }
   const coachOf = (tid, y) => { const m = CI && (CI.seasons[y] || CI.seasons[y - 1]); return m ? m[tid] || null : null };
   /* ---- games out ---- */
@@ -358,9 +369,13 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     /* (Dec 23) last season's line a player for the basketball pages' projections, in place of its whole logs and play-by-play there: written once, and again if those logs are read again */
     try { const mn = `p${S - 1}_cbb-mins`; if (minsNew || !(await getPack(mn).catch(() => null))) { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null), PC = (await getPack(`p${S - 1}_cbb-pbpc`).catch(() => null)) || (await getPack(`p${S - 1}_cbb-pbp`).catch(() => null));
       if (PL && PL.players && PC && PC.players) { const M = seasonMins(PL, PC); if (Object.keys(M.players).length > 3000) { await putPack(mn, M); log(`mins ${S - 1}: ${Object.keys(M.players).length} players, one line each`) } } } } catch (e) { log(`mins ${S - 1}: ${e.message}`) }
+    /* (Dec 23) and each player's own games from the finished seasons, split by player (job/nflmine.mjs): his page read everybody's. Written once, and again if last season's logs are read again */
+    try { const nx = `p${S}_cbb-mine-ix`; if (minsNew || !(await getPack(nx).catch(() => null))) { const { mineBuildBb, putMine } = await import("./nflmine.mjs"), Q = {}; for (const y of [S - 1, S - 2, S - 3]) { const L = await getPack(`p${y}_cbb-logs`).catch(() => null); if (L && L.players && Object.keys(L.players).length > 3000) Q[y] = L }
+      if (Q[S - 1]) { const H = {}; for (const y of [S - 1, S - 2, S - 3]) H[y] = await getPack(`p${y}_cbb-shots`).catch(() => null); await putMine(putPack, `p${S}_cbb-mine-`, mineBuildBb(Q, H)); await putPack(nx, { v: 1, at: Date.now(), s: Object.keys(Q).map(Number) }); log(`mine ${S}: ${Object.keys(Q).join(", ")}, 64 files`) } } } catch (e) { log(`mine ${S}: ${e.message}`) }
     LG.cols = { team: ["gid", "date", "opp", "ha", "pts", "oppPts", "pace", "ortg", "drtg", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "reb", "ast", "tov", "stl", "blk", "paint", "fastbreak", "oppReb", "oppTov"],
       player: ["gid", "date", "team", "opp", "ha", "start", "min", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "gameScore", "ortg", "usg", "drtg", "net"] };
     await putPack(`p${S}_cbb-logs`, LG);
+    try { const { mineBuildBb, putMine } = await import("./nflmine.mjs"); await putMine(putPack, `p${S}_cbb-nowl-`, mineBuildBb({ [S]: LG })) } catch (e) { log(`nowl ${S}: ${e.message}`) }   /* (Dec 23) this season's games by player, with every write of them */
     log(`logs: ${Object.keys(LG.teams).length} teams, ${Object.keys(LG.players).length} players`);
   }
   /* every player's name with his logs (Oct 12 — Michigan's Ins & outs showed "?" for Howard Eisley Jr. and Charlie May: 12 and 19

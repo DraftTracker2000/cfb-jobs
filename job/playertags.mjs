@@ -1,0 +1,48 @@
+/* What an NFL player is known for (Dec 23, 2026 — his pick, "A: a card of its own"). Earned on this season's games so far, shown only while it's earned: the top 15% at his position, his team six games in.
+     scr = escape artist (QB): scrambles a dropback · sk = gets rid of it (QB): sacks out of every play he's hit or sacked on, the fewest · th = third-down man (RB, WR, TE): his share of the team's third-down
+     throws past his share on the other downs, game by game · gl = goal-line back (RB): the same for the backs' carries inside the 5, once his team has had five · st = hard to stop (RB): carries for no gain or a loss, the fewest · yc = after the catch (WR, TE): yards after it past what those catches usually give.
+   Enough chances, by his team's games: the league's own marks for a passer (14 dropbacks a game), a runner (6¼ carries) and a receiver (1⅞ catches); for third downs 2½ targets, a back 1½.
+   In every one the man who has it keeps doing it the next game, 2006–15 and 2016–26 both (docs/research/player-tags-dec23). Regular season, no two-point tries. Goes in p<Y>_nfl-tags as p:
+   { min, lg: { scr: [n, d], sk, st }, m: { id: { scr | sk | st: [count, chances, rank], th: [his third-down targets, the team's third-down throws, what his usual share would give, rank], yc: [yards after, usual, catches, rank] } } }. */
+export const PTAG_COLS = ["game_id", "week", "season_type", "posteam", "down", "two_point_attempt", "pass_attempt", "rush_attempt", "complete_pass", "receiver_player_id", "rusher_player_id", "passer_id", "sack", "qb_hit", "qb_scramble", "qb_kneel", "qb_dropback", "yards_gained", "yards_after_catch", "xyac_mean_yardage", "yardline_100"];
+export const PT_MIN = 6, PT_NEED = { scr: { QB: 14 }, sk: { QB: 14 }, st: { RB: 6.25 }, th: { RB: 1.5, WR: 2.5, TE: 2.5 }, gl: { RB: 6.25 }, yc: { WR: 1.875, TE: 1.875 } };
+const NOW = { STL: "LA", SD: "LAC", OAK: "LV" }, tm = t => NOW[t] || t, one = v => Number(v) === 1, num = v => v === "" || v === "NA" || v == null ? null : +v, id = v => v && v !== "NA" ? v : null;
+/* one play into { g: { game|team: { t, r: { receiver: [third, other] }, c: { back: [inside the 5, other] } } }, p: { player: { tm, wk, scr, … } } } */
+export function ptagAdd(A, o) { if (o.season_type !== "REG" || !o.posteam || o.posteam === "NA") return; const t = tm(o.posteam), wk = +o.week, gk = o.game_id + "|" + t, G = A.g = A.g || {}, P = A.p = A.p || {}, g = G[gk] = G[gk] || { t, r: {}, c: {} };
+  if (one(o.two_point_attempt)) return; const me = i => { const x = P[i] = P[i] || { wk: 0, scr: [0, 0], sk: [0, 0], st: [0, 0], yc: [0, 0, 0] }; if (wk >= x.wk) { x.wk = wk; x.t = t } return x };
+  const rc = id(o.receiver_player_id), ru = id(o.rusher_player_id), qb = id(o.passer_id), y = num(o.yards_gained);
+  if (rc && one(o.pass_attempt)) { const on = num(o.down) === 3, r = g.r[rc] = g.r[rc] || [0, 0]; me(rc); r[on ? 0 : 1]++;
+    if (one(o.complete_pass)) { const a = num(o.yards_after_catch), e = num(o.xyac_mean_yardage); if (a != null && e != null) { const x = me(rc).yc; x[0] += a; x[1] += e; x[2]++ } } }
+  if (ru && one(o.rush_attempt) && !one(o.qb_scramble) && !one(o.qb_kneel)) { const x = me(ru).st; x[1]++; if (y != null && y <= 0) x[0]++; const c = g.c[ru] = g.c[ru] || [0, 0], z = num(o.yardline_100); c[z != null && z <= 5 ? 0 : 1]++ }
+  if (qb && one(o.qb_dropback)) { const x = me(qb), s = one(o.sack); x.scr[1]++; if (one(o.qb_scramble)) x.scr[0]++; if (s || one(o.qb_hit)) { x.sk[1]++; if (s) x.sk[0]++ } } }
+/* game by game: how often he got the ball in the spot, and how often his share of everything else says he would have; { player: [his in the spot, the team's in the spot, his usual share of them, all of his] } */
+function shares(A, k, who = () => 1) { const S = {}; for (const g of Object.values(A.g || {})) { const L = Object.entries(g[k] || {}).filter(([i]) => who(i)), on = L.reduce((a, [, x]) => a + x[0], 0), off = L.reduce((a, [, x]) => a + x[1], 0);
+  for (const [i, [a, b]] of L) { const x = S[i] = S[i] || [0, 0, 0, 0]; if (on) { x[0] += a; x[1] += on; x[2] += b / Math.max(1, off) * on } x[3] += a + b } } return S }
+/* the men with enough chances (v: smaller is better) → the top of each position, never past 25th, with his place */
+function rankTop(T, NEED, top, cap = 25) { const m = {}, of = {}; for (const k in NEED) for (const p in NEED[k]) { const L = T.filter(z => z.k === k && z.p === p), n = Math.min(cap, Math.round(L.length * top)); of[k + "|" + p] = L.length;
+  for (const z of L) { const rk = 1 + L.filter(q => q.v < z.v).length; if (rk <= n) (m[z.i] = m[z.i] || {})[k] = [...z.row, rk] } } return { of, m } }
+/* a season's plays → the players' half of the file. POS: { id: position } */
+export function ptagPack(A, POS = {}) { const gm = {}, T = [], lg = { scr: [0, 0], sk: [0, 0], st: [0, 0] }, r2 = v => Math.round(v * 100) / 100, pos = i => { const p = String(POS[i] || "").toUpperCase(); return p === "HB" || p === "FB" ? "RB" : p };
+  const th = shares(A, "r"), gl = shares(A, "c", i => pos(i) === "RB"); for (const g of Object.values(A.g || {})) gm[g.t] = (gm[g.t] || 0) + 1;
+  for (const [i, x] of Object.entries(A.p || {})) { const p = pos(i), n = gm[x.t] || 0; if (p === "QB") for (const k of ["scr", "sk"]) { lg[k][0] += x[k][0]; lg[k][1] += x[k][1] } if (p === "RB") { lg.st[0] += x.st[0]; lg.st[1] += x.st[1] }
+    if (n < PT_MIN) continue; const put = (k, had, v, row) => { const q = PT_NEED[k][p]; if (q && had >= q * n && Number.isFinite(v)) T.push({ i, k, p, v, row }) }, h = th[i], l = gl[i];
+    put("scr", x.scr[1], -x.scr[0] / x.scr[1], x.scr); put("sk", x.scr[1], x.sk[0] / x.sk[1], x.sk); put("st", x.st[1], x.st[0] / x.st[1], x.st);
+    if (h) put("th", h[3], (h[2] - h[0]) / h[1], [h[0], h[1], r2(h[2])]); if (l && l[1] >= 5) put("gl", l[3], (l[2] - l[0]) / l[1], [l[0], l[1], r2(l[2])]); put("yc", x.yc[2], (x.yc[1] - x.yc[0]) / x.yc[2], [r2(x.yc[0]), r2(x.yc[1]), x.yc[2]]) }
+  return { min: PT_MIN, ...rankTop(T, PT_NEED, .15), lg } }
+/* College (Dec 23, 2026; DF-F): the same from the college plays, games between FBS teams, his team five in. sk = rarely sacked (QB): sacks a dropback · off = takes off (QB): his runs out of everything he did ·
+   st · th · gl as above. The plays name who the throw was meant for on most incomplete throws, evenly by down, so a share is of the named ones (docs/research/college-player-tags-dec23). */
+export const CPTAG_COLS = ["yards_gained", "completion", "rush_player_id", "position_rush", "target_player_id", "position_target", "reception_player_id", "position_reception", "completion_player_id", "incompletion_player_id", "interception_thrown_player_id", "sack_taken_player_id"];
+export const CPT_MIN = 5, CPT_NEED = { sk: { QB: 14 }, off: { QB: 14 }, st: { RB: 6.25 }, gl: { RB: 5 }, th: { RB: 1.25, WR: 2, TE: 2 } };
+const cid = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : String(Number(v)), cpos = v => { const p = String(v || "").toUpperCase(); return p === "FB" || p === "HB" ? "RB" : p };
+export function cptagAdd(A, o) { if (String(o.season_type) !== "regular" || o.home_team_division !== "fbs" || o.away_team_division !== "fbs" || !o.pos_team) return; const t = String(o.pos_team), gk = String(Number(o.game_id)) + "|" + t, wk = Number(o.week), G = A.g = A.g || {}, P = A.p = A.p || {}, g = G[gk] = G[gk] || { t, r: {}, c: {} };
+  const me = (i, p) => { const x = P[i] = P[i] || { wk: 0, sk: [0, 0], run: 0, st: [0, 0], pos: {} }; if (wk >= x.wk) { x.wk = wk; x.t = t } if (p) x.pos[p] = (x.pos[p] || 0) + 1; return x }, y = o.yards_gained == null ? null : Number(o.yards_gained), yl = o.yards_to_goal == null ? null : Number(o.yards_to_goal);
+  if (Number(o.rush) === 1) { const i = cid(o.rush_player_id), p = cpos(o.position_rush); if (!i) return; const x = me(i, p); if (p === "QB") x.run++; if (p === "RB" && y != null) { x.st[1]++; if (y <= 0) x.st[0]++; const c = g.c[i] = g.c[i] || [0, 0]; c[yl != null && yl <= 5 ? 0 : 1]++ } }
+  if (Number(o.pass) === 1) { const sk = Number(o.sack) === 1, cmp = Number(o.completion) === 1, i = cid(cmp ? o.reception_player_id : o.target_player_id), q = cid(o.completion_player_id) || cid(o.incompletion_player_id) || cid(o.interception_thrown_player_id) || cid(o.sack_taken_player_id);
+    if (q) { const x = me(q); x.sk[1]++; if (sk) x.sk[0]++ } if (i && !sk) { me(i, cpos(cmp ? o.position_reception : o.position_target)); const r = g.r[i] = g.r[i] || [0, 0]; r[Number(o.down) === 3 ? 0 : 1]++ } } }
+export function cptagPack(A) { const P = A.p || {}, gm = {}, T = [], lg = { sk: [0, 0], off: [0, 0], st: [0, 0] }, r2 = v => Math.round(v * 100) / 100, pos = i => { const x = P[i]; return !x ? "" : x.sk[1] >= 20 ? "QB" : (Object.entries(x.pos).sort((a, b) => b[1] - a[1])[0] || [""])[0] };
+  for (const g of Object.values(A.g || {})) gm[g.t] = (gm[g.t] || 0) + 1; const th = shares(A, "r"), gl = shares(A, "c");
+  for (const [i, x] of Object.entries(P)) { const p = pos(i), n = gm[x.t] || 0, all = x.sk[1] + x.run; if (p === "QB") { lg.sk[0] += x.sk[0]; lg.sk[1] += x.sk[1]; lg.off[0] += x.run; lg.off[1] += all } if (p === "RB") { lg.st[0] += x.st[0]; lg.st[1] += x.st[1] } if (n < CPT_MIN) continue;
+    const put = (k, had, v, row) => { const q = CPT_NEED[k][p]; if (q && had >= q * n && Number.isFinite(v)) T.push({ i, k, p, v, row }) }, h = th[i], l = gl[i];
+    put("sk", x.sk[1], x.sk[0] / x.sk[1], x.sk); put("off", x.sk[1], -x.run / all, [x.run, all]); put("st", x.st[1], x.st[0] / x.st[1], x.st);
+    if (h) put("th", h[3], (h[2] - h[0]) / h[1], [h[0], h[1], r2(h[2])]); if (l && l[1] >= 5) put("gl", l[3], (l[2] - l[0]) / l[1], [l[0], l[1], r2(l[2])]) }
+  return { min: CPT_MIN, ...rankTop(T, CPT_NEED, .15), lg } }

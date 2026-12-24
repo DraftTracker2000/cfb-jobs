@@ -43,7 +43,7 @@ import { raiseClass, raiseSnaps, raisePack } from "./raisewatch.mjs";
 import { TGT_FROM, TGT_TO, TFL_FROM, TFL_TO, targetMen, fillPlays, targetSums, fillLines, fillTfl, tflSums, fillTflLines, epaSpread, epaPlays, epaLines, EPA_OLD, qbSpread } from "./nfltargets.mjs";
 import { RING_COLS, ringMen, ringTeam } from "./nflrings.mjs";
 import { KEY_COLS, keyRules, keyAdd, keySum, keyPack, cbPack, koMs } from "./nflkeys.mjs";
-import { TAG_COLS, tagAdd, tagPack } from "./teamtags.mjs";
+import { TAG_COLS, tagAdd, tagPack } from "./teamtags.mjs"; import { PTAG_COLS, ptagAdd, ptagPack } from "./playertags.mjs";
 
 const NF = "https://github.com/nflverse/nflverse-data/releases/download/";
 const SKILL = new Set(["QB", "RB", "FB", "WR", "TE", "HB"]);
@@ -346,7 +346,7 @@ export async function logs(S, log) {
   });
   await gapGames(S, out, D, log);
   if (S >= 2003 && S <= 2018) { const F = await lineFix(), x = fixLines(F, S, out, D), y = fixLines({ o: F.o }, S, DO, {}); log(`nfl: the league's corrected numbers ${S}: ${x.o + y.o} of offense, ${x.d} of sacks${x.off ? ` · ${x.off} the source has changed since` : ""}${x.gone - y.o > 0 ? ` · ${x.gone - y.o} with no line` : ""}`) }
-  if (S >= 2003 && S <= 2018) { const t = LOG_COLS.indexOf("tgt"), r = LOG_COLS.indexOf("rec"); for (const T of [out, DO]) for (const id in T) for (const x of T[id]) if (x[r] > x[t]) x[t] = x[r] }   /* a catch the league gave him later, or one on a lateral, was thrown to him too (8 lines) */
+  if (S >= 2003 && S <= 2018) { const t = LOG_COLS.indexOf("tgt"), r = LOG_COLS.indexOf("rec"); for (const T of [out, DO]) for (const id in T) for (const x of T[id]) if (x[r] > x[t]) x[t] = x[r] }   /* a catch the league gave him later, or one on a lateral, was thrown to him too (8 lines to 2008, and Brandon Saine's in Green Bay's 2011 game with Oakland, Dec 24: Rodgers was given the attempt with it) */
   /* snaps from Sleeper, regular season (2020 on) */
   const SN = await sleeperSnaps(S, log); if (SN) for (const id in out) { const m = SN[id]; if (!m) continue; for (const row of out[id]) { if (row[1] !== "R") continue; const x = m[row[0]]; if (x) { row[23] = x[0]; row[24] = x[1] } } }
   /* Nov 5 (5:27 pm on the clubs, #73: "some players just do 0's. unfortunate we don't have snap counts" · 5:31 pm: "sleeper. no scraping.
@@ -1077,9 +1077,10 @@ export async function pbp(S, log, POS = null) {
 /* rain or snow at kickoff, from the play-by-play's weather line ("Light Rain Temp: 45° F, …"): 0 clear or dry, 1 rain, 2 snow,
    null when there's no weather line. Indoors is always 0. "Chance of rain" is a forecast, not rain. (Sept 29: temp, wind and
    precipitation each their own toggle) */
-function precipOf(w, roof) {
+export function precipOf(w, roof) {
   if (roof === "dome" || roof === "closed") return 0; if (!w) return null;
-  const s = String(w).toLowerCase().replace(/(\d+%\s*)?chance of [a-z ]+/g, "").replace(/no (rain|snow)/g, "");
+  const s = String(w).toLowerCase().replace(/(\d+%\s*)?chanced? (of|for) [a-z ]+/g, "").replace(/\d+%\s*change of [a-z ]+/g, "").replace(/(\d+%\s*)?(rain|snow|showers?|precipitation) chances?( of)?(\s*\d+%)?/g, "")
+    .replace(/(after|following) (an? )?(earlier|early|morning|overnight) (rain|snow|showers?)/g, "").replace(/no (rain|snow)/g, "");   /* "10% rain chance", "no chanced of rain", "after morning showers" aren't rain either (Dec 24) */
   if (/snow|flurr|sleet|blizzard|wintry/.test(s)) return 2;
   if (/rain|shower|drizzle|thunder|storm/.test(s)) return 1;
   return 0;
@@ -1294,7 +1295,7 @@ export async function kicking(S, log) {
       if (o.extra_point_attempt === "1") { x[9]++; if (o.extra_point_result === "good") x[8]++ }
       else { const d = num(o.kick_distance); if (d != null) { const i = d < 40 ? 0 : d < 50 ? 2 : d < 60 ? 4 : 6; x[i + 1]++; if (o.field_goal_result === "made") x[i]++ } } }
     const rf = fixRoof(o.roof, o.stadium), out = rf === "outdoors" || rf === "open", wind = out && num(o.wind) >= 15, cold = out && num(o.temp) != null && num(o.temp) <= 40,
-      wet = out && /rain|snow|sleet|shower|drizzle/i.test(o.weather || "");
+      wet = out && precipOf(o.weather, rf) > 0;   /* rain or snow falling, by the same rule as the games: "20% chance of rain" was a wet kick here (Dec 24) */
     /* how a miss missed (Oct 1: "do we know if kickers miss right or left?"): the play description says wide right / left, short,
        off the upright or crossbar, or blocked */
     const how = o.field_goal_result === "made" ? null : o.field_goal_result === "blocked" || /blocked/i.test(o.desc || "") ? "blocked" : /upright|cross ?bar|doink/i.test(o.desc || "") ? "post" : /wide right/i.test(o.desc || "") ? "wideR" : /wide left/i.test(o.desc || "") ? "wideL" : /short/i.test(o.desc || "") ? "short" : null;
@@ -1714,7 +1715,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     G.gm = nflGmScoresOf(G, STF, GH, DR, Y); log(`nfl: GMScore for ${Object.keys(G.gm).length} GMs${DR ? "" : " (no draft pack: drafting at average)"}`) } catch (e) { log(`nfl: GMScore failed: ${e.message}`) }
   await put(P("games"), G);
   const POS = {}, PLN = {}; let JN0 = [0, 0, 0, 0], jnAfter = [0, 0, 0, 0];
-  let DRAFTED = [], ESPN = {}, KP = {}, PLP = {}, DNOW = null, KEYG = null, TAGG = null; const DNM = {};
+  let DRAFTED = [], ESPN = {}, KP = {}, PLP = {}, DNOW = null, KEYG = null, TAGG = null, PTAGG = null; const DNM = {};
   /* before → after for the jersey and specialists fields (Oct 31): the last published packs against this run's, in the run's annotations */
   const jn = o => { const i = o && o.cols ? o.cols.indexOf("jersey") : -1; return i < 0 ? 0 : Object.values(o.p || {}).filter(r => r[i] != null).length };
   const kb = n => prevIx[n] && prevIx[n].bytes ? (prevIx[n].bytes / 1024).toFixed(0) + " KB" : "?";
@@ -1776,7 +1777,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     const B = await pbp(s, log, POS);
     if (B) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), R = t ? ifKicked(s, t) : []; if (R.length) IFK[s] = R } catch (e) { log(`nfl: ifkicked ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
     if (HUNT_ON && B) { try { HUNTB[s] = await huntSeason(s, log, POS) } catch (e) { log(`nfl: hunt ${s}: ${e.message}`) } }   /* the same file pbp() just read (kept in MEMO) */
-    if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), A = {}; if (t) { const TG = {}; rows(t, [...new Set([...KEY_COLS, ...TAG_COLS])], o => { keyAdd(A, o, POS); tagAdd(TG, o) }); KEYG = Object.values(A); TAGG = TG } } catch (e) { log(`nfl: keys ${s}: ${e.message}`) } }   /* the better keys (job/nflkeys.mjs); the same file, kept in MEMO */
+    if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), A = {}; if (t) { const TG = {}, PG = {}; rows(t, [...new Set([...KEY_COLS, ...TAG_COLS, ...PTAG_COLS])], o => { keyAdd(A, o, POS); tagAdd(TG, o); ptagAdd(PG, o) }); KEYG = Object.values(A); TAGG = TG; PTAGG = PG } } catch (e) { log(`nfl: keys ${s}: ${e.message}`) } }   /* the better keys (job/nflkeys.mjs); the same file, kept in MEMO */
     /* the next man in, scored (Dec 23, job/nextman.mjs): counted from the week after the rule went live, 2026's Week 17, and from Week 1 in every season after */
     if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), A = [], from = Y === 2026 ? 17 : 1; if (t) { rows(t, NEXT_NEED, o => { if (o.season_type === "REG") A.push(o) }); const K = nextPack(Y, from, nextMen(A, POS, PLN, from)); await put(P("nextman"), K); log(`nfl: the next man in, from week ${from}: ${K.rows.length} times${K.rows.length ? " · " + JSON.stringify(K.n) : ""}`) } } catch (e) { log(`nfl: the next man in: ${e.message}`) } }
     if (B && s === Y) { try { const t = await get(`pbp/play_by_play_${s}.csv.gz`, log), W = t ? nflLastPoss(t) : null; if (W && Object.keys(W).length) { await put(P("wcb"), { v: 1, at: Date.now(), s, g: W }); log(`nfl: what could've been ${s}: ${Object.keys(W).length} games`) } } catch (e) { log(`nfl: wcb ${s}: ${e.message}`) } }   /* the same file, kept in MEMO */
@@ -1952,7 +1953,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
     const pl1 = jnAfter, cur = Object.entries(PLP).filter(([, r]) => r[11] >= Y - 1), curJ = cur.filter(([, r]) => r[16] != null).length;
     log(`::notice title=NFL jersey and specialists::players pack: jersey ${JN0[0]} → ${pl1[0]} of ${JN0[1]} → ${pl1[1]} players (played ${Y - 1}+: ${curJ} of ${cur.length}) · defenders pack: jersey ${JN0[2]} → ${pl1[2]} of ${JN0[3]} → ${pl1[3]} · depth pack: teams with a long snapper ${spN(d0, "LS")} → ${spN(DPK, "LS")}, with a holder ${spN(d0, "H")} → ${spN(DPK, "H")}, jerseys ${Object.keys((d0 && d0.jersey) || {}).length} → ${Object.keys(DPK.jersey || {}).length} · teams with a named QB ${Object.values((d0 && d0.teams) || {}).filter(t => t.QB && t.QB.length).length} → ${Object.values(DPK.teams || {}).filter(t => t.QB && t.QB.length).length} · sizes players ${kb(P("players"))} → ${((up[P("players")] || 0) / 1024).toFixed(0)} KB, dplayers ${kb(P("dplayers"))} → ${((up[P("dplayers")] || 0) / 1024).toFixed(0)} KB, depth ${kb(P("depth"))} → ${((up[P("depth")] || 0) / 1024).toFixed(0)} KB${held.length ? " · held: " + held.join(", ") : ""}`) } catch (e) { log("nfl: depth charts: " + e.message) }
   /* what each team is known for, this season so far (Dec 23, job/teamtags.mjs) */
-  if (TAGG) try { const K = tagPack(TAGG, "nfl", Y); if (Object.keys(K.t).length !== 32) throw new Error(`${Object.keys(K.t).length} teams`); await put(P("tags"), K); const s = k => Object.entries(K.t).filter(([, x]) => x[k] && x[k][2] <= K.top).sort((a, b) => a[1][k][2] - b[1][k][2]).map(([t]) => t).join(", "); log(`nfl: team tags: hard to sack ${s("sk")} · goes for it ${s("go")} · red zone wall ${s("rz")}`) } catch (e) { log(`nfl: team tags not saved: ${e.message}`) }
+  if (TAGG) try { const K = tagPack(TAGG, "nfl", Y); if (Object.keys(K.t).length !== 32) throw new Error(`${Object.keys(K.t).length} teams`); try { K.p = ptagPack(PTAGG || {}, POS) } catch (e) { log(`nfl: player tags not worked out: ${e.message}`) } await put(P("tags"), K); if (K.p) log(`nfl: player tags: ${["scr", "sk", "th", "st", "yc"].map(k => k + " " + Object.entries(K.p.m).filter(([, x]) => x[k]).sort((a, b) => a[1][k].at(-1) - b[1][k].at(-1)).map(([i]) => PLN[i] || i).join(", ")).join(" · ")}`); const s = k => Object.entries(K.t).filter(([, x]) => x[k] && x[k][2] <= K.top).sort((a, b) => a[1][k][2] - b[1][k][2]).map(([t]) => t).join(", "); log(`nfl: team tags: hard to sack ${s("sk")} · goes for it ${s("go")} · red zone wall ${s("rz")}`) } catch (e) { log(`nfl: team tags not saved: ${e.message}`) }
   /* the better keys and the top corners who are out, saved before each kickoff (Dec 23, job/nflkeys.mjs). Nothing on the page reads them yet */
   if (!startsOnly && getPack) { const ci = Object.fromEntries(GAME_COLS.map((c, i) => [c, i])), SCH = G.g.filter(r => r[ci.season] === Y).map(r => ({ id: r[ci.id], season: Y, type: r[ci.type], week: r[ci.week], home: r[ci.home], away: r[ci.away], ko: koMs(r[ci.date], r[ci.time]), done: r[ci.homeScore] != null }));
     const IX = getIndex ? await getIndex().catch(() => null) : null, last0 = async n => { const x = await getPack(n).catch(() => null); if (!(x && x.g) && !(IX && !(n in IX))) throw new Error("the last file couldn't be read, so nothing is saved over it"); return x && x.g ? x : null };

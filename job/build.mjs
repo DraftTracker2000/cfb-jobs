@@ -146,6 +146,14 @@ async function main() {
         await api("PUT", "/api/pack-index", { body: { "p2000_nfl-records": { sha: u.sha, bytes: u.bytes, at: Date.now() } } });
         console.log(`::notice title=NFL records::${Object.keys(R.st).length} stats · 1999–${R.through} · ${R.act.length} active players in the career top 10s · ${(u.bytes / 1024).toFixed(0)} KB`) }
       catch (e) { console.log("records: " + e.message) }
+      /* every player's own lines from the finished seasons, split by player (Dec 23, job/nflmine.mjs): his page read each season whole. Made from the files already saved, only when one of
+         them changed; the 64 files aren't put on the pack list (pages ask /api/mine), only the one that says what they were made from; never fails the run */
+      try { const { runMine, runCoCol, zip } = await import("./nflmine.mjs"), idx = {}, ix = (await getIndex()) || {};
+        const put = async (n, d) => { const g = zip(d), u = await api("PUT", "/api/pack/" + n, { raw: true, body: g, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } }); if (/-(ix|costyle|cocol)$/.test(n)) idx[n] = { sha: u.sha, bytes: u.bytes, at: Date.now() }; return g.length };
+        const m = await runMine({ y: curYear, ix, get: getPack, put }); await runCoCol({ y: curYear, ix, get: getPack, put }).catch(e => console.log(e.message));   /* the NFL coaches' college years, for their pages (Dec 24) */
+        if (Object.keys(idx).length) await api("PUT", "/api/pack-index", { body: idx });
+        if (m.files) { console.log(`::notice title=by player::${m.files} files, ${Math.round(m.bytes / 1024)} KB`) } }
+      catch (e) { console.log("by player: " + e.message) }
       /* clinching (Dec 1 — the owner, 3:40 pm: "you should do whatever makes the site the best"; job/nflclinch.mjs): this week's "what clinches it"
          lines with the league's tiebreakers, and who has settled what; from week 10 on; never fails the run */
       try { const { buildNflClinch } = await import("./nflclinch.mjs"); const { gzipSync } = await import("node:zlib"); const C = await buildNflClinch({ season: curYear, log: x => console.log(x),
@@ -237,6 +245,11 @@ async function main() {
       console.log(`::notice title=college needs::${Object.keys(data.t).length} teams · ${u.name} ${(u.bytes / 1024).toFixed(0)} KB`);
       if (MODE === "colneeds") { await report(true, `college needs · ${Object.keys(data.t).length} teams`); return } } catch (e) { console.log("college needs: " + e.message); if (MODE === "colneeds") { await report(false, "college needs: " + e.message); return } } }
   /* college's better keys to the game (Dec 23, job/cfbkeys.mjs): with the weekly run and the two lines runs, or by hand (cfbkeys). Free play files; one schedule call the site already keeps */
+  /* every college player's own part of the finished seasons, split by player (Dec 23, job/nflmine.mjs): made from the play-by-play files already saved, only when one of them changed; never fails the run */
+  if (MODE === "cfbkeys" || MODE === "weekly") try { const { runMineCol, zip } = await import("./nflmine.mjs"), { pageSeason } = await import("./prefetch.mjs"), H = { Authorization: "Bearer " + sess.token }, idx = {}, g = async u => { const r = await fetch(SITE + u, { headers: H }); return r.ok ? r.json() : null };
+      const m = await runMineCol({ y: pageSeason(), ix: ((await g("/api/pack-index")) || {}).packs || {}, get: n => g("/api/pack/" + n), put: async (n, d) => { const b = zip(d), u = await api("PUT", "/api/pack/" + n, { raw: true, body: b, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } }); if (/-ix$/.test(n)) idx[n] = { sha: u.sha, bytes: u.bytes, at: Date.now() }; return b.length } });
+      if (m.files) { await api("PUT", "/api/pack-index", { body: idx }); console.log(`::notice title=college by player::${m.files} files, ${Math.round(m.bytes / 1024)} KB`) } }
+    catch (e) { console.log("::warning title=college by player::" + String(e && e.message || e).slice(0, 300)) }
   if (MODE === "cfbkeys" || MODE === "weekly" || MODE === "colang") { try { const { runCfbKeys } = await import("./cfbkeys.mjs"), { pageSeason } = await import("./prefetch.mjs"), season = pageSeason(), H = { Authorization: "Bearer " + sess.token };
       const { n } = await runCfbKeys({ api, season, log: x => console.log(x), getPack: k => fetch(SITE + "/api/pack/" + k, { headers: H }).then(r => r.ok ? r.json() : null), cf: async p => { for (let k = 0; k < 3; k++) { const r = await fetch(SITE + "/api/cfbd?path=" + encodeURIComponent(p), { headers: H }).catch(() => null); if (r && r.ok) return r.json(); await new Promise(z => setTimeout(z, 3000 * (k + 1))) } throw new Error("the schedule didn't come") } });
       console.log(`::notice title=college keys::${n.open} games ahead, ${n.keys} keys, ${n.graded} marked`); if (MODE === "cfbkeys") { await report(true, `college keys · ${n.open} games ahead · ${n.keys} keys`); return } }

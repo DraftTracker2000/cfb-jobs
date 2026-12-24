@@ -7,6 +7,7 @@
    Pack p{S}_cbb-nba: every NBA player who played Division I since 2008 — NBA seasons, career totals, an outcome tag, his college
    (CBBD) id and his draft slot. */
 import { withMissing, withMissingTeams, MISS_YEARS } from "./nbamissing.mjs";
+import { nameKey, sharedNames } from "./nbacollege.mjs";
 const URL_OF = y => `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* a CSV line → fields (quotes and commas inside quotes handled) */
@@ -23,8 +24,17 @@ export const CUP_FINAL_DAYS = new Set(["2023-12-09", "2024-12-17", "2025-12-16",
 export function cupFinalIds(G4) { const T = {}, byD = {}, gm = {}; for (const [t, g, d, ty] of G4) { if (+ty !== 2) continue; (T[t] = T[t] || new Set()).add(g); (byD[d] = byD[d] || new Set()).add(g); (gm[g] = gm[g] || { d, t: new Set() }).t.add(t) }
   const out = new Set(); for (const [g, x] of Object.entries(gm)) { const tt = [...x.t]; if (tt.length === 2 && /-12-/.test(x.d) && byD[x.d].size === 1 && (CUP_FINAL_DAYS.has(x.d) || tt.every(t => T[t].size === 83))) out.add(g) } return out }
 const cupOfRows = rows => cupFinalIds(rows.map(r => [r.team_abbreviation, r.game_id, String(r.game_date || "").slice(0, 10), r.season_type]));
+/* what a player is known for (Dec 23, 2026 — his yes to DF-G): this regular season's totals for the page to rank (bbKnown in public/cbb/index.html), the Cup final and All-Star games left out.
+   { g: { team: games }, p: { id: [team now, G | F | C, minutes, shots, threes, free throws, offensive rebounds, assists, steals, blocks, turnovers, fouls] } } */
+const KT_COLS = ["minutes", "field_goals_attempted", "three_point_field_goals_attempted", "free_throws_attempted", "offensive_rebounds", "assists", "steals", "blocks", "turnovers", "fouls"];
+export function knownTotals(rows) { const RT = realTeams(rows), CF = cupOfRows(rows), g = {}, p = {}, last = {}; for (const r of rows) { if (+r.season_type !== 2 || !(+r.minutes > 0) || !RT.has(r.team_abbreviation) || CF.has(r.game_id)) continue;
+    (g[r.team_abbreviation] = g[r.team_abbreviation] || new Set()).add(r.game_id); const id = String(r.athlete_id), a = p[id] = p[id] || ["", "", ...KT_COLS.map(() => 0)], d = String(r.game_date || "").slice(0, 10), ps = String(r.athlete_position_abbreviation || "").toUpperCase();
+    if (d >= (last[id] || "")) { last[id] = d; a[0] = r.team_abbreviation; a[1] = /^(C|FC|F-C)$/.test(ps) ? "C" : /^(G|PG|SG|GF|G-F)$/.test(ps) ? "G" : /F/.test(ps) ? "F" : a[1] } KT_COLS.forEach((c, i) => a[i + 2] += +r[c] || 0) }
+  return { g: Object.fromEntries(Object.entries(g).map(([t, s]) => [t, s.size])), p } }
+/* a CSV's lines, a line break inside quotes kept in its field (Dec 24: 2005–06 writes the Hornets as "NO/Oklahoma City" over two lines, and all 1,209 of their lines were thrown out) */
+export function csvLines(text) { const out = []; let open = null; for (const l of text.split(/\r?\n/)) { const odd = l.includes('"') && l.split('"').length % 2 === 0; if (open == null) { if (odd) open = l; else out.push(l) } else { open += " " + l; if (odd) { out.push(open); open = null } } } if (open != null) out.push(open); return out }
 export function seasonFromCsv(text) {
-  const lines = text.split(/\r?\n/); const H = csvLine(lines[0]).map(h => h.trim().toLowerCase()); const ix = n => H.indexOf(n);
+  const lines = csvLines(text); const H = csvLine(lines[0]).map(h => h.trim().toLowerCase()); const ix = n => H.indexOf(n);
   const I = { id: ix("athlete_id"), nm: ix("athlete_display_name"), tm: ix("team_abbreviation"), min: ix("minutes"), pts: ix("points"), reb: ix("rebounds"), ast: ix("assists"), stl: ix("steals"), blk: ix("blocks"), tov: ix("turnovers"),
     fgm: ix("field_goals_made"), fga: ix("field_goals_attempted"), tpm: ix("three_point_field_goals_made"), tpa: ix("three_point_field_goals_attempted"), ftm: ix("free_throws_made"), fta: ix("free_throws_attempted"), st: ix("starter"), dnp: ix("did_not_play"), rs: ix("reason"), type: ix("season_type") };
   if (I.id < 0 || I.min < 0) throw new Error("NBA box score columns changed: " + H.slice(0, 20).join(","));
@@ -34,7 +44,7 @@ export function seasonFromCsv(text) {
   const BAR = Math.min(20, Math.max(1, ...Object.values(TG).map(x => x.size)) / 2), realTeam = t => gid < 0 || (TG[t] && TG[t].size >= BAR);
   const CUP = gid >= 0 && ix("game_date") >= 0 ? cupFinalIds(lines.slice(1).filter(Boolean).map(l => { const f = csvLine(l); return [f[I.tm], f[gid], String(f[ix("game_date")] || "").slice(0, 10), I.type >= 0 ? f[I.type] : 2] })) : new Set();
   const out = {}, gd = ix("game_date"), ymd = f => +String(f[gd] || "").slice(0, 10).replace(/-/g, ""), TD = {};
-  if (gd >= 0) for (let k = 1; k < lines.length; k++) { if (!lines[k]) continue; const f = csvLine(lines[k]); if (!realTeam(f[I.tm]) || (I.type >= 0 && +f[I.type] !== 2)) continue; const d = ymd(f); if (d) (TD[f[I.tm]] = TD[f[I.tm]] || new Set()).add(d) }
+  if (gd >= 0) for (let k = 1; k < lines.length; k++) { if (!lines[k]) continue; const f = csvLine(lines[k]); if (!realTeam(f[I.tm]) || (I.type >= 0 && +f[I.type] !== 2) || CUP.has(f[gid])) continue; const d = ymd(f); if (d) (TD[f[I.tm]] = TD[f[I.tm]] || new Set()).add(d) }
   for (let k = 1; k < lines.length; k++) { if (!lines[k]) continue; const f = csvLine(lines[k]); const id = f[I.id]; if (!id) continue; if (!realTeam(f[I.tm]) || CUP.has(f[gid])) continue;
     if (I.dnp >= 0 && /true/i.test(f[I.dnp])) continue; const min = +f[I.min] || 0;
     /* under 30 seconds (Dec 23, the Field/Court Checker): ESPN rounds him to 0 minutes and we dropped the game; the league counts it. ESPN writes "coach's decision" beside a
@@ -91,23 +101,23 @@ export function nbaTag(seasons, curY, rk = null, latest = null) {
 export async function buildNba({ getPack, putPack, log, full, curNba, live, sidToCbbd, draftById, nameMatch }) {
   let NH = full ? null : await getPack("p2000_cbb-nbahist").catch(() => null);
   if (!NH || !NH.seasons || NH.v !== 5) NH = { v: 5, seasons: {} };   /* v5 (Oct 25): re-read every season without preseason, play-in, All-Star or NBA Cup final games, and keep the missed dates */
-  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y)) || (NH.sec !== 1 && y >= 2022)) want.push(y);   /* sec: 2021–22 on are read once more for the games under 30 seconds (Dec 23) */   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
-  let mgOk = true, secOk = true;
+  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y)) || (NH.sec !== 1 && y >= 2022) || (NH.cup !== 1 && y >= 2024)) want.push(y);   /* cup: 2023–24 on are read once more; the Cup final sat among the games men missed, even the ones who played in it (Dec 24) */   /* sec: 2021–22 on are read once more for the games under 30 seconds (Dec 23) */   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
+  let mgOk = true, secOk = true, cupOk = true;
   for (const y of want) {
     let txt = null; for (let k = 0; k < 3 && !txt; k++) { try { const r = await fetch(URL_OF(y), { redirect: "follow" }); if (r.status === 404) break; if (r.ok) txt = await r.text() } catch { } if (!txt) await sleep(2000) }
-    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; if (y >= 2022) secOk = false; continue }
+    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; if (y >= 2022) secOk = false; if (y >= 2024) cupOk = false; continue }
     const S = seasonFromCsv(withMissing(y, txt)); NH.miss = NH.miss || {}; NH.miss[y] = Object.fromEntries(Object.entries(S).filter(([, X]) => X.miss && X.miss.length).map(([id, X]) => [id, X.miss])); NH.seasons[y] = Object.fromEntries(Object.entries(S).map(([id, X]) => [id, [X.nm, X.tm, ...X.r.map(v => Math.round(v)), X.p[0] ? X.p.map(v => Math.round(v)) : null]]));
     log(`nba ${y}: ${Object.keys(S).length} players`);
   }
-  if (mgOk) NH.mg = 1; if (secOk) NH.sec = 1;
+  if (mgOk) NH.mg = 1; if (secOk) NH.sec = 1; if (cupOk) NH.cup = 1;
   await putPack("p2000_cbb-nbahist", NH);
   /* p2000_cbb-nbabig { v, s: { season: { espnId: [r30s, r40s … r100+, p30s … p100+] } } }: every regular-season and playoff game of 30+
      points since 2001–02, by ten-point band. Past seasons are read once; the current one again each live run */
   try { const BG = (await getPack("p2000_cbb-nbabig").catch(() => null)) || { v: 1, s: {} }; if (BG.v !== 1) { BG.v = 1; BG.s = {} } let nb = 0, bgOk = true;
-    for (let y = 2002; y <= curNba; y++) { const again = BG.mg !== 1 && MISS_YEARS.includes(y); if (BG.s[y] && !(live && y === curNba) && y !== curNba && !again) continue; if (nb >= 26 && y < curNba) continue;
+    for (let y = 2002; y <= curNba; y++) { const again = (BG.mg !== 1 && MISS_YEARS.includes(y)) || (BG.noh !== 1 && y === 2006); if (BG.s[y] && !(live && y === curNba) && y !== curNba && !again) continue; if (nb >= 26 && y < curNba) continue;
       let txt = null; for (let k = 0; k < 3 && !txt; k++) { try { const r = await fetch(URL_OF(y), { redirect: "follow" }); if (r.status === 404) break; if (r.ok) txt = await r.text() } catch { } if (!txt) await sleep(2000) }
       if (!txt) { if (again) bgOk = false; continue } const S = seasonFromCsv(withMissing(y, txt)), o = {}; for (const [id, X] of Object.entries(S)) if (X.big) o[id] = [...X.big.r, ...X.big.p]; BG.s[y] = o; nb++ }
-    if (bgOk) BG.mg = 1;
+    if (bgOk) { BG.mg = 1; BG.noh = 1 }
     await putPack("p2000_cbb-nbabig", BG); log(`nba big games: ${Object.keys(BG.s).length} seasons (${nb} read this run)`) } catch (e) { log("nba big games: " + e.message) }
   /* missed regular-season games by date, 2021–22 on (the injury-report era), for the player pages: p2000_cbb-nbamiss { v, s: { season: { espnId: [yyyymmdd] } } } */
   try { const M = {}; for (const y in (NH.miss || {})) if (+y >= 2022) M[y] = NH.miss[y]; await putPack("p2000_cbb-nbamiss", { v: 1, s: M }) } catch (e) { log("nba missed games: " + e.message) }
@@ -115,7 +125,7 @@ export async function buildNba({ getPack, putPack, log, full, curNba, live, sidT
   const players = {};
   /* ESPN id → college id; failing that, a name match against his first NBA season (see nameMatch in job/cbb.mjs) */
   const firstY = {}, nmOf = {}; for (const [y, P] of Object.entries(NH.seasons)) for (const [eid, row] of Object.entries(P)) { if (!firstY[eid] || +y < firstY[eid]) firstY[eid] = +y; nmOf[eid] = row[0] }
-  let byNm = 0; const cidOf = {}; for (const eid of Object.keys(firstY)) { let c = sidToCbbd[eid]; if (!c && nameMatch && firstY[eid] >= 2010) { c = nameMatch(nmOf[eid], firstY[eid]); if (c) byNm++ } if (c) cidOf[eid] = c }
+  let byNm = 0; const SH = sharedNames(nmOf, nameKey); const cidOf = {}; for (const eid of Object.keys(firstY)) { let c = sidToCbbd[eid]; if (!c && nameMatch) { c = nameMatch(nmOf[eid], firstY[eid], eid, SH); if (c) byNm++ } if (c) cidOf[eid] = c }
   log(`nba: ${byNm} players joined to college by name`);
   for (const [y, P] of Object.entries(NH.seasons)) for (const [eid, row] of Object.entries(P)) {
     const cid = cidOf[eid]; if (!cid) continue;
@@ -342,9 +352,9 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   /* players' zones, assists and clutch lines from the same season as the team zones (20+ shots, or any clutch shot) */
   const pz = {}; if (Z && Z.players) for (const [id, P] of Object.entries(Z.players)) { const n = P.z.reduce((a, z) => a + z[1], 0); if (n >= 20 || P.cl[2] + P.cl[4] > 0 || (P.dz && P.dz.reduce((a, z) => a + z[1], 0) >= 300)) pz[id] = P }
   /* game logs (this season once it has games, else last season): [date, team, opp, home 1/0, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta, +/-, started] */
-  try { const LG0 = await getPack(`p${S}_cbb-nbalogs`).catch(() => null);
+  let KT = null; try { const LG0 = await getPack(`p${S}_cbb-nbalogs`).catch(() => null);
     for (const y of [curNba, curNba - 1]) { if (y < curNba && LG0 && LG0.season === y && LG0.p && LG0.v === 2) { log(`nba logs ${y}: kept (season finished)`); break }   /* a finished season's logs never change (Oct 17) */
-      const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`)); if (!txt) continue; const R0 = rowsOf(txt), RT = realTeams(R0), R = R0.filter(r => [2, 3, 5].includes(+r.season_type) && +r.minutes > 0 && RT.has(r.team_abbreviation)); if (R.length < 120) continue;   /* Oct 21 audit: playoffs and play-in count too, and the new season takes over after about two nights (was 500 rows, 3–4 nights) */
+      const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`)); if (!txt) continue; const R0 = rowsOf(txt), RT = realTeams(R0), R = R0.filter(r => [2, 3, 5].includes(+r.season_type) && +r.minutes > 0 && RT.has(r.team_abbreviation)); if (R.length < 120) continue; if (y === curNba) try { KT = knownTotals(R0); log(`nba known for: ${Object.keys(KT.p).length} players' totals`) } catch (e) { log("nba known for: " + e.message) }   /* Oct 21 audit: playoffs and play-in count too, and the new season takes over after about two nights (was 500 rows, 3–4 nights) */
       const P = {}; for (const r of R) (P[r.athlete_id] = P[r.athlete_id] || []).push([String(r.game_date || "").slice(0, 10), r.team_abbreviation, r.opponent_team_abbreviation, /home/i.test(r.home_away) ? 1 : 0, Math.round(+r.minutes), +r.points || 0, +r.rebounds || 0, +r.assists || 0, +r.steals || 0, +r.blocks || 0, +r.turnovers || 0, +r.field_goals_made || 0, +r.field_goals_attempted || 0, +r.three_point_field_goals_made || 0, +r.three_point_field_goals_attempted || 0, +r.free_throws_made || 0, +r.free_throws_attempted || 0, r.plus_minus === "" || r.plus_minus == null ? null : +r.plus_minus, /true/i.test(r.starter) ? 1 : 0, +r.offensive_rebounds || 0]);
       for (const k in P) P[k].sort((a, b) => a[0].localeCompare(b[0]));
       /* keep last season's full logs when this season takes over — the nightly matchup lists are tuned on them (Oct 22) */
@@ -398,7 +408,7 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
       for (const x of L) { const k = PN[x.defaultPositionId]; if (k) p5[String(x.id)] = k } log(`nba positions (ESPN fantasy ${yy}): ${Object.keys(p5).length}`); break } catch (e) { log("nba positions: " + e.message) } }
   for (const [id, X] of Object.entries(allp)) if (p5[id]) X.p5 = p5[id];
   const leg = nbaLegacyRows(allp);
-  await putPack(`p${S}_cbb-nbagames`, { leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, seriesCols: ["season", "date", "home", "away", "hs", "as"], wcb: (cur && cur.lp) || null, wcbCols: ["home 1 / away 0 had the ball at the end", "home lead just before"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
+  await putPack(`p${S}_cbb-nbagames`, { ...(KT ? { kt: KT } : {}), leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, seriesCols: ["season", "date", "home", "away", "hs", "as"], wcb: (cur && cur.lp) || null, wcbCols: ["home 1 / away 0 had the ball at the end", "home lead just before"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
   log(`nba games: ${games.length} games, ${Object.keys(T).length} teams`);
   return true;
 }

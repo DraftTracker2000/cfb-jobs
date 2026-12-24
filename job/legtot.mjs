@@ -11,7 +11,7 @@
                                             passing_interceptions, rushing_yards, rushing_tds, receiving_yards, receiving_tds], …] } } */
 import { trimmedFile, csvRows } from "./lib/files.mjs";
 
-export const LEGTOT_V = 1, FIRST = 1999;
+export const LEGTOT_V = 1, FIRST = 1999, LEGTOT_RV = 2;   /* rv 2 (Dec 24): every season read once more, now that the season files are put right on the way in (src/nfl-regfix.js: Kurt Warner's 1999 was 4,044 yards here) */
 export const LEGTOT_COLS = ["player_id", "position", "recent_team", "games", "attempts", "carries", "targets", "passing_yards", "passing_tds",
   "passing_interceptions", "rushing_yards", "rushing_tds", "receiving_yards", "receiving_tds"];
 const NUM = new Set(LEGTOT_COLS.slice(3));
@@ -26,14 +26,14 @@ export function seasonRows(csv) {
 
 /* the pack: last pack's seasons kept, these seasons read again (fetchSeason(y) → trimmed CSV text, or null when there's no file) */
 export async function buildLegtot({ prev, nflSeason, fetchSeason, log = console.log, full = false }) {
-  const keep = !full && prev && prev.v === LEGTOT_V && prev.y ? prev.y : {};
+  const old = prev && prev.v === LEGTOT_V && prev.y ? prev.y : {}, keep = full ? {} : old, again = !(prev && prev.rv >= LEGTOT_RV);
   const y = {}, redo = [], iT = LEGTOT_COLS.indexOf("targets"), noT = (R, s) => s >= 2003 && s <= 2008 && R.reduce((a, r) => a + (r[iT] || 0), 0) < 5000;   /* 2003–2008 were kept without targets: read once more (Dec 23) */
-  for (let s = FIRST; s <= nflSeason; s++) { if (s >= nflSeason - 1 || !keep[s] || !keep[s].length || noT(keep[s], s)) redo.push(s); else y[s] = keep[s] }
-  for (const s of redo) { const csv = await fetchSeason(s); const rows = csv ? seasonRows(csv) : [];
-    if (rows.length) y[s] = rows; else if (keep[s]) y[s] = keep[s];   /* a season that didn't come keeps last run's rows */ }
+  for (let s = FIRST; s <= nflSeason; s++) { if (again || s >= nflSeason - 1 || !keep[s] || !keep[s].length || noT(keep[s], s)) redo.push(s); else y[s] = keep[s] }
+  let missed = 0; for (const s of redo) { const csv = await fetchSeason(s); const rows = csv ? seasonRows(csv) : [];
+    if (rows.length) y[s] = rows; else { if (s < nflSeason) missed++; if (old[s]) y[s] = old[s] }   /* a season that didn't come keeps last run's rows */ }
   const n = Object.values(y).reduce((a, r) => a + r.length, 0);
   log(`legacy totals: ${Object.keys(y).length} seasons, ${n} rows (${redo.length} read this run: ${redo.join(", ")})`);
-  return { v: LEGTOT_V, at: Date.now(), through: nflSeason, cols: LEGTOT_COLS, y } }
+  return { v: LEGTOT_V, rv: again && missed ? (prev && prev.rv) || 1 : LEGTOT_RV, at: Date.now(), through: nflSeason, cols: LEGTOT_COLS, y } }
 
 /* the problem check before upload: every season 1999 → last finished one present with a normal number of rows */
 export function legtotProblem(P, nflSeason) {

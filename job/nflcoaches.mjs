@@ -17,6 +17,8 @@ export const COACH_WEEK = [
   [2024, "CHI", "Matt Eberflus", 14, "Thomas Brown"],
   [2025, "TEN", "Brian Callahan", 7, "Mike McCoy"],
   [2025, "NYG", "Brian Daboll", 11, "Mike Kafka"]];
+/* one name, two men: the files call both Jim Moras "Jim Mora". The Colts' coach to 2001 is the father, Jim E.; the Falcons' and Seahawks' (and UCLA's) is the son, who keeps the name (Dec 24) */
+const TWO = { "Jim Mora|IND": "Jim E. Mora" };
 const AT = Object.fromEntries(COACH_WEEK.map(r => [r[0] + "|" + r[1], r]));
 /* the game's id carries its season and week ("2015_06_MIA_TEN"); said: the name the file gives */
-export function coachOf(id, team, said) { const p = String(id || "").split("_"), r = AT[p[0] + "|" + team]; return r ? (+p[1] >= r[3] ? r[4] : r[2]) : said || null }
+export function coachOf(id, team, said) { const p = String(id || "").split("_"), r = AT[p[0] + "|" + team]; return r ? (+p[1] >= r[3] ? r[4] : r[2]) : TWO[said + "|" + team] || said || null }

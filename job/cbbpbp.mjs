@@ -376,6 +376,10 @@ export async function runPbp({ cb, getPack, putPack, log, S, G, D1, full, shots,
     const head = { season: S, through: new Date().toISOString().slice(0, 10), games: have.size, espnGames: R.espnN || 0 };
     await putPack(`p${S}_cbb-pbpc`, { ...head, diag: R.diag || null, refs, teams: out.teams, players: core, groups: Object.keys(GROUPS) });
     for (const [g, o] of Object.entries(parts)) await putPack(`p${S}_cbb-pbpg-${g}`, { ...head, g, players: o }) }
+  /* (Dec 23, the Speed Audit) his own page's share: his whole entry by player, and the few numbers of everybody's it ranks him against (job/nflmine.mjs); last season's once */
+  try { const { mineBuildBbPbp, putMine } = await import("./nflmine.mjs"), one = async (y, PB) => { const M = mineBuildBbPbp(PB); await putMine(putPack, `p${y}_cbb-nowq-`, M.parts); await putPack(`p${y}_cbb-pbpr`, M.rank) };
+    await one(S, { season: S, through: new Date().toISOString().slice(0, 10), ...out });
+    if (!(await getPack(`p${S - 1}_cbb-pbpr`).catch(() => 1))) { const P0 = await getPack(`p${S - 1}_cbb-pbp`).catch(() => null); if (P0 && P0.players && Object.keys(P0.players).length > 3000) { await one(S - 1, P0); log(`nowq ${S - 1}: ${Object.keys(P0.players).length} players`) } } } catch (e) { log(`nowq ${S}: ${e.message}`) }
   /* the shot chart from the same pass */
   const avg = shots.ZONES.map(() => [0, 0]); for (const [id, X] of Object.entries(R.sh.teams)) if (D1.has(+id)) X.o.z.forEach((v, i) => { avg[i][0] += v[0]; avg[i][1] += v[1] });
   const keep = {}; for (const [id, A] of Object.entries(R.sh.players)) if (A.z.reduce((a, v) => a + v[1], 0) + A.r.reduce((a, v) => a + v[1], 0) >= 25 || A.ft[1] >= 25) keep[id] = A;

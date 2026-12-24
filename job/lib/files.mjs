@@ -1,6 +1,7 @@
 /* Helpers the data job shares with the site: reading CSV, the trimmed public data files (nflverse, the pro-day lists) and the
    Sleeper player trim. Copied from the site by tools/sync-jobs.mjs — edit them there. */
 import { NFL_TGT } from "./nfl-targets.mjs";
+import { regFix } from "./nfl-regfix.mjs";
 const SLP_POS = new Set(["QB", "RB", "WR", "TE", "FB", "HB"]);
 const SLP_KEEP = ["full_name", "position", "team", "college", "birth_date", "years_exp",
   "number", "status", "height", "weight"];
@@ -87,8 +88,12 @@ export async function trimmedFile(kind, q, fetchFn = fetch) {
   const TG = kind === "stats" && NFL_TGT[q.season], iT = H.indexOf("targets"), iG = H.indexOf("games"), iP = H.indexOf("player_id"), fill = TG && iT >= 0 && iP >= 0 && rows.slice(1).reduce((a, r) => a + (+r[iT] || 0), 0) < 5000;
   for (let n = 1; n < rows.length; n++) { const a = rows[n];
     if (fill) { const x = TG[String(a[iP] || "").slice(3)]; if (x) { a[iT] = String(Array.isArray(x) ? x[0] : x); if (Array.isArray(x) && iG >= 0) a[iG] = String((+a[iG] || 0) + x[1]) } }
+    if (kind === "stats") regFix(q.season, H, a);   /* the games the source is missing and the league's corrections, 1999–2018 (Dec 24) */
     if (!F.allPos && !SKILL.has(String(a[ip] || "").toUpperCase())) continue;
     if (F.min) { const o = {}; F.keep.forEach((k, j) => o[k] = ix[j] < 0 ? "" : a[ix[j]]); if (!F.min(o)) continue }
     out.push(ix.map(j => esc(j < 0 ? "" : (a[j] || ""))).join(",")) }
   return { status: 200, body: out.join("\n") } }
+
+/* a whole season file's rows as objects, put right the same way (the draft builder reads the file itself, every position) */
+export const regRows = (season, txt) => { const R = csvRows(txt), H = R[0]; return R.slice(1).map(a => { regFix(String(season), H, a); return Object.fromEntries(H.map((h, i) => [h, a[i]])) }) };
 

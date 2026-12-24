@@ -170,5 +170,7 @@ export async function buildNbaStats({ getPack, putPack, packStatus, log, curNba,
       MU.s[y] = D; changed++; if (!(y === curNba && live) && !MU.got.includes(y)) MU.got.push(y) }
     if (changed) { await putPack("p2000_cbb-nbamu", MU); log(`nba matchups: ${changed} season(s) read · ${Object.keys(MU.s).length} on file`) } } catch (e) { log("nba matchups: " + e.message) }
   if (files) await putPack("p2000_cbb-nbastats", K);
+  /* the coaches alone, for the coach pages (Dec 24): everything but the players' play types and injuries */
+  if (K && K.coach && (files || !(await getPack("p2000_cbb-nbaco").catch(() => 1)))) { const { s, inj, ...co } = K; await putPack("p2000_cbb-nbaco", co) }
   return K;
 }

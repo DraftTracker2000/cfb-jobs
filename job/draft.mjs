@@ -9,7 +9,7 @@
    · the combine: the NFL Combine API's official results (array-carpenter/nfl-draft-data), pro days only for 2021 when there was no combine.
      Its NGS draft grade column is not used (NGS is off limits).
    Output: the same CSV columns the page always read, with name instead of pfr_player_name and no PFR value (AV) columns. */
-import { csvRows } from "./lib/files.mjs";
+import { csvRows, regRows } from "./lib/files.mjs";
 import { gunzipSync } from "node:zlib";
 
 const NF = "https://github.com/nflverse/nflverse-data/releases/download/";
@@ -78,10 +78,10 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
   /* career from the season stats (1999 on) */
   const C = {};
   /* each finished season's lines are read once and kept (Oct 12): p<Y>_nfl-statsreg { s: { season: { id: [games, py, ptd, pi, ry, rtd, rec, recy, rectd] } } } */
-  let SR = null; try { SR = getPack ? await getPack(`p${curYear}_nfl-statsreg`) : null } catch { } SR = SR && SR.s ? SR : { s: {} }; let srNew = 0;
+  let SR = null; try { SR = getPack ? await getPack(`p${curYear}_nfl-statsreg`) : null } catch { } SR = SR && SR.s && SR.rv >= 2 ? SR : { s: {}, rv: 2 }; let srNew = 0;   /* rv 2 (Dec 24): each season read once more with the season file put right (src/nfl-regfix.js), and 2011 since the source fixed one game */
   for (let y = 1999; y <= last; y++) { let Y1 = y < last ? SR.s[y] : null;
     if (!Y1) { let t = null; try { t = await text(NF + `stats_player/stats_player_reg_${y}.csv`) } catch (e) { log("draft: stats " + y + ": " + e.message); continue }
-      Y1 = {}; for (const o of table(t)) { const id = o.player_id; if (!id) continue; const a = Y1[id] = Y1[id] || [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      Y1 = {}; for (const o of regRows(y, t)) { const id = o.player_id; if (!id) continue; const a = Y1[id] = Y1[id] || [0, 0, 0, 0, 0, 0, 0, 0, 0];
         [+o.games, +o.passing_yards, +o.passing_tds, +o.passing_interceptions, +o.rushing_yards, +o.rushing_tds, +o.receptions, +o.receiving_yards, +o.receiving_tds].forEach((v, i) => a[i] += v || 0) }
       if (y < last && Object.keys(Y1).length > 500) { SR.s[y] = Y1; srNew++ } }
     /* 1999 and 2000: the source's season file misses the games the plays are missing; our logs have them from ESPN's box scores (Dec 23: Marshall Faulk's 1,381 and 1,048 read 1,327 and 976) */

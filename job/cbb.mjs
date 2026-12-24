@@ -30,6 +30,7 @@ import { awardPos } from "./cbbawardpos.mjs";
 import { runPbp } from "./cbbpbp.mjs";
 import { buildCoachX } from "./cbbcoachx.mjs";
 import { buildOldDraft } from "./cbbolddraft.mjs";
+import { NBA_COLLEGE, collegeOf } from "./nbacollege.mjs";
 import { wikiSchoolKey } from "./cbbcoach.mjs";
 import { buildNba, buildNbaGames, refreshNbaOnCourt, beforeShot } from "./cbbnba.mjs";
 import { buildNbaFront } from "./cbbfront.mjs";
@@ -122,6 +123,7 @@ const INDEX = {};
 async function putPack(name, obj) {
   const gz = gzipSync(Buffer.from(JSON.stringify(obj)));
   const r = await site("PUT", "/api/pack/" + name, { raw: true, body: gz, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } });
+  if (/-(mine|now[lqc])-\d\d$/.test(name)) return;   /* the by-player files (Dec 23) are read one man at a time through /api/mine: not on everybody's file list */
   INDEX[name] = { sha: r.sha, bytes: r.bytes, at: Date.now() };
   log(`uploaded ${name} (${(gz.length / 1024).toFixed(0)} KB)`);
 }
@@ -167,6 +169,11 @@ export function pos5({ pos, ht, d, listed }) {
   return hasD ? ((d.tpr >= .32 && h <= 81) || (d.ast40 >= 3.4 && h <= 80) || (d.ast40 >= 4.5 && d.tpr >= .22 && d.reb40 < 11 && h <= 82) || (h && h <= 78) ? "SF" : "PF") : (h >= 81 ? "PF" : "SF");
 }
 /* G / F / C from any of CBBD's spellings ("G", "Guard", "PG", "CG" = combo guard, "SF", "Forward", "C", "Center"…) */
+/* ESPN's box scores → { ESPN id: G | F | C | a five-position listing }, his latest; then into the rows with no position of their own (Dec 23) */
+export const espnPos = rows => { const M = {}, at = {}; for (const r of rows) { const id = String(Number(r.athlete_id)), p = String(r.athlete_position_abbreviation || "").toUpperCase(), d = String(r.game_date instanceof Date ? r.game_date.toISOString() : r.game_date || ""); if (/^(G|F|C|PG|SG|SF|PF)$/.test(p) && d >= (at[id] || "")) { at[id] = d; M[id] = p } } return M };
+export const putPos = (rows, M) => { const n = { got: 0, moved: 0 }, NM = { G: "Guard", F: "Forward", C: "Center" }; for (const r of rows) { const p = r.np && r.sid && M[String(r.sid)]; if (!p) continue; const g = posGroup(p); n.got++; if (g !== r.pos) n.moved++; r.pos = g; r.pf0 = NM[p] || p } return n };
+/* this season's men at Division I schools with 20 minutes that nobody on ESPN's rosters was matched to: not his number on any of them, nor his name (or his last name) on his own school's (Dec 23) */
+export const unlisted = (rows, { S, D1, USED, eids, names }) => rows.filter(r => { if (r.s !== S || USED.has(r.id) || !D1.has(r.tm) || !(r.min >= 20) || (r.sid && eids.has(String(r.sid)))) return false; const L = n => String(n).toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/ (jr|sr|ii|iii|iv|v)$/, "").trim().split(" ").pop(), T = names[r.tm] || []; return !T.some(n => normName(n) === normName(r.nm) || L(n) === L(r.nm)) });
 export const posGroup = p => { p = String(p || "").toUpperCase().trim(); if (/^(PG|SG|CG|G\b|G$|GUARD|COMBO)/.test(p)) return "G"; if (/^(C|CENTER)$/.test(p)) return "C"; return "F" };
 
 /* ---------- shot zones (shared with the page — keep the two in step) ----------
@@ -354,9 +361,12 @@ export async function main() {
   log(`stats season ${S}; the board is for ${NEXT - 1}–${String(NEXT).slice(2)}${off ? " (off-season)" : ""}`);
 
   /* the history cache: every season's player rows, rosters (height), team ratings and recruits */
-  const trimRow = r => ({ id: r.athleteId, sid: r.athleteSourceId || null, tm: r.teamId, s: r.season, nm: r.name, pos: posGroup(r.position), g: r.games || 0, gs: r.starts || 0, min: r.minutes || 0, pts: r.points || 0, tov: r.turnovers || 0, pf: r.fouls || 0, ast: r.assists || 0, stl: r.steals || 0, blk: r.blocks || 0,
+  const trimRow = r => ({ id: r.athleteId, sid: r.athleteSourceId || null, tm: r.teamId, s: r.season, nm: r.name, pos: posGroup(r.position), ...(r.position ? {} : { np: 1 }), g: r.games || 0, gs: r.starts || 0, min: r.minutes || 0, pts: r.points || 0, tov: r.turnovers || 0, pf: r.fouls || 0, ast: r.assists || 0, stl: r.steals || 0, blk: r.blocks || 0,
     usg: r.usage, ortg: r.offensiveRating, drtg: r.defensiveRating, porp: r.PORPAG, fgm: (r.fieldGoals || {}).made || 0, fga: (r.fieldGoals || {}).attempted || 0, tpm: (r.threePointFieldGoals || {}).made || 0, tpa: (r.threePointFieldGoals || {}).attempted || 0,
     ftm: (r.freeThrows || {}).made || 0, fta: (r.freeThrows || {}).attempted || 0, orb: (r.rebounds || {}).offensive || 0, drb: (r.rebounds || {}).defensive || 0, reb: (r.rebounds || {}).total || 0, ws: (r.winShares || {}).total, ws40: (r.winShares || {}).totalPer40, wso: (r.winShares || {}).offensive, wsd: (r.winShares || {}).defensive });
+  /* a man the feed gives no position (his first year, mostly: 733 of 5,599 on Dec 15, 2026) read as a forward, a 5'10" guard too; ESPN's box scores name him a guard, forward or center (Dec 23) */
+  const posOf = {}, fillPos = async (rows, y) => { const L = rows.filter(r => r.np && r.sid); if (!L.length) return rows; if (!posOf[y]) try { const { REL, readParquet } = await import("./cbbcombine.mjs"); posOf[y] = espnPos(await readParquet(REL(`espn_mens_college_basketball_player_boxscores/player_box_${y}.parquet`), ["athlete_id", "athlete_position_abbreviation", "game_date"]) || []) } catch (e) { log(`positions ${y}: ${e.message}`); return rows }
+    const n = putPos(rows, posOf[y]); log(`positions ${y}: ${n.got} of ${L.length} men with none in the feed take ESPN's; ${n.moved} were called forwards and aren't`); return rows };
   let H = full ? null : await getPack("p2000_cbb-hist").catch(() => null);
   const HFROM = 2008;
   if (!H || !H.stats || H.through < S - 1 || H.v !== 2) {
@@ -367,7 +377,7 @@ export async function main() {
     if (!add) H = { v: 2, stats: {}, ht: {}, start: {}, adj: {}, rec: {}, through: S - 1 }; else H.through = S - 1;
     const seasons = []; for (let y = add || HFROM; y < S; y++) seasons.push(y);
     await pool(seasons, 3, async y => {
-      const st = await cb("/stats/player/season", { season: y }); H.stats[y] = st.filter(r => r.minutes > 0).map(trimRow);
+      const st = await cb("/stats/player/season", { season: y }); H.stats[y] = await fillPos(st.filter(r => r.minutes > 0).map(trimRow), y);
       const ro = await cb("/teams/roster", { season: y }); for (const t of ro) for (const p of t.players || []) { if (p.height) H.ht[p.id] = [p.height, p.weight || null]; if (p.startSeason) H.start[p.id] = Math.min(H.start[p.id] || 9999, p.startSeason) }
       let adj = await cb("/ratings/adjusted", { season: y }); if (!adj.length) adj = (await cb("/ratings/srs", { season: y })).map(t => ({ teamId: t.teamId, conference: t.conference, netRating: t.rating * 1.0 }));
       H.adj[y] = Object.fromEntries(adj.map(t => [t.teamId, [r1(t.netRating), t.conference]]));
@@ -376,7 +386,7 @@ export async function main() {
     H.recPos = 1; await putPack("p2000_cbb-hist", H);
   }
   /* last season's lines once more in the new season (Dec 23, BK-4): the source keeps correcting them after they're put away. A short answer changes nothing */
-  if (inSeason && H.late !== S - 1 && (H.stats[S - 1] || []).length) try { const now = (await cb("/stats/player/season", { season: S - 1 })).filter(r => r.minutes > 0).map(trimRow), was = Object.fromEntries(H.stats[S - 1].map(r => [r.id + "|" + r.tm, r]));
+  if (inSeason && H.late !== S - 1 && (H.stats[S - 1] || []).length) try { const now = await fillPos((await cb("/stats/player/season", { season: S - 1 })).filter(r => r.minutes > 0).map(trimRow), S - 1), was = Object.fromEntries(H.stats[S - 1].map(r => [r.id + "|" + r.tm, r]));
     if (now.length >= .98 * H.stats[S - 1].length) { const mv = now.filter(r => { const o = was[r.id + "|" + r.tm]; return o && ["g", "pts", "reb", "ast", "stl", "blk", "tov"].some(k => o[k] !== r[k]) }).length; H.stats[S - 1] = now; H.late = S - 1; await putPack("p2000_cbb-hist", H); log(`history cache: ${S - 1}'s lines read again: ${mv} of ${now.length} players changed`) } else log(`history cache: ${S - 1} came back short (${now.length}), kept`) } catch (e) { log("last season again: " + e.message) }
   /* Dec 15: the games the source left out, from ESPN's season totals (espnTotals above); the cache is stored filled, so this writes once */
   try { const { readFileSync } = await import("node:fs"); const n = espnTotals(H.stats, JSON.parse(readFileSync(new URL("./cbb-espn-totals.json", import.meta.url), "utf8")));
@@ -391,9 +401,10 @@ export async function main() {
   /* Oct 23: the recruiting position (PG/SG/SF/PF/C/CG/WF) joined the cached recruit rows — backfilled once */
   if (!H.recPos) { log("history cache: adding recruiting positions"); for (const y of Object.keys(H.rec).map(Number)) { const rc = await cb("/recruiting/players", { year: y }); H.rec[y] = rc.map(r => [normName(r.name), (r.committedTo || {}).id || null, r.rating, r.stars, r.ranking, r.heightInches, r.athleteId || null, r.position || null]) } H.recPos = 1; await putPack("p2000_cbb-hist", H) }
   /* this season */
-  const rowsS = statsNow.filter(r => r.minutes > 0).map(trimRow);
+  const rowsS = await fillPos(statsNow.filter(r => r.minutes > 0).map(trimRow), S);
   const rosterS = await cb("/teams/roster", { season: S });
   const RO = {}; for (const t of rosterS) for (const p of t.players || []) RO[p.id] = { ht: p.height, wt: p.weight, start: p.startSeason, jersey: p.jersey, home: p.hometown ? [p.hometown.city, p.hometown.state, p.hometown.country].filter(Boolean).join(", ") : "", posFull: p.position, tm: t.teamId };
+  for (const r of rowsS) if (r.np && r.pf0 && RO[r.id] && !RO[r.id].posFull) RO[r.id].posFull = r.pf0;
   for (const [id, r] of Object.entries(RO)) { if (r.ht) H.ht[id] = [r.ht, r.wt || null]; if (r.start) H.start[id] = Math.min(H.start[id] || 9999, r.start) }
   let adjS = await cb("/ratings/adjusted", { season: S });
   const ADJ = Object.fromEntries(adjS.map(t => [t.teamId, t]));
@@ -443,8 +454,14 @@ export async function main() {
      seasons where CBBD carries ESPN's id, so plenty of NBA players who played college since 2008 had no college page. Fallback: the same
      name, with a unique college player whose last season ended 1–4 years before his first NBA season */
   const lastSeasonOf = {}; for (const rows of Object.values(ALL)) for (const r of rows) lastSeasonOf[r.id] = Math.max(lastSeasonOf[r.id] || 0, r.s);
-  const nameMatch = (nm, fy) => { const c = [...(byName[normName(nm)] || [])].filter(id => { const l = lastSeasonOf[id]; return l && l <= fy - 1 && l >= fy - 4 }); return c.length === 1 ? c[0] : null };
+  /* (Dec 23) first by hand and by the school in his own career record (job/nbacollege.mjs): the name alone gave ten men somebody else's college */
+  const CAR_O = ((await getPack("p2000_cbb-nbacareers").catch(() => null)) || {}).o || null, NB_ROWS = {}; for (const [y, rows] of Object.entries(ALL)) for (const r of rows) (NB_ROWS[r.id] = NB_ROWS[r.id] || []).push([+y, (TEAM[r.tm] || {}).school || ""]);
+  for (const eid of Object.keys(NBA_COLLEGE)) delete sidToCbbd[eid];
+  const nbSchool = [];
+  const nameMatch = (nm, fy, eid, shared) => { const h = collegeOf({ eid, nm, fy, O: CAR_O, byName, normName, rows: id => NB_ROWS[id] || [], shared }); if (h) nbSchool.push(nm); if (h !== undefined) return h; if (fy < 2010) return null;
+    const c = [...(byName[normName(nm)] || [])].filter(id => { const l = lastSeasonOf[id]; return l && l <= fy - 1 && l >= fy - 4 }); return c.length === 1 ? c[0] : null };
   let NBA = {}; try { NBA = await buildNba({ getPack, putPack, log, full, curNba, live: nbaLive, sidToCbbd, draftById: DRAFTED, nameMatch }) } catch (e) { log("nba: " + e.message) }
+  log(`nba: ${nbSchool.length} joined by the school in his career record: ${nbSchool.slice(0, 12).join(", ")}`);
   for (const [eid, X] of Object.entries(NBA)) if (X.cid && !sidToCbbd[eid]) sidToCbbd[eid] = X.cid;   /* the name matches reach the rosters' colleges too */
   /* each roster player's last college team, by ESPN id (Oct 12 — the owner: "way too much empty space here on the roster page"): his last
      season's team where he played the most games — rookies who never played an NBA game included (through the ESPN id join) */
@@ -685,6 +702,9 @@ export async function main() {
         /* listed, but no Division I stats and not a ranked recruit (walk-ons, internationals, players from other levels) */
         board.push({ id: "e" + a.eid, eid: a.eid, cid: pid || undefined /* Oct 24: his CBBD id when known, so a player back from a missed season finds his last full one (coach extras prev) */, nm: a.nm, pos: posGroup(a.pos), posFull: a.pos || "", tm: tid, from: null, cls: a.cls || "FR", yr: 1, ht: a.ht, wt: a.wt, home: a.home, jersey: a.jersey || "", inj: a.inj || undefined, nodata: 1, s: null, d: { ht: a.ht }, g: { score: 0, pD: 0, pR1: 0, pL: 0, prof: "Undrafted", none: 1 }, comps: [], ...nowOf(r) });
       } }
+    /* a man who's playing this season but isn't on ESPN's roster page (Dec 23: Boston College's Zak Smrekar, 33 minutes a game in all 12, had no page; ten men in all) */
+    { const X = unlisted(Object.values(lastRow), { S, D1, USED, eids: new Set(Object.values(ESPN.rosters).flat().map(a => String(a.eid))), names: Object.fromEntries(Object.entries(ESPN.rosters).map(([t, L]) => [t, L.map(a => a.nm)])) }), Y = inSeason ? X.filter(r => H_S[r.id + "|" + r.tm]) : []; for (const r of Y) board.push(statEntry(r, H_S[r.id + "|" + r.tm], r.tm, r.sid ? { eid: String(r.sid) } : {}));
+      log(`ESPN rosters: ${Y.length} men playing this season aren't on one, added from their stats: ${Y.slice(0, 15).map(r => r.nm).join(", ")}`) }
     log(`ESPN rosters: ${movedHits} moved players matched to last season's stats by a unique name`)
   } else for (const r of Object.values(lastRow)) {
     /* no ESPN lists: last season's players, minus NBA draftees and (off-season) anyone out of eligibility (four seasons played, or five since his first) */
@@ -874,6 +894,8 @@ export async function main() {
     for (const [y, rows] of Object.entries(ALL)) for (const r of rows) if (want.has(r.id) && r.min > 0) { const c = [+y, r.tm, r.g, r.gs, r.min, r.pts, r.reb, r.ast, r.stl, r.blk, r.tov, r.fgm, r.fga, r.tpm, r.tpa, r.ftm, r.fta, r3(r.ws40)]; c.sid = r.sid ? String(r.sid) : null; (car[r.id] = car[r.id] || []).push(c) }
     for (const [eid, X] of Object.entries(NBA)) if (car[X.cid]) {
       let A = car[X.cid];
+      /* nobody goes back to college after an NBA game: a later season under his number is another man's (Moses Brown: UCLA 2019, NBA 2020, "Northern Illinois 2022") */
+      { const f = (X.seasons[0] || [])[0], B = f ? A.filter(c => c[0] < f) : A; if (B.length) A = B }
       /* one CBBD id can hold two players (A.J. Lawson: North Texas–McNeese and South Carolina): when some rows carry his own ESPN id, rows
          carrying a different ESPN id are someone else's */
       if (A.some(c => c.sid === String(eid))) A = A.filter(c => !c.sid || c.sid === String(eid));
@@ -897,6 +919,7 @@ export async function main() {
   if (trend) for (const p of board) { const w = trend.s[p.id]; if (w != null && p.g) p.g.wk = w }
   await putPack(`p${S}_cbb-core`, { trend, meta, players: board, bands, qs: QS, bandStats: BAND_STATS, teamNames: Object.fromEntries(Object.entries(TEAM).map(([id, t]) => [id, [t.school, t.abbreviation, t.primaryColor]])) });
   await putPack(`p${S}_cbb-careers`, careers);
+  try { const { mineCareers, putMine } = await import("./nflmine.mjs"); await putMine(putPack, `p${S}_cbb-nowc-`, mineCareers(careers)) } catch (e) { log(`nowc ${S}: ${e.message}`) }   /* each player's own rows, for his page (Dec 24) */
   await putPack(`p${S}_cbb-teams`, { season: S, next: NEXT, teams, polls: pollPack });
   await putPack(`p${S}_cbb-draft`, { picks: draftOut.map(d => ({ ...d, tag: d.id && NBA_BY_CID[d.id] ? NBA_BY_CID[d.id].tag.t : null })), test });
   await putPack(`p${S}_cbb-nba`, { curNba, players: NBA, cols: ["season", "team", "gp", "gs", "min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "playoffs[gp,gs,min,pts]"], carCols: ["season", "team", "g", "gs", "min", "pts", "reb", "ast", "stl", "blk", "tov", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "ws40"] });

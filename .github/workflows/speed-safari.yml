@@ -9,7 +9,7 @@ on:
         description: "memory = what a part costs (job/safaritest.mjs); open = how soon a fresh open shows Pick a league (job/safariopen.mjs, Dec 22); parts = what the tab is holding, kind by kind (job/safariparts.mjs, Dec 22); leak = does the map leave a copy behind each time, no test tool attached (job/safarileak.mjs, Dec 22)"
         default: "memory"
         type: choice
-        options: ["memory", "open", "parts", "leak", "wire", "squeeze", "before-after", "place", "pace", "pace-fix", "rules", "rules-try", "cfb-espn", "cfb-box", "cfb-games", "cfb-def", "cfb-kick", "tight"]
+        options: ["memory", "open", "parts", "leak", "wire", "squeeze", "before-after", "data-open", "place", "pace", "pace-fix", "rules", "rules-try", "cfb-espn", "cfb-box", "cfb-games", "cfb-def", "cfb-kick", "tight"]
       sites:
         default: "both"
         type: choice
@@ -69,7 +69,7 @@ jobs:
           RUNS: ${{ github.event.inputs.runs || '4' }}
           FB_PAGES: ${{ github.event.inputs.pages }}
           BB_PAGES: ${{ github.event.inputs.bbpages }}
-          SQUEEZE: ${{ github.event.inputs.test == 'squeeze' && '1' || github.event.inputs.test == 'before-after' && 'both' || '' }}
+          SQUEEZE: ${{ github.event.inputs.test == 'squeeze' && '1' || github.event.inputs.test == 'before-after' && 'both' || github.event.inputs.test == 'data-open' && 'data' || '' }}
           FIX: ${{ github.event.inputs.test == 'pace-fix' && '1' || '' }}
           TRY: ${{ github.event.inputs.test == 'rules-try' && '1' || '' }}
           GAMES: ${{ github.event.inputs.test == 'cfb-games' && '1' || '' }}
@@ -78,4 +78,4 @@ jobs:
           DEF: ${{ github.event.inputs.test == 'cfb-def' && '1' || '' }}
           YEARS: ${{ github.event.inputs.test == 'cfb-def' && '2024-2025' || '' }}
           WALK: ${{ github.event.inputs.walk == 'yes' && '1' || '' }}
-        run: set -o pipefail; node ${{ (github.event.inputs.test == 'open' || github.event.inputs.test == 'squeeze' || github.event.inputs.test == 'before-after') && 'job/safariopen.mjs' || github.event.inputs.test == 'parts' && 'job/safariparts.mjs' || github.event.inputs.test == 'leak' && 'job/safarileak.mjs' || github.event.inputs.test == 'wire' && 'job/wire.mjs' || github.event.inputs.test == 'tight' && 'job/tightwire.mjs' || github.event.inputs.test == 'place' && 'job/safariplace.mjs' || (github.event.inputs.test == 'cfb-espn' || github.event.inputs.test == 'cfb-box' || github.event.inputs.test == 'cfb-games' || github.event.inputs.test == 'cfb-def' || github.event.inputs.test == 'cfb-kick') && 'job/cfbespn.mjs' || (github.event.inputs.test == 'rules' || github.event.inputs.test == 'rules-try') && 'job/safarirules.mjs' || (github.event.inputs.test == 'pace' || github.event.inputs.test == 'pace-fix') && 'job/safaripace.mjs' || 'job/safaritest.mjs' }} | tee out.txt
+        run: set -o pipefail; node ${{ (github.event.inputs.test == 'open' || github.event.inputs.test == 'squeeze' || github.event.inputs.test == 'before-after' || github.event.inputs.test == 'data-open') && 'job/safariopen.mjs' || github.event.inputs.test == 'parts' && 'job/safariparts.mjs' || github.event.inputs.test == 'leak' && 'job/safarileak.mjs' || github.event.inputs.test == 'wire' && 'job/wire.mjs' || github.event.inputs.test == 'tight' && 'job/tightwire.mjs' || github.event.inputs.test == 'place' && 'job/safariplace.mjs' || (github.event.inputs.test == 'cfb-espn' || github.event.inputs.test == 'cfb-box' || github.event.inputs.test == 'cfb-games' || github.event.inputs.test == 'cfb-def' || github.event.inputs.test == 'cfb-kick') && 'job/cfbespn.mjs' || (github.event.inputs.test == 'rules' || github.event.inputs.test == 'rules-try') && 'job/safarirules.mjs' || (github.event.inputs.test == 'pace' || github.event.inputs.test == 'pace-fix') && 'job/safaripace.mjs' || 'job/safaritest.mjs' }} | tee out.txt

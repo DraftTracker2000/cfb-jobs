@@ -149,7 +149,7 @@ async function main() {
       /* every player's own lines from the finished seasons, split by player (Dec 23, job/nflmine.mjs): his page read each season whole. Made from the files already saved, only when one of
          them changed; the 64 files aren't put on the pack list (pages ask /api/mine), only the one that says what they were made from; never fails the run */
       try { const { runMine, runCoCol, zip } = await import("./nflmine.mjs"), idx = {}, ix = (await getIndex()) || {};
-        const put = async (n, d) => { const g = zip(d), u = await api("PUT", "/api/pack/" + n, { raw: true, body: g, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } }); if (/-(ix|costyle|cocol)$/.test(n)) idx[n] = { sha: u.sha, bytes: u.bytes, at: Date.now() }; return g.length };
+        const put = async (n, d) => { const g = zip(d), u = await api("PUT", "/api/pack/" + n, { raw: true, body: g, headers: { "x-encoding": "gzip", "Content-Type": "application/json" } }); if (/-(ix|costyle|cocol|stops)$/.test(n)) idx[n] = { sha: u.sha, bytes: u.bytes, at: Date.now() }; return g.length };
         const m = await runMine({ y: curYear, ix, get: getPack, put }); await runCoCol({ y: curYear, ix, get: getPack, put }).catch(e => console.log(e.message));   /* the NFL coaches' college years, for their pages (Dec 24) */
         if (Object.keys(idx).length) await api("PUT", "/api/pack-index", { body: idx });
         if (m.files) { console.log(`::notice title=by player::${m.files} files, ${Math.round(m.bytes / 1024)} KB`) } }

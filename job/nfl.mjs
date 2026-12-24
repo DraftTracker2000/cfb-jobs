@@ -235,8 +235,8 @@ const BON_N = 10;   // the play-by-play ones: ptd40 … rec40
 const OPQ_COLS = ["rush in 5", "rush 6-10", "rush 11-20", "rush 21-50", "rush 51+", "tgt behind LOS", "tgt 0-9 air", "tgt 10-19 air", "tgt 20+ air", "tgt red zone", "tgt end zone", "rush competitive", "tgt competitive", "opp 3rd/4th down"];
 let SLP_IDS = null, SLP_FULL = false;const SNAP_ESPN = {}, SNAP_NAME = {}, SNAP_ALL = new Set(), DRAFT_RD = {};
 const snapKey = (n, p) => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "") + "|" + ({ FB: "RB", HB: "RB" }[String(p || "").toUpperCase()] || String(p || "").toUpperCase());
-/* a weight over 500 pounds is a typo in the source, so it is left empty (Dec 22, BB-4: Elijah Jones, Seattle 2022, was 1794; the heaviest real one is 449) */
-export const wtOf = v => { const w = num(v); return w > 500 ? null : w };
+/* a weight over 500 pounds, or under 100, is a typo in the source, so it is left empty (Dec 22, BB-4: Elijah Jones, Seattle 2022, was 1794; the heaviest real one is 449. Dec 24: Robert Kennedy, a defensive back, was 18) */
+export const wtOf = v => { const w = num(v); return w > 500 || w < 100 ? null : w };
 /* a team can't have had fewer snaps than one of its men (Dec 22, BB-4: 8 of the last two seasons' games were 1 to 3 short): his own count is the least it had */
 export const snapFit = x => { for (const i of [0, 2]) if (x[i] != null && x[i + 1] != null && x[i] > x[i + 1]) x[i + 1] = x[i]; return x };
 /* Oct 26 (the owner: "snap counts won't change during the week on wednesday and thursday"): a finished week is read once and kept
@@ -330,7 +330,7 @@ function offRow(o) { const n = k => num(o[k]) || 0, epa = (num(o.passing_epa) ||
       n("completions"), n("attempts"), n("passing_yards"), n("passing_tds"), n("passing_interceptions"), n("sacks_suffered"), n("carries"), n("rushing_yards"), n("rushing_tds"),
       n("targets"), n("receptions"), n("receiving_yards"), n("receiving_tds"), fl3 + flR,
       r2(num(o.target_share)), r2(num(o.air_yards_share)), r2(epa), flR && num(o.fantasy_points_ppr) != null ? r1(num(o.fantasy_points_ppr) - 2 * flR) : r1(num(o.fantasy_points_ppr)), null, null,
-      n("rushing_fumbles") + n("receiving_fumbles") + n("sack_fumbles"), n("passing_2pt_conversions"), n("rushing_2pt_conversions"), n("receiving_2pt_conversions"),
+      Math.max(n("rushing_fumbles") + n("receiving_fumbles") + n("sack_fumbles"), n("fumbles_total")), n("passing_2pt_conversions"), n("rushing_2pt_conversions"), n("receiving_2pt_conversions"),
       n("passing_first_downs"), n("rushing_first_downs"), n("receiving_first_downs"), ...new Array(BON_N).fill(0),
       n("passing_air_yards"), n("passing_yards_after_catch"), n("receiving_air_yards"), n("receiving_yards_after_catch"), num(o.passing_cpoe) != null ? r1(num(o.passing_cpoe) * n("attempts")) : 0] }
 /* the league's corrected numbers for 2003–2018 (Dec 23, the Data Checker: 1,071 of offense, 808 of sacks; job/nfl-corrections.json). Each is put on only where the file still says
@@ -351,7 +351,7 @@ export async function logs(S, log) {
   const t = await get(`stats_player/stats_player_week_${S}.csv`, log); if (!t) return null; const out = {}, D = {}, DO = {};
   rows(t, ["player_id", "position", "week", "season_type", "game_id", "team", "opponent_team", "completions", "attempts", "passing_yards", "passing_tds", "passing_interceptions",
     "sacks_suffered", "carries", "rushing_yards", "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "rushing_fumbles_lost", "receiving_fumbles_lost",
-    "sack_fumbles_lost", "fumbles_lost_total", "rushing_fumbles", "receiving_fumbles", "sack_fumbles", "passing_2pt_conversions", "rushing_2pt_conversions", "receiving_2pt_conversions",
+    "sack_fumbles_lost", "fumbles_lost_total", "rushing_fumbles", "receiving_fumbles", "sack_fumbles", "fumbles_total", "passing_2pt_conversions", "rushing_2pt_conversions", "receiving_2pt_conversions",
     "passing_first_downs", "rushing_first_downs", "receiving_first_downs", "passing_air_yards", "passing_yards_after_catch", "receiving_air_yards", "receiving_yards_after_catch", "passing_cpoe", "target_share", "air_yards_share", "passing_epa", "rushing_epa", "receiving_epa", "fantasy_points_ppr",
     "def_tackles_solo", "def_tackles_with_assist", "def_tackle_assists", "def_tackles_for_loss", "def_sacks", "def_qb_hits", "def_interceptions", "def_pass_defended", "def_fumbles_forced", "def_tds", "fumble_recovery_opp", "fumble_recovery_tds"], o => {
     if (!o.player_id) return;
@@ -852,7 +852,7 @@ export async function pbp(S, log, POS = null, WPW = null) {
   const df = (id, t) => { const d = DF[id] = DF[id] || { t, P: {}, R: { L: [0, 0], M: [0, 0], R: [0, 0] }, Q: [0, 0, 0, 0, 0, 0], sk: 0, qbh: 0, ff: 0, tfl: 0, g: new Set() }; d.t = t; return d };
   const ids = (o, ks) => { const out = []; for (const k of ks) if (o[k] && o[k] !== "NA" && !out.includes(o[k])) out.push(o[k]); return out };
   const hsF = o => num(o.total_home_score) != null && num(o.total_away_score) != null;
-  const WPS = {}, YACS = [], TD = {}, CH = {}, SX = {}, GX = {}, TS = {}, CS = {}, BT = {}, TX = {}, PX = {};
+  const WPS = {}, YACS = [], LATS = [], TD = {}, CH = {}, SX = {}, GX = {}, TS = {}, CS = {}, BT = {}, TX = {}, PX = {};
   const pl = (M, id) => M[id] = M[id] || { Z: {}, all: line(), late: line(), third: [0, 0], rz: line(), two: line() };
   /* field position of a snap: backed up (own 1–10), own 11 to midfield, their 49–21, red zone 20–11, inside the 10; short yardage = 3rd or 4th and 1–2 */
   const fpos = o => { const y = num(o.yardline_100) || 50; return y >= 90 ? "bk" : y >= 50 ? "own" : y >= 21 ? "opp" : y >= 11 ? "rz2" : "i10" }, shortY = o => num(o.down) >= 3 && (num(o.ydstogo) || 99) <= 2, longY = o => num(o.down) >= 3 && (num(o.ydstogo) || 0) >= 7;   /* 3rd/4th and 7+ (Oct 29, the owner: "for receivers it should really be 3rd and long … who the QBs most reliable receivers are") */
@@ -997,14 +997,17 @@ export async function pbp(S, log, POS = null, WPW = null) {
           /* Oct 26 audit (H2): was `const rz`, which hid the play's red-zone flag below — every target counted as a red-zone target */
           const rzr = (RZ[rid] = RZ[rid] || {})[k] = RZ[rid][k] || [0, 0]; rzr[0]++; rzr[1] += ry; const lz = LZ[k] = LZ[k] || [0, 0]; lz[0]++; lz[1] += ry;
           const dzx = ((DZ[o.defteam] = DZ[o.defteam] || {})[k] = DZ[o.defteam][k] || {}), xz = dzx[rid] = dzx[rid] || [0, 0]; xz[0]++; xz[1] += ry;
-          const r = pl(R, o.receiver_player_id); add(zc(r.Z, k)); addPass(r.all, ev); if (late) addPass(r.late, ev); if (rz) addPass(r.rz, ev); if (two) addPass(r.two, ev);
+          /* a lateral after the catch (Dec 24): Mike Evans caught it for 2 and pitched to Deebo Samuel, who went 80 for the score. The target, the catch and the 2 are Evans's; the 80 and the touchdown are Samuel's */
+          const lat = o.lateral_receiver_player_id && o.lateral_receiver_player_id !== "NA" ? o.lateral_receiver_player_id : null, team0 = ev, yd0 = yds; if (lat && ev.cmp) LATS.push([lat, num(o.lateral_receiving_yards) || 0, ev.td && o.td_player_id === lat, ["all", ...(late ? ["late"] : []), ...(rz ? ["rz"] : []), ...(two ? ["two"] : []), fpos(o), ...(shortY(o) ? ["sy"] : []), ...(longY(o) ? ["tl"] : [])]]);
+          { const yds = team0.cmp ? num(o.receiving_yards) ?? yd0 : yd0, ev = { ...team0, yds, td: team0.td && !(lat && o.td_player_id === lat) };
+          const r = pl(R, o.receiver_player_id); { const A = zc(r.Z, k); A[0]++; if (ev.cmp) { A[1]++; A[2] += yds } if (ev.td) A[3]++; if (ev.int) A[4]++; A[5] += epa } addPass(r.all, ev); if (late) addPass(r.late, ev); if (rz) addPass(r.rz, ev); if (two) addPass(r.two, ev);
           { const zb = fpos(o); addPass(r[zb] = r[zb] || line(), ev); if (shortY(o)) addPass(r.sy = r.sy || line(), ev); if (longY(o)) addPass(r.tl = r.tl || line(), ev) } sit3(r);
           /* the team's targets in the same situations, in the games he was targeted (his target share there), and his targets behind the line
              of scrimmage (screens, swings, flips — caught in the backfield) */
           const sits = ["all", ...(late ? ["late"] : []), ...(rz ? ["rz"] : []), fpos(o), ...(shortY(o) ? ["sy"] : []), ...(longY(o) ? ["tl"] : [])];
           (RGM[rid] = RGM[rid] || new Set()).add(g + "|" + o.posteam);
           if (num(o.air_yards) < 0) { const bl = r.bl = r.bl || {}; for (const k2 of sits) { const x = bl[k2] = bl[k2] || [0, 0, 0]; x[0]++; if (ev.cmp) { x[1]++; x[2] += yds } } }
-          if (third) { r.third[0]++; if (o.third_down_converted === "1") r.third[1]++ } } }
+          if (third) { r.third[0]++; if (o.third_down_converted === "1") r.third[1]++ } } } }
     } else if (pt === "run" && o.rusher_player_id) {
       /* the line by gap (Sept 30: OL and DL by side): each run's gap — left end / tackle / guard, middle, right guard / tackle / end —
          for the offense running it and the defense stopping it: carries, yards, EPA, successful plays */
@@ -1077,6 +1080,7 @@ export async function pbp(S, log, POS = null, WPW = null) {
   for (const id in DF) { const d = DF[id]; if (d.g instanceof Set) d.g = d.g.size; if (d.wpa) d.wpa = d.wpa.map(v => Math.round(v * 1000) / 1000) }
   /* our own expected yards after the catch: the league's average YAC this season for the same air-yards band (5-yard steps) and side;
      each receiver's YAC over that, per catch → rec[id].yacx = [catches, yac over expected sum] */
+  for (const [id, y, td, sits] of LATS) if (R[id]) for (const k of sits) { const A = R[id][k] = R[id][k] || line(); A[2] += y; if (td) A[3]++ }   /* the man who took the lateral: his yards and touchdown, no target, no catch */
   { const avg = {}; for (const [, k, y] of YACS) { const a = avg[k] = avg[k] || [0, 0]; a[0]++; a[1] += y }
     for (const [id, k, y] of YACS) { const a = avg[k]; if (!a || a[0] < 20) continue; const x = pl(R, id), e = x.yacx = x.yacx || [0, 0]; e[0]++; e[1] += y - a[1] / a[0] } }
   for (const t in T) if (T[t].sit) for (const side of ["o", "d"]) { const z = T[t].sit[side], v = Object.values(z.rzd); z.rz = [v.length, v.filter(Boolean).length]; delete z.rzd }

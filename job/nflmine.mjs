@@ -7,9 +7,13 @@
      p<Y>_nfl-mine-ix        { v: 1, at, src: {file: sha it was made from} }   made again when one changes, and every 30 days (a man's position can)
    A passer has every receiver he threw to. A receiver has each of his passers, with the passer's targets to everybody else added up under "_": the page works out his share of
    the passer's targets from the total. Finished seasons only: this season still comes from its own files. Which file a man is in: mineOf(id).
+   And (Dec 24, v 3) for a man with a target, a catch or a carry: q: one for each of his rows in l, [the passer with the most dropbacks for his team that game, his team's targets], 0 for a playoff game
+   (s: {S: {qb: 1, or 2 when the season's logs name almost no targets}}); and last season, ts: {team he was targeted for: that team's targets by situation} (s: {S: {ts: 1}}). His "With each QB" read every
+   season he played whole for the first, and "His share by situation" last season's whole plays for the second.
+   Beside them, p<Y>_nfl-stops { v, s: {last season: {defender's id: [run tackles, run stops, games]}} }, what the grade reads of last season's plays: 6 KB for 390.
    A page never reads these files: GET /api/mine/nfl/<player id> (src/api/mine.js) answers with that one man, 1.5 KB in the middle, 34 KB for the longest careers. */
 import { gzipSync } from "node:zlib";
-export const V = 1, N = 64, NFL_V = 2;   /* NFL_V 2 (Dec 24): with the games he played and did nothing in */
+export const V = 1, N = 64, NFL_V = 3;   /* NFL_V 2 (Dec 24): with the games he played and did nothing in · 3: who threw to him, and his share by situation last season */
 /* the same as in src/api/mine.js (a test holds them together) */
 export const mineOf = id => { let h = 2166136261; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0 } h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return String((h >>> 0) % N).padStart(2, "0") };
 const KP = ["QB", "RB", "WR", "TE"];
@@ -17,13 +21,21 @@ const KP = ["QB", "RB", "WR", "TE"];
 function pairs(duo, put) { for (const side of ["reg", "post"]) { const U = (duo || {})[side]; if (!U) continue;
   for (const qb in U) { const T = Object.entries(U[qb]), all = T.reduce((a, q) => a + (q[1][0] || 0), 0); put(qb, side, qb, U[qb]);
     for (const [to, x] of T) if (to !== qb) put(to, side, qb, T.length > 1 ? { [to]: x, _: [all - (x[0] || 0)] } : { [to]: x }) } } }
-/* src: {logs: {S: file}, pbp: {S: file}, pos: {player id: position}} → the 64 files */
+/* a season's game passers, team targets, and whether its logs name almost no targets: the page's kmGameQbs, kmTeamTgt and kmBadSeason (a test holds them together) */
+export function gameQbs(L) { const c = Object.fromEntries(L.cols.map((k, i) => [k, i])), Q = {}, T = {}; let t = 0, r = 0;
+  for (const id in L.p) for (const x of L.p[id]) { if (x[c.type] !== "R") continue; const k = x[c.game] + "|" + x[c.team], n = (x[c.att] || 0) + (x[c.sk] || 0), q = Q[k]; T[k] = (T[k] || 0) + (x[c.tgt] || 0); t += x[c.tgt] || 0; r += x[c.rec] || 0;
+    if (n && (!q || n > q[1] || (n === q[1] && ((x[c.att] || 0) > q[2] || ((x[c.att] || 0) === q[2] && id < q[0]))))) Q[k] = [id, n, x[c.att] || 0] }
+  return { q: Object.fromEntries(Object.entries(Q).map(([k, a]) => [k, a[0]])), t: T, bad: r > 0 && t < 1.1 * r } }
+export const runStops = B => Object.fromEntries(Object.entries((B && B.df) || {}).filter(([, d]) => d.Q).map(([id, d]) => [id, [d.Q[0], d.Q[2], d.g || 0]]));
+/* src: {logs: {S: file}, pbp: {S: file}, pos: {player id: position}, last: the last finished season} → the 64 files */
 export function mineBuild(src) {
   const out = {}; for (let i = 0; i < N; i++) out[String(i).padStart(2, "0")] = { v: NFL_V, cols: {}, s: {}, p: {} };
   const F = Object.values(out), of = (id, S) => { const P = out[mineOf(id)].p, m = P[id] = P[id] || {}; return m[S] = m[S] || {} };
   for (const [S, L] of Object.entries(src.logs)) { if (!L || !L.p) continue; for (const f of F) { f.cols[S] = L.cols; (f.s[S] = f.s[S] || {}).logs = 1 } for (const id in L.p) of(id, S).l = L.p[id];
     { const c = k => L.cols.indexOf(k), g = c("game"), t = c("team"), n = c("tsnp"), T = {}; for (const id in (L.act && L.act.p) || {}) { const A = L.act.p[id].filter(a => a[4] > 0); if (!L.p[id] || !A.length) continue; if (!T.on) { T.on = 1; for (const q in L.p) for (const r of L.p[q]) if (r[n] > 0) T[r[g] + "|" + r[t]] = Math.max(T[r[g] + "|" + r[t]] || 0, r[n]) }
       of(id, S).a = A.map(a => [a[0], a[1], a[2], a[3], a[4], T[a[1] + "|" + a[2]] || 0]) } }
+    if (["game", "team", "type", "att", "sk", "tgt", "rec", "car"].every(k => L.cols.includes(k))) { const c = Object.fromEntries(L.cols.map((k, i) => [k, i])), W = gameQbs(L); for (const f of F) f.s[S].qb = W.bad ? 2 : 1;
+      for (const id in L.p) if (L.p[id].some(x => x[c.tgt] || x[c.rec] || x[c.car])) of(id, S).q = L.p[id].map(x => { const k = x[c.game] + "|" + x[c.team]; return x[c.type] === "R" ? [W.q[k] || null, W.t[k] || 0] : 0 }) }
     /* the page's "Breakout age" ranks him in the season: the same sum as nflBreakout in public/index.html */
     const ti = L.cols.indexOf("type"), fi = L.cols.indexOf("fp"), A = { QB: [], RB: [], WR: [], TE: [] }, me = {}, ps = src.pos || {};
     for (const id in L.p) { const R = L.p[id].filter(r => r[ti] === "R"); if (R.length < 8) continue; me[id] = R.reduce((a, r) => a + (+r[fi] || 0), 0) / R.length; const q = ps[id] === "FB" ? "RB" : ps[id]; if (A[q]) A[q].push(me[id]) }
@@ -33,6 +45,7 @@ export function mineBuild(src) {
     for (const f of F) { const x = f.s[S] = f.s[S] || {}; x.pbp = 1; if (gap) x.gap = gap; if (B.lgYh) x.yh = B.lgYh; if (B.duo) x.duo = ["reg", "post"].filter(k => B.duo[k]) }
     for (const [k, a] of [["pass", "pa"], ["rec", "re"], ["rush", "ru"]]) for (const id in B[k] || {}) of(id, S)[a] = B[k][id];
     pairs(B.duo, (id, side, qb, R) => { const x = of(id, S); ((x.d = x.d || {})[side] = x.d[side] || {})[qb] = R });
+    if (+S === src.last && B.tsit && B.tsit.t) { for (const f of F) f.s[S].ts = 1; for (const [t, T] of Object.entries(B.tsit.t)) for (const id in T.all || {}) (of(id, S).ts = of(id, S).ts || {})[t] = T }
     /* the games' margins, only his */
     const L = src.logs[S], gi = L && L.cols ? L.cols.indexOf("game") : -1; if (gi >= 0 && B.game) for (const id in L.p) { const x = of(id, S); for (const r of L.p[id]) if (B.game[r[gi]]) (x.g = x.g || {})[r[gi]] = B.game[r[gi]] } }
   return out }
@@ -86,7 +99,7 @@ export async function runMine({ y, ix, get, put, log = console.log, force = fals
   for (const n of Object.keys(src)) { const d = await get(n); if (!d) throw new Error("nflmine: " + n + " didn't load, nothing written"); const m = /-(logs|pbp)-(\d{4})$/.exec(n); (m[1] === "logs" ? L : B)[m[2]] = d }
   const pl = await get(`p${y}_nfl-players`), PL = pl && (pl.p || pl.players || pl), pos = {}, pc = pl && pl.cols ? pl.cols.indexOf("pos") : 1; for (const id in PL || {}) if (Array.isArray(PL[id])) pos[id] = PL[id][pc];
   if (Object.keys(pos).length < 500) throw new Error("nflmine: the players didn't load, nothing written");
-  const out = mineBuild({ logs: L, pbp: B, pos }); let bytes = 0; for (const [k, d] of Object.entries(out)) bytes += await put(`p${y}_nfl-mine-${k}`, d); await put(`p${y}_nfl-costyle`, { v: V, at: Date.now(), s: mineStyle(B) }); await put(`p${y}_nfl-mine-ix`, { v: NFL_V, at: Date.now(), src });
+  const out = mineBuild({ logs: L, pbp: B, pos, last: y - 1 }); let bytes = 0; for (const [k, d] of Object.entries(out)) bytes += await put(`p${y}_nfl-mine-${k}`, d); await put(`p${y}_nfl-costyle`, { v: V, at: Date.now(), s: mineStyle(B) }); if (B[y - 1]) await put(`p${y}_nfl-stops`, { v: V, s: { [y - 1]: runStops(B[y - 1]) } }); await put(`p${y}_nfl-mine-ix`, { v: NFL_V, at: Date.now(), src });
   log(`nflmine: ${Object.keys(L).length} seasons of games, ${Object.keys(B).length} of plays, ${Object.values(out).reduce((a, f) => a + Object.keys(f.p).length, 0)} men, ${Math.round(bytes / 1024)} KB in ${N} files`); return { files: N, bytes } }
 /* College, the same way (the owner's yes, Dec 23, 10:37 pm: "Yes, save them by player"): a player's page read every season of everybody's plays (p<S>_pbp, ~0.48 MB each; a defender's seven of them).
      p<Y>_cfb-mine-<00..63>  { v, s: {S: {pbp: 1, duo: sides}}, p: {player id: {S: { q: his passing entry, f: his defense entry, d: pairs as above, nm: {id: name} of the men in them,

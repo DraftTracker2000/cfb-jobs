@@ -222,8 +222,11 @@ export function coachRecords({ C, seasons, lines, adj, S, split, rankAt }) {
    Finished seasons are read once; the current one every run. Two CBBD calls a season.
    Dec 24: pace, turnovers forced and the rebound rate are worked out from the season's counts. The source's own come from play-by-play it hardly has for the old years
    (Kentucky's 2012 champions: pace 3.9, forced 2.5%), and its rebound rate is offensive rebounds over a team's own rebounds, not over its misses. TH.sv: which seasons are done
-   that way. The finished ones are done over once ASK_PACE is true: one read a season, ratings kept as they were. */
-export const ASK_PACE = false;
+   that way. The finished ones are done over with ASK_PACE on (the OG's yes, Dec 24, 11:03 am): one read a season, once, through ASK_PACE_TO; ratings kept as they were.
+   TH.asked: the seasons read for this. One that comes back short is left as it was and isn't asked for again; no answer at all is tried three times. */
+export const ASK_PACE = true;
+/* the last season the yes covers: 2008 to 2026, 19 reads (yes to the 19th, Dec 24) */
+export const ASK_PACE_TO = 2026;
 const STYLE_V = 2;
 /* one team's line from the source's season counts. a: its ratings (or the line on file, whose ratings stay) */
 export function styleRow(t, a = {}, old = null) {
@@ -235,16 +238,21 @@ export function styleRow(t, a = {}, old = null) {
   return [old ? old[0] : r1(okR(a.offensiveRating)), old ? old[1] : r1(okR(a.defensiveRating)), pace >= 50 && pace <= 95 ? r1(pace) : null, fg.attempted ? r1(100 * (tp.attempted || 0) / fg.attempted) : null, forced >= 5 && forced <= 40 ? r1(forced) : null,
     r1(uf.effectiveFieldGoalPct), r1(of.effectiveFieldGoalPct), or != null && dr > 0 ? r1(100 * or / (or + dr)) : null];
 }
-export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full, ask = ASK_PACE }) {
+export async function buildTeamHist({ cb, getPack, putPack, log, S, from = 2008, full, ask = ASK_PACE, askTo = ASK_PACE_TO }) {
   let TH = full ? null : await getPack("p2000_cbb-teamhist").catch(() => null);
   if (!TH || !TH.seasons) TH = { seasons: {} };
-  TH.sv = TH.sv || {}; const redone = [], wait = [];
+  TH.sv = TH.sv || {}; TH.asked = TH.asked || {}; TH.no = TH.no || {}; const redone = [], wait = [];
   for (let y = from; y <= S; y++) { const old = TH.seasons[y], again = old && y < S && TH.sv[y] !== STYLE_V;
-    if (old && y < S && !again) continue; if (again && !ask) { wait.push(y); continue }
+    if (old && y < S && !again) continue; if (again && (!ask || y > askTo || TH.asked[y] === STYLE_V)) { wait.push(y); continue }
     const [adj, ts] = await Promise.all([again ? [] : cb("/ratings/adjusted", { season: y }).catch(() => []), cb("/stats/team/season", { season: y }).catch(() => [])]);
+    /* an answer counts as asked; no answer at all (the source down that hour) is asked again, three times at most */
+    if (again && (ts.length || (TH.no[y] = (TH.no[y] || 0) + 1) >= 3)) TH.asked[y] = STYLE_V;
     const A = Object.fromEntries(adj.map(t => [t.teamId, t])), out = {};
     for (const t of ts) if (!again || old[t.teamId]) out[t.teamId] = styleRow(t, A[t.teamId], again ? old[t.teamId] : null);
-    if (again) { const n = Object.keys(old).length, k = Object.values(out).filter(r => r[2] != null).length; if (k < .9 * n) { log(`team history ${y}: ${k} of ${n} teams have counts, left as it was`); wait.push(y); continue }
+    if (again) { const n = Object.keys(old).length, got = Object.keys(out).length, big = ts.filter(t => out[t.teamId] && t.games >= 10), k = big.filter(t => out[t.teamId][2] != null).length;
+      /* judged on the teams with ten games or more: the file also has 200 to 350 a season from below Division I with a game or two each, and in 2009 to 2013 up to half of those have no counts */
+      if (got < .9 * n || !k || k < .9 * big.length) { log(`team history ${y}: ${got} of ${n} teams came back, ${k} of the ${big.length} with ten games have counts: left as it was`); wait.push(y); continue }
+      for (const i in old) if (!out[i]) out[i] = old[i].map((v, k) => k === 2 || k === 4 || k === 7 ? null : v);   /* a team the answer leaves out keeps its ratings and shooting */
       const d = Object.keys(out).filter(i => out[i][2] != null && !(Math.abs(old[i][2] - out[i][2]) <= 8 && Math.abs(old[i][4] - out[i][4]) <= 8)).length; redone.push(`${y} (${d} of ${n} were far off)`); TH.fixAt = Date.now() }
     if (Object.keys(out).length) { TH.seasons[y] = out; TH.sv[y] = STYLE_V } }
   if (redone.length) log(`team history: pace, turnovers forced and rebound rate from the counts: ${redone.join(", ")}`); if (wait.length) log(`team history: still the source's own pace: ${wait.join(", ")}`);

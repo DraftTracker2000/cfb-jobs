@@ -25,7 +25,7 @@ import { buildGames, ranges, etDay } from "./cbbgames.mjs";
 import { buildNcaaRuns } from "./cbbncaa.mjs";
 import { buildCombine } from "./cbbcombine.mjs";
 import { buildNbaStats } from "./cbbnbastats.mjs";
-import { buildPast, confTourneyIds } from "./cbbpast.mjs";
+import { buildPast, confTourneyIds, fixConfRecords } from "./cbbpast.mjs";
 import { sameMen, homesOf, ASK_HOMES } from "./onemen.mjs";
 import { awardPos } from "./cbbawardpos.mjs";
 import { runPbp } from "./cbbpbp.mjs";
@@ -849,6 +849,8 @@ export async function main() {
   /* NBA play types, hustle and matchup defense (job/cbbnbastats.mjs) */
   try { await buildNbaStats({ getPack, putPack, packStatus, log, curNba, live: nbaLive, full }) } catch (e) { log("nbastats: " + e.message) }
 
+  /* last season's conference records in the file kept since it ended, once (Dec 24) */
+  if (!off) try { await fixConfRecords({ getPack, putPack, log, y: S - 1, confOf: id => ((H.adj[S - 1] || {})[id] || [])[1] }) } catch (e) { log("conference records: " + e.message) }
   /* the last ten finished seasons, for the season picker (job/cbbpast.mjs) */
   try { const curGames = G.filter(g => g.season === S && g.status === "final").map(g => [g.id, g.startDate.slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0, null, null, g.seasonType === "postseason" ? 1 : 0, g.tournament || null]);
     await buildPast({ cb, getPack, putPack, log, S, off, full, hist, grade, profileOf, H, NCAA, curGames }) } catch (e) { log("past seasons: " + e.message) }

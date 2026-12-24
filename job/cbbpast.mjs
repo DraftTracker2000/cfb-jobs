@@ -35,6 +35,23 @@ export function confTourneyIds(rows, confOf) {
   return out;
 }
 
+/* last season's conference records in p{y}_cbb-teams, the file the site keeps from the day the season ended (Data Fixer, Dec 24). It was made when the tournament's first day was guessed wrong for
+   eight leagues, and a run only makes this season's: 65 of 365 teams were off (Boise State 11-8, really 12-8; ESPN's schedule agrees on all 65). Counted from our own games file, no calls.
+   Only those two numbers change, and a file is looked at once (confFix). confOf: the league a team was in that season */
+export function confRecords(games, y, confOf) {
+  const G = (games || []).filter(g => g.s === y && g.st === "final" && g.hs != null && g.as != null && g.hs !== g.as), R = {};
+  const T = confTourneyIds(G.map(g => [g.id, String(g.d).slice(0, 10), g.h, g.a, g.hs, g.as, g.n ? 1 : 0, g.c ? 1 : 0]), confOf);
+  for (const g of G) if (g.c && !g.post && !T.has(g.id)) for (const [t, w] of [[g.h, g.hs > g.as], [g.a, g.as > g.hs]]) (R[t] = R[t] || [0, 0])[w ? 0 : 1]++;
+  return R }
+export async function fixConfRecords({ getPack, putPack, log, y, confOf }) {
+  const n = `p${y}_cbb-teams`, P = await getPack(n).catch(() => null); if (!P || !P.teams || P.season !== y || P.confFix) return null;
+  const O = await getPack(`p${y}_cbb-games`).catch(() => null), R = confRecords(O && O.games, y, confOf), ids = Object.keys(P.teams).filter(i => P.teams[i].rec && R[i]), all = Object.keys(P.teams).length;
+  if (ids.length < .9 * all) { log(`conference records ${y}: only ${ids.length} of ${all} teams could be counted, left as they were`); return null }
+  const mv = ids.filter(i => P.teams[i].rec[2] !== R[i][0] || P.teams[i].rec[3] !== R[i][1]), odd = mv.filter(i => R[i][0] > P.teams[i].rec[0] || R[i][1] > P.teams[i].rec[1]);
+  if (odd.length) { log(`conference records ${y}: ${odd.length} teams would have more league games than games, left as they were`); return null }
+  const eg = mv.map(i => `${P.teams[i].nm} ${P.teams[i].rec[2]}-${P.teams[i].rec[3]} → ${R[i].join("-")}`); for (const i of mv) { P.teams[i].rec[2] = R[i][0]; P.teams[i].rec[3] = R[i][1] }
+  P.confFix = 1; await putPack(n, P); log(`conference records ${y}: ${mv.length} of ${ids.length} teams put right${eg.length ? ": " + eg.join(", ") : ""}`); return mv }
+
 /* one season's teams: records from game rows ([id, date, home, away, hPts, aPts, neutral, confGame, …]), ratings, style, bracket */
 export function pastTeams({ adj = {}, games = [], style = {}, ncaaRows = [], polls = { fin: {}, pre: {} } }) {
   const T = {};

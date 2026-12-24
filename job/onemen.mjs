@@ -4,9 +4,9 @@
 const GC = (a, b) => /^(PG|SG|CG|G|GUARD)$/i.test(a || "") && /^(C|CENTER)$/i.test(b || "");
 const near = (a, b, n) => !a || !b || Math.abs(a - b) <= n;
 export const homeKey = h => { if (!h) return null; const c = String(h.city || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bsaint\b/g, "st").replace(/[^a-z]/g, ""), s = String(h.state || h.country || "").toLowerCase().replace(/[^a-z]/g, ""); return c && s ? c + "|" + s : null };
-/* May the job read every finished season's rosters once for the hometowns (about 19 calls, then one a year)? Off until that has a yes; then change this one word to true.
+/* May the job read every finished season's rosters once for the hometowns (19 calls, then one a year)? Yes since Dec 24, 11:03 am (the OG).
    Off, men are still joined at one school from one season to the next, and by hometown where a full rebuild has read the rosters anyway */
-export const ASK_HOMES = false;
+export const ASK_HOMES = true;
 /* a season's rosters → {id: hometown}, added to what's there */
 export const homesOf = (o, ro) => { for (const t of ro || []) for (const p of t.players || []) { const k = homeKey(p.hometown); if (k && p.id != null) o[p.id] = k } return o };
 /* ALL: {season: rows}; home: {id: homeKey}; ht: {id: [inches]}. Returns {of: {id: [ids, first to last]}} for the men with more than one, and the pairs [id, next id, proof, the fewer games of the two] */

@@ -8,6 +8,9 @@
    Output: pack "pYYYY_cbb-angles" = { t, v, season, day, games, team: [ { k, lab, gid, team, opp, bet, why, hit, h } ], past: { day: { team } } } */
 
 /* hunt 80 (Nov 19): walking forward only three-point defense held (284–244, 53.8%); rebounding (201–198) and forced turnovers (249–245) came off */
+/* Dec 24 (docs/research/hoops-gaps-dec24, both split every way): from LIMIT_DAY, offensive rebounding only on a day with 20 or more games to rank (447–340 against 232–241 on smaller days)
+   and three-point defense only at a total of 133 or more (456–373 against 211–228). Days already picked keep what they had (rule 17) */
+export const LIMIT_DAY = "2026-12-26"; const LIMITS = { m3: { minOu: 133, hit: 55.0, h: [456, 373] }, orb: { minG: 20, hit: 56.8, h: [447, 340] } };
 const TESTED = [
   { k: "m3", side: "d", bet: "ats-other", hit: 53.7, h: [246, 212], lab: "Three-point defense" },
   /* hunt 83 (Nov 28 — the owner, 6:5x pm: "add the ones that ACTUALLY held"; docs/research/pattern-hunt-83.md): held forward in 5+ seasons at 53.5%+
@@ -86,8 +89,9 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
   const team = [];
   for (const A of TESTED) { const v = score(A), i = v.reduce((b, x, j) => x != null && (b < 0 || x > v[b]) ? j : b, -1); if (i < 0) continue; const s = Sd[i];
     if (A.bet === "tt-over" && s.imp == null) continue;
+    const X = day >= LIMIT_DAY && LIMITS[A.k] || null; if (X && ((X.minG && Sd.length / 2 < X.minG) || (X.minOu && !(s.ou >= X.minOu)))) continue;
     const bet = A.bet === "tt-over" ? { t: "tt", side: nm(s.t), dir: "over", line: Math.round(s.imp * 2) / 2 } : { t: "ats", side: nm(s.o), line: -s.sp };
-    team.push({ k: A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: nm(s.t), opp: nm(s.o), tid: s.t, oid: s.o, bet, why: why(A, s), hit: A.hit, h: A.h }) }
+    team.push({ k: A.k + "-" + A.bet, lab: A.lab, gid: s.g.id, team: nm(s.t), opp: nm(s.o), tid: s.t, oid: s.o, bet, why: why(A, s), hit: (X || A).hit, h: (X || A).h }) }
     /* the spots (hunt 83): every game in them */
     const SP = k => BB_SPOTS.find(x => x.k === k), add = (A, o) => team.push({ k: A.k, lab: A.lab, hit: A.hit, h: A.h, ...o });
     for (const g of DG) { const ln = g.ln, sp = +ln.sp, ou = ln.ou != null ? +ln.ou : null, hh = isHM(g.h), ah = isHM(g.a), HvH = hh && ah, RvR = !hh && !ah;
@@ -120,7 +124,7 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
       : a.bet.dir === "under" ? cmp(a.bet.line, pts(me)) : cmp(pts(me), a.bet.line) }
   /* never wipe the day's picks: a later run with fewer lines (or none) keeps what an earlier run found for the same day */
   /* a day already picked keeps its picks as made (rule 17); an angle added that day gets its pick alongside */
-  if (team.length && prev && prev.day === day && (prev.team || []).length) { const have = new Set(prev.team.map(a => a.k)); const mine = new Set(prev.team.filter(a => a.k === "team-tot-under").map(a => a.gid)), add = team.filter(a => (NEWK.has(a.k) && !have.has(a.k)) || (a.k === "team-tot-under" && !mine.has(a.gid))); team.length = 0; team.push(...prev.team, ...add) }
+  if (team.length && prev && prev.day === day && (prev.team || []).length) { const have = new Set(prev.team.map(a => a.k)); const mine = new Set(prev.team.filter(a => a.k === "team-tot-under").map(a => a.gid)), add = team.filter(a => ((NEWK.has(a.k) || (a.k === "m3-ats-other" && day >= LIMIT_DAY)) && !have.has(a.k)) || (a.k === "team-tot-under" && !mine.has(a.gid))); team.length = 0; team.push(...prev.team, ...add) }
   const keep = !team.length && prev && prev.day === day && (prev.team || []).length; if (keep) log(`angles: kept ${prev.team.length} from the earlier run for ${day}`);
   const out = { t: Date.now(), v: 1, season: S, day, games: keep ? prev.games : DG.map(g => ({ id: g.id, h: g.h, a: g.a, home: nm(g.h), away: nm(g.a), sp: g.ln.sp, ou: g.ln.ou })), team: keep ? prev.team : team, past };
   await putPack(`p${S}_cbb-angles`, out);

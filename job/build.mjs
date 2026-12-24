@@ -667,7 +667,10 @@ async function main() {
   /* Oct 11: every look run right after a game-day publish timed out waiting for the tabs, while a standalone look minutes later passed
      (34 views, all clear) — give Cloudflare's store the minute or two it takes to spread a publish before looking */
   if (lookDue) await new Promise(r => setTimeout(r, 120000));
-  if (lookDue) { try { const browser2 = await chromium.launch(); const L = await lookCheck({ browser: browser2, site: SITE, token: sess.token, page: PAGE }); await browser2.close();
+  if (lookDue) { try { const browser2 = await chromium.launch(); 
+    /* (Dec 24) with its own sign-in, as a member sees it: the build's (__datajob) skips every kept copy, so the look check waited on the source, paid for the calls and reported "slow data call … (miss)" that no member had */
+    const own = await api("POST", "/api/job/session", { body: { who: "probe" } });
+    const L = await lookCheck({ browser: browser2, site: SITE, token: own.token, page: PAGE }); await browser2.close();
     await api("POST", "/api/job/report", { body: { kind: "look", ok: L.ok, message: lookMsg(L), detail: L } }) } catch (e) { console.log("look check: " + e.message) } }
 }
 

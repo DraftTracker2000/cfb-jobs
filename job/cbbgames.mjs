@@ -23,6 +23,12 @@ import { buildCoachIds, coachRecords, dedupeCoachSeasons, buildTeamHist, wikiCoa
 /* a game's day in Eastern time (Dec 15, data audit #66): CBBD's start time is UTC, so a tip at 7 pm or later was filed a day late — the days of rest, the
    AP rank going in and the "played yesterday" angle all read it. Since the owner's yes (Dec 15, 6:37 pm) the pick's own inputs (extrasFor, xOf) read it too. */
 /* points in the paint or on the break can't be more than the team scored (Dec 22, BB-4: the feed had 854 on the break in a 55-point game): then the number isn't known */
+/* a finished season, one line a player: [name, game score added up, minutes, games, starts, last team] — the sums teamProjections (public/cbb/index.html) makes from the logs */
+export function seasonMins(PL, PB) { const C = (PL.cols && PL.cols.player) || [], ix = k => C.indexOf(k), out = {}, nm = id => (PB.players[id] && PB.players[id].nm) || null;
+  for (const [id, rows] of Object.entries(PL.players)) { let g = 0, m = 0, n = 0, st = 0, tm = null; for (const r of rows) { const mn = r[ix("min")]; if (!(mn > 0)) continue; g += r[ix("gameScore")] || 0; m += mn; n++; if (ix("start") >= 0 && +r[ix("start")]) st++; tm = r[ix("team")] } if (n) out[id] = [nm(id), g, m, n, st, tm] }
+  for (const id in PB.players) if (!out[id] && nm(id)) out[id] = [nm(id)];
+  return { v: 1, season: PL.season || PB.season, at: Date.now(), players: out } }
+
 export const partOf = (v, P) => v == null || (P && P.total != null && v > P.total) ? null : v;
 export const etDay = d => etDate(d) || String(d || "").slice(0, 10);
 const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
@@ -125,6 +131,9 @@ export async function weightsApart({ getPack, putPack, log, S, PK }) {
   try { const n = `p${S - 1}_cbb-games`, G = await getPack(n).catch(() => null); if (!G || !G.games || !G.pick || (!G.pick.w && !G.pick.mw)) return false;
     const { test, ...W } = G.pick; await putPack(`p${S - 1}_cbb-pick-model`, { v: 1, at: Date.now(), season: S - 1, ...W }); await putPack(n, { ...G, pick: { test } }); log(`pick weights: taken out of ${n}`); return true } catch (e) { log("pick weights, last season: " + e.message); return false } }
 
+/* what a second read changed: games added, and lines whose points, rebounds or assists moved */
+export function logDiff(was, now) { let add = 0, moved = 0, pts = 0, gone = 0; for (const id in was) { const k = new Set((now[id] || []).map(r => r[0])); for (const r of was[id]) if (!k.has(r[0])) gone++ } for (const id in now) { const o = Object.fromEntries((was[id] || []).map(r => [r[0], r])); for (const r of now[id]) { const q = o[r[0]]; if (!q) add++; else if ([7, 8, 10, 11, 12, 13].some(i => q[i] !== r[i])) { moved++; if (q[7] !== r[7]) pts++ } } } return `${add} lines added, ${moved} changed (${pts} in points)${gone ? `, ${gone} taken back` : ""}` }
+
 export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D1, full, teamList, adj, own }) {
   /* ---- past seasons: results + lines (cached) ---- */
   let GH = full ? null : await getPack("p2000_cbb-ghist").catch(() => null);
@@ -219,7 +228,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
     /* whole seasons filed under another era's coach go to the man whose own record has them (Dec 15, data audit #29) */
     try { const R1 = await getPack("p2000_cbb-wikirec").catch(() => null), nm1 = Object.fromEntries((teamList || []).map(t => [t.id, t.school])), pl = {};
       for (const [y, rows] of Object.entries({ ...GH.seasons, [S]: curRows })) { const N = pl[y] = {}; for (const r of rows) if (r[4] != null && r[5] != null) for (const t of [r[2], r[3]]) N[t] = (N[t] || 0) + 1 }
-      const was0 = JSON.stringify(CI.seasons), fx = repairByRecord(CI, R1, nm1, pl); for (const [k, h] of Object.entries(HAND_SPLIT)) { const [y, t] = k.split("|"); if (CI.seasons[y]) CI.seasons[y][t] = h.who }
+      const was0 = JSON.stringify(CI.seasons), fx = repairByRecord(CI, R1, nm1, pl); for (const [k, h] of Object.entries(HAND_SPLIT)) { const [y, t] = k.split("|"); if (CI.seasons[y]) { if (h.who) CI.seasons[y][t] = h.who; else delete CI.seasons[y][t] } }
       if (JSON.stringify(CI.seasons) !== was0) { log(`coaches: ${fx.length} season(s) given to the coach whose own record has them: ${fx.slice(0, 80).map(([y, t, a, b]) => `${y} ${nm1[t]} ${(CI.names || {})[a] || "nobody"} → ${(CI.names || {})[b] || b}`).join(", ")}`); await putPack("p2000_cbb-coachids", CI) } } catch (e) { log("coach records check: " + e.message) }
     const split = await (async () => { try { const R0 = await getPack("p2000_cbb-wikirec"); const sp = midseasonSplits({ C: { ...CI, seasons: dedupeCoachSeasons(CI.seasons) }, seasons: { ...GH.seasons, [S]: curRows }, now: S, R: R0, names: Object.fromEntries((teamList || []).map(t => [t.id, t.school])) }); log(`coaches: ${Object.keys(sp).length} midseason coaching changes split`); for (const [k, h] of Object.entries(HAND_SPLIT)) sp[k] = h.sp; return sp } catch (e) { log("midseason splits: " + e.message); return {} } })();
     /* AP polls by week for every season of game data (finished seasons read once, p2000_cbb-polls) — for "against ranked teams" */
@@ -307,22 +316,36 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   if (!LG || !LG.done) {
     /* in season, only the last ten days are read again (stat corrections), the rest is kept from the last run */
     const keep = LG && LG.teams && Object.keys(LG.teams).length ? LG : null, since = Date.now() - 10 * 864e5;
-    const recent = rr => keep ? rr.filter(([, b]) => Date.parse(b) >= since) : rr;
+    /* and once a week the whole season (Dec 23, BK-4): a game whose players arrive late (Northwestern–Northeastern, Nov 27) or a line corrected after the ten days
+       (2.4% of early November's) never got in. About 35 calls a week */
+    const whole = !keep || !keep.full || Date.now() - keep.full > 6.5 * 864e5, recent = rr => keep && !whole ? rr.filter(([, b]) => Date.parse(b) >= since) : rr, was = keep && whole ? JSON.parse(JSON.stringify(keep.players)) : null;
     LG = keep || { season: S, teams: {}, players: {}, done: false };
-    for (const [a, b] of recent(ranges(S, 14))) for (const t of await cb("/games/teams", { season: S, startDateRange: a, endDateRange: b })) {
+    /* in for under 30 seconds the source says 0 minutes: the game still counts when his line has anything in it (Dec 23, BK-13). An empty line stays out: nothing says he played */
+    const didAny = p => [p.points, (p.rebounds || {}).total, p.assists, p.steals, p.blocks, p.turnovers, p.fouls, (p.fieldGoals || {}).attempted, (p.freeThrows || {}).attempted].some(v => v > 0);
+    const readLogs = async (X, y, pick) => {
+    for (const [a, b] of pick(ranges(y, 14))) for (const t of await cb("/games/teams", { season: y, startDateRange: a, endDateRange: b })) {
       const u = t.teamStats || {}, o = t.opponentStats || {};
-      (LG.teams[t.teamId] = LG.teams[t.teamId] || []).push([t.gameId, etD(t.startDate), t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, (u.points || {}).total ?? null, (o.points || {}).total ?? null, r1(t.pace), r1(u.rating), r1(o.rating),
+      (X.teams[t.teamId] = X.teams[t.teamId] || []).push([t.gameId, etD(t.startDate), t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, (u.points || {}).total ?? null, (o.points || {}).total ?? null, r1(t.pace), r1(u.rating), r1(o.rating),
         (u.fieldGoals || {}).made, (u.fieldGoals || {}).attempted, (u.threePointFieldGoals || {}).made, (u.threePointFieldGoals || {}).attempted, (u.freeThrows || {}).made, (u.freeThrows || {}).attempted,
         (u.rebounds || {}).offensive, (u.rebounds || {}).total, u.assists, (u.turnovers || {}).total ?? u.turnovers, u.steals, u.blocks, partOf((u.points || {}).inPaint, u.points), partOf((u.points || {}).fastBreak, u.points), (o.rebounds || {}).total, (o.turnovers || {}).total ?? o.turnovers]);
     }
-    for (const [a, b] of recent(ranges(S, 7))) for (const t of await cb("/games/players", { season: S, startDateRange: a, endDateRange: b }))
-      for (const p of t.players || []) { if (!p.minutes) continue; if (p.name) (LG.names = LG.names || {})[p.athleteId] = p.name;
-        (LG.players[p.athleteId] = LG.players[p.athleteId] || []).push([t.gameId, etD(t.startDate), t.teamId, t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, p.starter ? 1 : 0, p.minutes, p.points, (p.rebounds || {}).total ?? null, (p.rebounds || {}).offensive ?? null, p.assists, p.steals, p.blocks, p.turnovers, p.fouls,
-          (p.fieldGoals || {}).made, (p.fieldGoals || {}).attempted, (p.threePointFieldGoals || {}).made, (p.threePointFieldGoals || {}).attempted, (p.freeThrows || {}).made, (p.freeThrows || {}).attempted, r1(p.gameScore), r1(p.offensiveRating), r1(p.usage), r1(p.defensiveRating), r1(p.netRating)]) }
+    const fresh = [], got = {};   /* a game that came back with players replaces its old lines whole, so a line the source has taken back goes too (BK-12); an empty answer, or one with fewer than five men, takes nothing away */
+    for (const [a, b] of pick(ranges(y, 7))) for (const t of await cb("/games/players", { season: y, startDateRange: a, endDateRange: b }))
+      for (const p of t.players || []) { if (!p.minutes && !didAny(p)) continue; got[t.gameId + "|" + t.teamId] = (got[t.gameId + "|" + t.teamId] || 0) + 1; if (p.name) (X.names = X.names || {})[p.athleteId] = p.name;
+        fresh.push([p.athleteId, [t.gameId, etD(t.startDate), t.teamId, t.opponentId, t.neutralSite ? 0 : t.isHome ? 1 : -1, p.starter ? 1 : 0, p.minutes || 0, p.points, (p.rebounds || {}).total ?? null, (p.rebounds || {}).offensive ?? null, p.assists, p.steals, p.blocks, p.turnovers, p.fouls,
+          (p.fieldGoals || {}).made, (p.fieldGoals || {}).attempted, (p.threePointFieldGoals || {}).made, (p.threePointFieldGoals || {}).attempted, (p.freeThrows || {}).made, (p.freeThrows || {}).attempted, r1(p.gameScore), r1(p.offensiveRating), r1(p.usage), r1(p.defensiveRating), r1(p.netRating)]]) }
+    for (const id in X.players) { X.players[id] = X.players[id].filter(r => !(got[r[0] + "|" + r[2]] >= 5)); if (!X.players[id].length) delete X.players[id] }
+    for (const [id, r] of fresh) (X.players[id] = X.players[id] || []).push(r);
     /* newest copy of each game wins (a re-read after a stat correction replaces the old row) */
     const dedupe = rows => { const m = new Map(); for (const r of rows) m.set(r[0], r); return [...m.values()].sort((x, y) => x[1].localeCompare(y[1])) };
-    for (const k in LG.teams) LG.teams[k] = dedupe(LG.teams[k]);
-    for (const k in LG.players) LG.players[k] = dedupe(LG.players[k]);
+    for (const k in X.teams) X.teams[k] = dedupe(X.teams[k]);
+    for (const k in X.players) X.players[k] = dedupe(X.players[k]);
+    };
+    await readLogs(LG, S, recent); if (whole) LG.full = Date.now(); if (was) log(`logs: the whole season read again: ${logDiff(was, LG.players)}`);
+    /* last season once more, for the corrections that came after it was put away (7.7% of its players' points differ from ESPN's; the seasons before, under 1%) */
+    let minsNew = 0;
+    if (!LG.prevLate) try { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null); if (PL && PL.players && Object.keys(PL.players).length > 3000) { const w0 = JSON.parse(JSON.stringify(PL.players)); await readLogs(PL, S - 1, rr => rr); await putPack(`p${S - 1}_cbb-logs`, PL); log(`logs ${S - 1}: read again once: ${logDiff(w0, PL.players)}`); minsNew = 1 } LG.prevLate = 1 } catch (e) { log(`logs ${S - 1} again: ${e.message}`) }
+    { const has = new Set(Object.values(LG.players).flatMap(R => R.map(r => r[0] + "|" + r[2]))), gone = G.filter(g => g.season === S && g.status === "final" && Date.now() - Date.parse(g.startDate) > 2 * 864e5 && D1.has(g.homeTeamId) && D1.has(g.awayTeamId) && !(has.has(g.id + "|" + g.homeTeamId) && has.has(g.id + "|" + g.awayTeamId))); if (gone.length) log(`logs: ${gone.length} finished game(s) still with no players from the source: ${gone.slice(0, 12).map(g => `${g.homeTeam} ${g.awayTeam} ${etD(g.startDate)}`).join(" · ")}`) }
     LG.done = Date.now() > Date.UTC(S, 3, 20); LG.et = 1;
     /* Nov 29, 11:50 pm (the owner, asked whether to re-date last season's logs too: "yes"): once, last season's rows get the game's Eastern day
        from its own games pack (its start times; no data calls) — 3,406 of 6,317 games moved a day. Marked here so later runs skip it */
@@ -332,6 +355,9 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
         for (const k in PL.teams || {}) PL.teams[k] = fix(PL.teams[k]); for (const k in PL.players) PL.players[k] = fix(PL.players[k]);
         PL.et = 1; await putPack(`p${S - 1}_cbb-logs`, PL); log(`logs ${S - 1}: re-dated to the Eastern day — ${moved} rows moved`) }
       LG.prevEt = 1 } catch (e) { log(`logs ${S - 1} re-date: ${e.message}`) } }
+    /* (Dec 23) last season's line a player for the basketball pages' projections, in place of its whole logs and play-by-play there: written once, and again if those logs are read again */
+    try { const mn = `p${S - 1}_cbb-mins`; if (minsNew || !(await getPack(mn).catch(() => null))) { const PL = await getPack(`p${S - 1}_cbb-logs`).catch(() => null), PC = (await getPack(`p${S - 1}_cbb-pbpc`).catch(() => null)) || (await getPack(`p${S - 1}_cbb-pbp`).catch(() => null));
+      if (PL && PL.players && PC && PC.players) { const M = seasonMins(PL, PC); if (Object.keys(M.players).length > 3000) { await putPack(mn, M); log(`mins ${S - 1}: ${Object.keys(M.players).length} players, one line each`) } } } } catch (e) { log(`mins ${S - 1}: ${e.message}`) }
     LG.cols = { team: ["gid", "date", "opp", "ha", "pts", "oppPts", "pace", "ortg", "drtg", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "reb", "ast", "tov", "stl", "blk", "paint", "fastbreak", "oppReb", "oppTov"],
       player: ["gid", "date", "team", "opp", "ha", "start", "min", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "gameScore", "ortg", "usg", "drtg", "net"] };
     await putPack(`p${S}_cbb-logs`, LG);

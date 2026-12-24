@@ -27,8 +27,8 @@ export function seasonRows(csv) {
 /* the pack: last pack's seasons kept, these seasons read again (fetchSeason(y) → trimmed CSV text, or null when there's no file) */
 export async function buildLegtot({ prev, nflSeason, fetchSeason, log = console.log, full = false }) {
   const keep = !full && prev && prev.v === LEGTOT_V && prev.y ? prev.y : {};
-  const y = {}, redo = [];
-  for (let s = FIRST; s <= nflSeason; s++) { if (s >= nflSeason - 1 || !keep[s] || !keep[s].length) redo.push(s); else y[s] = keep[s] }
+  const y = {}, redo = [], iT = LEGTOT_COLS.indexOf("targets"), noT = (R, s) => s >= 2003 && s <= 2008 && R.reduce((a, r) => a + (r[iT] || 0), 0) < 5000;   /* 2003–2008 were kept without targets: read once more (Dec 23) */
+  for (let s = FIRST; s <= nflSeason; s++) { if (s >= nflSeason - 1 || !keep[s] || !keep[s].length || noT(keep[s], s)) redo.push(s); else y[s] = keep[s] }
   for (const s of redo) { const csv = await fetchSeason(s); const rows = csv ? seasonRows(csv) : [];
     if (rows.length) y[s] = rows; else if (keep[s]) y[s] = keep[s];   /* a season that didn't come keeps last run's rows */ }
   const n = Object.values(y).reduce((a, r) => a + r.length, 0);

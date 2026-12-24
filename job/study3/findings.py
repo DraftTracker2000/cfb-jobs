@@ -90,6 +90,13 @@ def cfb():
         for k, gg, lab in [('wr_killer', 'WR', 'WR killer: opposing WRs\' receiving yards vs their own'), ('te_killer', 'TE', 'TE killer: opposing TEs\' receiving yards vs their own'),
                            ('rb_rec_killer', 'RB', 'RB-receiving killer: opposing RBs\' receiving yards vs their own')]:
             x = B[B.grp == gg].copy(); x['over'] = own(x, 'recyds'); defs[k] = (seasonal(x, 'over'), -1, lab, 'yards/game')
+        # the top men only (docs/research/college-killers-dec23): WR killer = the other team's top two receivers, each against his own other games as one of them, 4+ in all (the two averaged); RB killer = its top back, runs and catches. A tight end alone
+        # says nothing about the next game in college, so every tight end still counts (his pick, 5:02 pm Dec 23). rb_rec_killer stays as a rank: backs' catches
+        def men(gg, val, look, n):
+            x = B[B.grp == gg].copy(); x['v_'] = x[val].fillna(0).sum(axis=1); x['l_'] = x[look].fillna(0).sum(axis=1); x = x[(x.rec.fillna(0) + x.car.fillna(0)) > 0]; x = cfb_box.top_men(x, 'l_', n).copy(); x['over'] = own(x, 'v_'); x = x.dropna(subset=['over'])
+            g = x.groupby(['game_id', 'season', 'team_o']).over.mean().reset_index().rename(columns={'team_o': 'team'}); return g.groupby(['season', 'team']).over.agg(['mean', 'size']).reset_index().rename(columns={'mean': 'v', 'size': 'n'})
+        defs['wr_killer'] = (men('WR', ['recyds'], ['rec'], 2), -1, 'WR killer: the opponent\'s top two WRs\' receiving yards vs their own', 'yards/game')
+        defs['rb_killer'] = (men('RB', ['recyds', 'ryds'], ['rec', 'car'], 1), -1, 'RB killer: the opponent\'s top back\'s rushing and receiving yards vs his own', 'yards/game')
         x = B[(B.grp == 'RB') & (B.car >= 3)].copy(); x['over'] = own(x, 'ryds', 'car')
         defs['run_stuffer'] = (seasonal(x, 'over', 'car'), -1, 'Run-stuffer: opposing RBs\' yards per carry vs their own', 'yards/carry')
         sk = B.groupby(['game_id', 'season', 'team', 'team_o']).sacks.sum().reset_index()
@@ -100,7 +107,7 @@ def cfb():
         out = {}
         for k, (S, good, lab, unit) in defs.items():
             fam = family(S, 'team', 'v', lab); rows, cnt = team_rows(S, 'team', 'v', fam, good)
-            out[k] = {'label': lab, 'unit': unit, 'good': good, 'family': fam, 'counts': cnt, 'cols': ['season', 'value', 'z', 'games', 'side', 'repeat', 'shows'], 't': rows}
+            out[k] = {'label': lab, 'unit': unit, 'good': good, **({'top': 2 if k == 'wr_killer' else 1} if k in ('wr_killer', 'rb_killer') else {}), 'family': fam, 'counts': cnt, 'cols': ['season', 'value', 'z', 'games', 'side', 'repeat', 'shows'], 't': rows}
             log(f'cfb tag {k}: family r {fam["r"]} (holdout {fam["r_hold"]}) passes {fam["passes"]}; shows {cnt}')
         P['defense'] = out
     except Exception as e: P['errors'].append('defense: ' + repr(e)[:200]); log(traceback.format_exc()[-1500:])

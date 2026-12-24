@@ -13,20 +13,26 @@ const NICK = { Hawks: "ATL", Celtics: "BOS", Nets: "BKN", Hornets: "CHA", Bobcat
   "Trail Blazers": "POR", Kings: "SAC", Spurs: "SA", Raptors: "TOR", Jazz: "UTAH", Wizards: "WSH", Bullets: "WSH" };
 const kk = v => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
 const teamOf = s => { s = String(s || "").trim(); for (const [k, v] of Object.entries(NICK)) if (new RegExp("\\b" + k + "\\b").test(s)) return v; return NBA_TEAMS[s] || null };
+/* a record row's team by its city first, and only with an NBA nickname after it (Dec 23): the nickname alone filed the New Orleans Hornets (2002–2013) under
+   Charlotte and the Sydney Kings under Sacramento, and the city alone filed the Oklahoma City Blue, a G League team, under the Thunder. null: not an NBA team */
+const rowTeam = s => { s = String(s || "").trim(); const c = Object.keys(NBA_TEAMS).sort((a, b) => b.length - a.length).find(k => s === k || s.startsWith(k + " ")); if (!c) return null; const rest = s.slice(c.length).trim(); return !rest || Object.keys(NICK).some(k => new RegExp("\\b" + k + "\\b").test(rest)) ? NBA_TEAMS[c] : null };
+/* the parts of a coach's record that aren't the NBA's: a heading over a table of G League, college or overseas seasons */
+const NOT_NBA = /g[ -]?league|d-league|development league|\bnbl\b|\bcba\b|college|ncaa|euro|international|overseas|australia|china|philippine|\bwnba\b|national team/i;
 /* the record table in the page's wikitext: rows with a team, a season "2013–14", then G W L */
 export function parseNbaRecord(w) {
   const out = [], sec = w.match(/==\s*Head coaching record\s*==([\s\S]*?)(\n==[^=]|$)/i); if (!sec) return out;
   const disp = s => String(s || "").replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/'{2,3}/g, "").replace(/style="[^"]*"\s*\|/g, "").trim();
   /* some pages write games-wins-losses as one template: {{GP-wins-losses-pct in table|38|44}} → "82 || 38 || 44 || pct" */
   const body = sec[1].replace(/\{\{\s*GP-wins-losses-pct in table\s*\|\s*(\d+)\s*\|\s*(\d+)[^}]*\}\}/gi, (m, a, b) => `${+a + +b} || ${a} || ${b} || pct`);
-  for (const row of body.split(/\n\|-/)) {
+  const nbaBody = body.split(/\n(?====)/).filter((p, i) => !i || !NOT_NBA.test(p.split("\n")[0])).join("\n");
+  for (const row of nbaBody.split(/\n\|-/)) {
     let y0 = null, tm = null; const ln = row.match(/\[\[(\d{4})[–-]\d{2,4} ([^|\]]+?) season(?:\|[^\]]*)?\]\]/);
-    if (ln) { y0 = +ln[1]; tm = teamOf(ln[2]) }
+    if (ln) { y0 = +ln[1]; tm = rowTeam(ln[2]); if (!tm && !/^NBA$/i.test(ln[2].trim())) continue }   /* the season's own page names another team: not an NBA row */
     if (!y0) { const ny = row.match(/\{\{\s*nbay\s*\|\s*(\d{4})/i); if (ny) y0 = +ny[1] }
     if (!y0) { const s = row.match(/\b(\d{4})[–-](\d{2})\b/); if (s) y0 = +s[1] }
-    if (!tm) { const first = row.split("\n").find(l => /^\s*\|/.test(l)); if (first) tm = teamOf(disp(first.replace(/^\s*\|/, ""))) }
+    if (!tm) { const first = row.split("\n").find(l => /^\s*\|/.test(l)); if (first) tm = rowTeam(disp(first.replace(/^\s*\|/, ""))) }
     if (!y0 || !tm) continue;
-    const numLine = row.split("\n").map(l => l.replace(/\{\{[^{}]*\}\}/g, "")).find(l => /^\s*\|\s*\d+\s*\|\|\s*\d+\s*\|\|\s*\d+/.test(l)); if (!numLine) continue;
+    const numLine = row.split("\n").map(l => l.replace(/\{\{[^{}]*\}\}/g, "").replace(/'{2,3}/g, "").replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, "").replace(/(\|\|?\s*)(?:style|align|bgcolor)="?[^"|]*"?\s*\|(?!\|)\s*/gi, "$1")).find(l => /^\s*\|\s*\d+\s*\|\|\s*\d+\s*\|\|\s*\d+/.test(l)); if (!numLine) continue;
     const nums = numLine.replace(/^\s*\|/, "").split("||").map(c => disp(c)).map(c => /^\d+$/.test(c) ? +c : null);
     const [g, wn, l] = nums; if (g == null || wn == null || l == null || wn + l > g || g > 84 || g < 1) continue;
     const pw = nums[6] != null ? nums[6] : 0, pl = nums[7] != null ? nums[7] : 0;
@@ -65,11 +71,11 @@ export async function buildNbaCoaches(K, names, log, curNba) {
   K.coh = K.coh || {}; K.cohMiss = K.cohMiss || []; if (K.cohV !== 2 && K.cohV !== 3) { K.cohMiss = []; K.cohV = 2 } if (K.cohV === 2) K.cohV = 3;   /* v2: the GP-wins-losses template is read — coaches missed before get another look; v3 (Nov 18): each page read once more for its stops (st) */
   let added = 0, tried = 0, errs = 0;
   for (const [nm, teams] of Object.entries(names)) {
-    const have = K.coh[nm]; if (have && have.stv === 2 && !(teams.cur && Math.max(...have.r.map(r => r[0])) < curNba)) continue; if (!have && K.cohMiss.includes(nm)) continue;
+    const have = K.coh[nm]; if (have && have.stv === 3 && !(teams.cur && Math.max(...have.r.map(r => r[0])) < curNba)) continue; if (!have && K.cohMiss.includes(nm)) continue;
     tried++; let got = null, gotSt = null;
     for (const title of [nm, nm + " (basketball)", nm + " (basketball coach)"]) { const w = await wikiText(title); if (w == null) { got = "ERR"; break } if (!w || /may refer to|\{\{\s*(disambiguation|hndis)/i.test(w)) continue;
       const R = parseNbaRecord(w); if (R.length && (!teams.list.length || R.some(r => teams.list.includes(r[1])))) { got = R; gotSt = parseNbaStops(w, curNba); break } }
-    if (got === "ERR") { errs++; continue } if (got) { K.coh[nm] = { r: got, st: gotSt || [], stv: 2, at: Date.now() }; added++ } else if (!K.cohMiss.includes(nm)) K.cohMiss.push(nm);
+    if (got === "ERR") { errs++; continue } if (got) { K.coh[nm] = { r: got, st: gotSt || [], stv: 3, at: Date.now() }; added++ } else if (!K.cohMiss.includes(nm)) K.cohMiss.push(nm);
     await new Promise(z => setTimeout(z, 700)) }
   log(`nbastats: NBA coach records — ${tried} looked up, ${added} kept, ${errs} to retry next run (Wikipedia busy), ${Object.keys(K.coh).length} on file`) }
 export { teamOf, kk };

@@ -98,7 +98,7 @@ export async function buildThisDay({ site, token, getPack, getIndex, putPack, lo
   const ET = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", month: "2-digit", day: "2-digit" });
   const masc = {}; for (const t of (await cf("/teams")) || []) masc[t.school] = t.mascot;
   /* college coaches' milestones (11:35 pm): every head coach's seasons from CFBD (one call), so career wins before each season are
-     known back to the start; the game that brought the 100th, 150th … win is found in that season's games (2014 on) */
+     known back to the start, at major colleges only (Dec 23: Brian Kelly had 118 more at Grand Valley State, so the headline says "major-college"); the game that brought the 100th, 150th … win is found in that season's games (2014 on) */
   const CO = (await cf("/coaches?minYear=1950")) || [], CSEA = {};   /* school|year → [{name, before}] */
   for (const co of CO) { const nm = `${co.firstName || co.first_name || ""} ${co.lastName || co.last_name || ""}`.trim(); let w = 0;
     for (const se of (co.seasons || []).slice().sort((a, b) => a.year - b.year)) { (CSEA[se.school + "|" + se.year] = CSEA[se.school + "|" + se.year] || []).push({ nm, before: w, n: se.games || 0 }); w += se.wins || 0 } }
@@ -119,7 +119,7 @@ export async function buildThisDay({ site, token, getPack, getIndex, putPack, lo
       const hp = g.homePoints ?? g.home_points, ap = g.awayPoints ?? g.away_points, ht = g.homeTeam ?? g.home_team, at = g.awayTeam ?? g.away_team, st = g.startDate ?? g.start_date; if (hp == null || ap == null || hp === ap || !st) continue;
       const W = hp > ap ? ht : at, L = hp > ap ? at : ht, C = (CSEA[W + "|" + y] || []).filter(z => z.n > 0); if (C.length !== 1) continue;   /* one head coach that season (no interim splits) */
       const c = C[0], n = c.before + (WINS[W] = (WINS[W] || 0) + 1);
-      if (CMS.has(n)) add(ET.format(new Date(st)).replace(/(\d\d)\D(\d\d)/, "$1-$2"), "cfbcoach", y, n, `${c.nm} wins his ${n}th game as a head coach`, `${W}${masc[W] ? " " + masc[W] : ""} ${Math.max(hp, ap)}, ${L}${masc[L] ? " " + masc[L] : ""} ${Math.min(hp, ap)}.`, "cfb") }
+      if (CMS.has(n)) add(ET.format(new Date(st)).replace(/(\d\d)\D(\d\d)/, "$1-$2"), "cfbcoach", y, n, `${c.nm} wins his ${n}th game as a major-college head coach`, `${W}${masc[W] ? " " + masc[W] : ""} ${Math.max(hp, ap)}, ${L}${masc[L] ? " " + masc[L] : ""} ${Math.min(hp, ap)}.`, "cfb") }
     for (const w of R) for (const p of w.polls || []) if (/AP/i.test(p.poll)) for (const r of p.ranks || []) rk[w.week + "|" + r.school] = r.rank;
     for (const g of Gc) { const hp = g.homePoints ?? g.home_points, ap = g.awayPoints ?? g.away_points, ht = g.homeTeam ?? g.home_team, at = g.awayTeam ?? g.away_team, st = g.startDate ?? g.start_date;
       if (hp == null || ap == null || !st || hp === ap) continue; const md = ET.format(new Date(st)).replace(/(\d\d)\D(\d\d)/, "$1-$2"); out.cfb++;

@@ -84,6 +84,9 @@ export async function buildDraft({ getPack, putPack, curYear, log = console.log 
       Y1 = {}; for (const o of table(t)) { const id = o.player_id; if (!id) continue; const a = Y1[id] = Y1[id] || [0, 0, 0, 0, 0, 0, 0, 0, 0];
         [+o.games, +o.passing_yards, +o.passing_tds, +o.passing_interceptions, +o.rushing_yards, +o.rushing_tds, +o.receptions, +o.receiving_yards, +o.receiving_tds].forEach((v, i) => a[i] += v || 0) }
       if (y < last && Object.keys(Y1).length > 500) { SR.s[y] = Y1; srNew++ } }
+    /* 1999 and 2000: the source's season file misses the games the plays are missing; our logs have them from ESPN's box scores (Dec 23: Marshall Faulk's 1,381 and 1,048 read 1,327 and 976) */
+    if (y <= 2000 && getPack) { const L = await getPack(`p${curYear}_nfl-logs-${y}`).catch(() => null); if (L && L.p && L.cols) { const ix = ["pyd", "ptd", "int", "ryd", "rtd", "rec", "yds", "td"].map(k => L.cols.indexOf(k)); let n = 0; if (!ix.includes(-1)) { Y1 = { ...Y1 };
+      for (const id in L.p) { const R = L.p[id].filter(r => r[1] === "R"); if (!R.length) continue; const a = [Math.max(R.length, (Y1[id] || [0])[0]), ...ix.map(i => R.reduce((t, r) => t + (r[i] || 0), 0))]; if (JSON.stringify(a) !== JSON.stringify(Y1[id])) { Y1[id] = a; n++ } } log(`draft: ${y} totals from the game logs, ${n} seasons put right`) } } }
     for (const [id, a] of Object.entries(Y1)) { const c = C[id] = C[id] || { to: 0, g: 0, py: 0, ptd: 0, pi: 0, ry: 0, rtd: 0, rec: 0, recy: 0, rectd: 0 };
       const g = a[0]; if (g > 0) c.to = Math.max(c.to, y); if (y < 2002) c.g += g; c.gs = (c.gs || 0) + g;
       c.py += a[1]; c.ptd += a[2]; c.pi += a[3]; c.ry += a[4]; c.rtd += a[5]; c.rec += a[6]; c.recy += a[7]; c.rectd += a[8] } }

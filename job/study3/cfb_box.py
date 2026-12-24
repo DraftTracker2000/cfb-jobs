@@ -4,6 +4,7 @@
 #  K01 QB killers (opposing QBs' yards per attempt vs their own) repeat; same coach vs new head coach; named head coaches
 #  K02 WR killers (receiving yards)   K03 TE killers   K04 RB-receiving killers   K05 run defense (rushing yards beyond carries x own YPC)
 #  K06 sack defenses (sacks per game beyond the opponent's own sacks allowed)   K07 interception defenses (picks beyond the QB's own rate)
+import re
 import numpy as np, pandas as pd
 from lib3 import *
 from load import answers, year_of
@@ -11,12 +12,12 @@ from load import answers, year_of
 def box():
     rows = []
     for path, L in answers('cf_box'):
-        y = year_of(path); post = 'postseason' in path
+        y = year_of(path); post = 'postseason' in path; w = re.search(r'[?&]week=(\d+)', path); wk = int(w.group(1)) if w else 0
         for r in L or []:
             gid, team, conf, ha, pts, aid, name, s = r
             if str(aid).startswith('-'): continue
-            rows.append((gid, y, post, team, conf, ha, str(aid), name, s))
-    B = pd.DataFrame(rows, columns=['game_id', 'season', 'post', 'team', 'conf', 'ha', 'pid', 'name', 's'])
+            rows.append((gid, y, post, team, conf, ha, str(aid), name, s, wk))
+    B = pd.DataFrame(rows, columns=['game_id', 'season', 'post', 'team', 'conf', 'ha', 'pid', 'name', 's', 'week'])
     f = lambda k: pd.to_numeric(B.s.map(lambda d: (d or {}).get(k)), errors='coerce')
     ca = B.s.map(lambda d: (d or {}).get('passing.C/ATT'))
     B['att'] = pd.to_numeric(ca.map(lambda v: str(v).split('/')[-1] if v else None), errors='coerce')
@@ -27,6 +28,12 @@ def box():
     o2 = opp.merge(opp, on='game_id', suffixes=('', '_o')); o2 = o2[o2.team != o2.team_o]
     B = B.merge(o2[['game_id', 'team', 'team_o', 'conf_o']], on=['game_id', 'team'], how='left')
     return B
+
+def top_men(x, look, n=1):
+    """(Dec 23, the owner: "killing a backup should never qualify for a tag"; his yes to college's, FB-A and FB-C) each team's top man or men in each game: the most looks (catches; backs, catches and runs) in its
+    earlier games that season, among the men who touched the ball in this game (a receiver with a run and no catch was shut out: he counts); his first game goes by that game's own looks. x: one row a man a game at one position, with season, week, game_id, team, pid. → the rows that count"""
+    x = x.sort_values(['season', 'week', 'game_id'], kind='stable'); k = x.groupby(['season', 'team', 'pid'])[look].cumsum() - x[look]
+    o = x.assign(_b=k).sort_values(['_b', look], ascending=False, kind='stable'); return o[o.groupby(['game_id', 'team']).cumcount() < n].drop(columns='_b')
 
 def run(reg, log, G, T, CO, TS, P):
     B = box(); log(f'box: {len(B)} player-games, {B.game_id.nunique()} games, seasons {B.season.min()}-{B.season.max()}')

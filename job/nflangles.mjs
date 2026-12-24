@@ -203,5 +203,18 @@ export async function backfillAngles({ season, ang, log = console.log }) {
   for (let w = 1; w < ang.week; w++) { if ((ang.past || {})[w]) continue;
     try { const b = await buildAngles({ season, asOf: w, log: () => {} }); if (b.week !== w) continue;
       (ang.past = ang.past || {})[w] = { team: b.team || [], rb: (b.rb || []).filter(x => x.best), sched: b.sched || [], bf: 1 }; n++ } catch (e) { log(`angles: backfill week ${w}: ${e.message}`) } }
-  log(`angles: ${n} earlier weeks worked out (first kept week was ${first})`); return n;
+  n += await refillWeeks({ season, ang, log }); log(`angles: ${n} earlier weeks worked out (first kept week was ${first})`); return n;
 }
+
+/* weeks 11 to 15 of 2026 kept only the Monday game (see holdWeek). The owner, Dec 23, on BT-A: "Work them out again". The same picker from the games before each week, at the
+   closing lines (docs/research/nfl-refill-dec23/METHOD.md): what's saved stays, grades and all, and only what's missing is added, marked bf. Once a week (rf), never again. */
+export const REFILL = { 2026: [11, 12, 13, 14, 15] };
+export function refillWeek(saved, built) { const side = a => a.bet ? a.bet.side || a.bet.dir || "" : "", key = a => [a.k, a.gid, a.team, side(a)].join("|"), out = { ...saved, rf: 1 }; let n = 0;
+  for (const f of ["team", "sched"]) { const have = new Set((saved[f] || []).map(key)), add = (built[f] || []).filter(a => !have.has(key(a))).map(a => ({ ...a, bf: 1 })); n += add.length; out[f] = [...(saved[f] || []), ...add] }
+  { const have = new Set((saved.rb || []).map(x => x.gid + "|" + x.g)); out.rb = [...(saved.rb || []), ...(built.rb || []).filter(x => x.best && !have.has(x.gid + "|" + x.g)).map(x => ({ ...x, bf: 1 }))] }
+  return { week: out, added: n } }
+export async function refillWeeks({ season, ang, log = console.log, build = buildAngles }) { let n = 0;
+  for (const w of REFILL[season] || []) { const P = (ang.past || {})[w]; if (!P || P.rf || P.bf || w >= ang.week) continue;
+    try { const b = await build({ season, asOf: w, log: () => {} }); if (b.week !== w) continue; const R = refillWeek(P, b); ang.past[w] = R.week; n++;
+      log(`angles: week ${w} worked out again: ${b.games.length} games, ${b.team.length} team angles, ${b.sched.length} from the schedule; ${R.added} added to the ${(P.team || []).length + (P.sched || []).length} kept`) } catch (e) { log(`angles: week ${w} again: ${e.message}`) } }
+  return n }

@@ -10,7 +10,7 @@ on:
         description: "live · catchup · weekly · look · qb · views · avail · coaches · cdef · nfl · nflhistory · nfldraft · history · full"
         default: live
         type: choice
-        options: [live, colneeds, boardsum, release, cavail, look, crawl, sitemap, probe, extras, honors, catchup, weekly, qb, views, avail, coaches, cdef, dgtest, oltest, grtest, nfl, nflhistory, nfldraft, history, full, colgap, cfbholes, nflrec, cfbrec, style, punt, prefetch, nflhof, study, pbpfill, nflpick, cfbpick, thisday, nflstad, colang, fproj, recmap, awhist, nfledge, mlb]
+        options: [live, colneeds, boardsum, release, cavail, look, crawl, sitemap, probe, extras, honors, catchup, weekly, qb, views, avail, coaches, cdef, dgtest, oltest, grtest, nfl, nflhistory, nfldraft, history, full, colgap, cfbholes, nflrec, cfbrec, style, punt, prefetch, nflhof, study, pbpfill, nflpick, cfbpick, thisday, nflstad, colang, fproj, recmap, awhist, nfledge, mlb, cfbkeys]
       page:
         description: "Which version of the site runs the build: / (live) or /lab/ · /lab/?nav2 = the new header"
         default: "/"
@@ -80,13 +80,18 @@ jobs:
           node-version: 24
 
       - name: Install the headless browser
-        if: steps.mode.outputs.skip != '1' && steps.mode.outputs.mode != 'cavail' && steps.mode.outputs.mode != 'mlb'
+        if: steps.mode.outputs.skip != '1' && steps.mode.outputs.mode != 'cavail' && steps.mode.outputs.mode != 'mlb' && steps.mode.outputs.mode != 'cfbkeys'
         run: |
           npm install --no-save "playwright@>=1.0 <1.65"
           # Nov 11: the runners' Ubuntu mirror stopped resolving (apt font packages failed, the 15:07 UTC data run died here) — try 3 times, then
           # install the browser alone (it comes from Playwright's own download, not apt; only some fonts are missing then)
           ok=0; for i in 1 2 3; do if timeout 600 npx playwright install --with-deps chromium; then ok=1; break; fi; echo "::warning::browser install try $i failed"; sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 5; sudo dpkg --configure -a || true; sleep 15; done
           [ "$ok" = 1 ] || npx playwright install chromium
+
+      # college's better keys read the open play files, which are Parquet (Dec 23); the same reader, pinned, as the basketball job
+      - name: Install the Parquet reader
+        if: steps.mode.outputs.skip != '1' && (steps.mode.outputs.mode == 'cfbkeys' || steps.mode.outputs.mode == 'weekly' || steps.mode.outputs.mode == 'colang')
+        run: npm install --no-save --no-audit --no-fund hyparquet@1.31.3
 
       - name: Build and publish
         if: steps.mode.outputs.skip != '1'

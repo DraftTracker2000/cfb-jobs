@@ -26,6 +26,19 @@ const BB_SPOTS = [
   { k: "b2b-tt-under", hit: 57.9, h: [173, 126], lab: "Back-to-back" }, { k: "neu-tot-under", hit: 53.5, h: [2276, 1977], lab: "Neutral site" },
   { k: "t10-ats-dog", hit: 54.9, h: [89, 73], lab: "Top-10 big favorite" }, { k: "lo-tot-over", hit: 57.0, h: [81, 61], lab: "Low total" }];
 const ADD_DAY = "2026-11-28", NEWK = new Set(["orb-tt-over", ...BB_SPOTS.map(x => x.k)]);
+/* teams whose games keep going under (Dec 23 — the owner, 6:52 pm: "angles for one team might not be angles for another team"; docs/research/team-angles-dec23, UNDERS.md).
+   Picked before the season from the seasons before it: 57%+ under on 80+ closing totals in a spot, ahead over the last three seasons, the coach there three seasons or more before this one; not
+   between two high-majors. Walked forward 2019–20 to now: 298–213; since 2023–24, 237–146. The list is one season's: a new season has none until it's worked out again (teams4.py).
+   Counts from the day it was added (rule 17): no earlier day is filled. id: [spot, under, over before this season], the widest spot first */
+const UNDERS_ADD = "2026-12-24", UNDERS = { 2027: {
+  166: [["every", 108, 65], ["fav", 57, 30], ["road", 48, 34]], 254: [["every", 129, 91], ["conf", 59, 42]], 284: [["every", 49, 35]], 113: [["home", 88, 56], ["homefav", 49, 31]], 131: [["road", 51, 32]],
+  190: [["road", 49, 35]], 263: [["fav", 63, 40]], 307: [["fav", 68, 40]], 262: [["fav", 65, 34]], 81: [["conf", 66, 41]], 25: [["out", 58, 34]] } };
+const SPOT_WORDS = { every: "games", home: "home games", homefav: "home games as a favorite", road: "road games", fav: "games as a favorite", conf: "conference games", out: "games outside the conference" };
+/* the under in one game, or null: g = { h, a, n, c, ln: { sp, ou } } (sp: the home side's), both: two high-majors */
+export function teamUnder(g, S, both) { const T = UNDERS[S]; if (!T || both || !g.ln || g.ln.sp == null || !(+g.ln.ou > 0)) return null; let best = null;
+  for (const t of [g.h, g.a]) for (const [k, u, o] of T[t] || []) { const home = t === g.h, sp = home ? +g.ln.sp : -g.ln.sp;
+    const on = k === "every" || (k === "home" && !g.n && home) || (k === "homefav" && !g.n && home && sp < 0) || (k === "road" && !g.n && !home) || (k === "fav" && sp < 0) || (k === "conf" && !!g.c) || (k === "out" && !g.c);
+    if (on && (!best || u + o > best.u + best.o)) best = { t, o2: home ? g.a : g.h, k, u, o } } return best }
 const BB_HM = new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East"]);
 const r1 = v => v == null || !isFinite(v) ? null : Math.round(v * 10) / 10;
 const etDay = d => { try { return new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) } catch { return String(d).slice(0, 10) } };
@@ -77,6 +90,7 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
       if (RvR && g.n && fav != null && ou != null) add(SP("neu-tot-under"), { gid: g.id, team: nm(fav), opp: nm(dog), tid: fav, oid: dog, bet: { t: "tot", dir: "under", line: ou }, why: `Neutral site · ${nm(fav)} favored by ${fsp}` });
       const rf = fav === g.h ? g.hr : g.ar, rd = fav === g.h ? g.ar : g.hr;
       if (HvH && fav != null && fsp >= 15 && rf != null && rf <= 10 && rd == null) add(SP("t10-ats-dog"), { gid: g.id, team: nm(dog), opp: nm(fav), tid: fav, oid: dog, bet: { t: "ats", side: nm(dog), line: fsp }, why: `No. ${rf} ${nm(fav)} favored by ${fsp} over unranked ${nm(dog)}` });
+      { const U = day >= UNDERS_ADD ? teamUnder(g, S, HvH) : null; if (U) team.push({ k: "team-tot-under", lab: "Games that go under", hit: 58.3, h: [298, 213], gid: g.id, team: nm(U.t), opp: nm(U.o2), tid: U.t, oid: U.o2, bet: { t: "tot", dir: "under", line: ou }, why: `${nm(U.t)}'s ${SPOT_WORDS[U.k]} went under ${U.u}–${U.o} before this season` }) }
       if (HvH && ou != null && ou <= 125) add(SP("lo-tot-over"), { gid: g.id, team: nm(g.h), opp: nm(g.a), tid: g.h, oid: g.a, bet: { t: "tot", dir: "over", line: ou }, why: `A total of ${ou} between two high-majors` });
     }
     return { team, Sd } };
@@ -99,7 +113,7 @@ export async function buildCbbAngles({ getPack, putPack, log = console.log, S, n
       : a.bet.dir === "under" ? cmp(a.bet.line, pts(me)) : cmp(pts(me), a.bet.line) }
   /* never wipe the day's picks: a later run with fewer lines (or none) keeps what an earlier run found for the same day */
   /* a day already picked keeps its picks as made (rule 17); an angle added that day gets its pick alongside */
-  if (team.length && prev && prev.day === day && (prev.team || []).length) { const have = new Set(prev.team.map(a => a.k)); const add = team.filter(a => NEWK.has(a.k) && !have.has(a.k)); team.length = 0; team.push(...prev.team, ...add) }
+  if (team.length && prev && prev.day === day && (prev.team || []).length) { const have = new Set(prev.team.map(a => a.k)); const mine = new Set(prev.team.filter(a => a.k === "team-tot-under").map(a => a.gid)), add = team.filter(a => (NEWK.has(a.k) && !have.has(a.k)) || (a.k === "team-tot-under" && !mine.has(a.gid))); team.length = 0; team.push(...prev.team, ...add) }
   const keep = !team.length && prev && prev.day === day && (prev.team || []).length; if (keep) log(`angles: kept ${prev.team.length} from the earlier run for ${day}`);
   const out = { t: Date.now(), v: 1, season: S, day, games: keep ? prev.games : DG.map(g => ({ id: g.id, h: g.h, a: g.a, home: nm(g.h), away: nm(g.a), sp: g.ln.sp, ou: g.ln.ou })), team: keep ? prev.team : team, past };
   await putPack(`p${S}_cbb-angles`, out);

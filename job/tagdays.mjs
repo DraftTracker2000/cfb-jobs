@@ -5,7 +5,7 @@
        from: 1 = already on when saving began, s: the season the tag's numbers come from, z: day it ended, zw }] } } }
    Forward only: a start is never moved, a tag that comes back opens a new row, and a run with too few teams changes nothing.
    The NFL rule is the page's own (public/index.html huntDtTags and what it calls), moved here unchanged; tests/tagdays.mjs holds the two together. */
-export const NFL_TAGS = ["rb", "te", "wr", "ay", "ru", "sk"], COL_TAGS = ["qb_killer", "wr_killer", "te_killer", "rb_rec_killer", "run_stuffer", "sack_defense", "pick_defense"];
+export const NFL_TAGS = ["rb", "te", "wr", "ay", "ru", "sk"], COL_TAGS = ["qb_killer", "wr_killer", "te_killer", "rb_killer", "rb_rec_killer", "run_stuffer", "sack_defense", "pick_defense"];
 const UP = { sk: 1 }, BAR2 = 46 * .1 / 1341;
 const lg = z => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, .1208650973866179e-2, -.5395239384953e-5]; let y = z, t = z + 5.5; t -= (z + .5) * Math.log(t); let s = 1.000000000190015; for (const k of c) s += k / ++y; return -t + Math.log(2.5066282746310005 * s / z) };
 function cf(x, a, b) { const E = 3e-14, F = 1e-300, qab = a + b, qap = a + 1, qam = a - 1; let c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < F) d = F; d = 1 / d; let h = d;
@@ -34,7 +34,7 @@ export function nflTags(H, G, S) { const D = H && H.s && H.s[S] && H.s[S].dt; if
   return out }
 /* the college ones, from the findings: the page's colDefRows (this season's row, or last season's while there's none) */
 export function colTags(F, S) { const D = F && F.defense; if (!D) return null; const out = {}; let seen = 0;
-  for (const k of COL_TAGS) { const d = D[k]; if (!d || !d.t) continue; out[k] = {}; const live = !!(d.family && d.family.passes), on = r => !!(r && live && r[6] && r[4] === 1);
+  for (const k of COL_TAGS) { const d = D[k]; if (!d || !d.t || k === "rb_rec_killer") continue;   /* backs' catches is a rank only (Dec 23) */ out[k] = {}; const live = !!(d.family && d.family.passes), on = r => !!(r && live && r[6] && r[4] === 1);
     for (const t in d.t) { const a = d.t[t].find(r => r[0] === S), b = d.t[t].find(r => r[0] === S - 1); if (a || b) seen++; const x = on(a) ? a : !a && on(b) ? b : null; if (x) out[k][t] = { v: x[1], n: x[3], r: null, s: x[0] } } }
   return seen >= 100 ? out : null }
 /* yesterday's file and who has each tag now → the new file. A tag's numbers can come from last season early on: moving to this season's keeps the same start */

@@ -76,7 +76,25 @@ export function repairByRecord(C, R, names, played) {
 export const HAND_SPLIT = {
   "2024|162": { who: "3032666", sp: [[null, 10], ["3032666", 999]], n: "Brandon Chambers and Vernon Hamilton" },   /* McNeese: Will Wade served a 10-game suspension, then went 22–2 (the school) */
   "2026|2": { who: "69174", sp: [["69174", 17], [null, 999]], n: "Jon Jordan" },   /* Air Force: Joe Scott was 3–14 when he was put on leave, Jan 17; Joe Crispin was hired after the season */
-  "2025|271": { who: "6454", sp: [[null, 999]], n: "Ben Fletcher" } };   /* South Florida: Amir Abdur-Rahim died Oct 24, 2024, before the first game */
+  "2025|271": { who: "6454", sp: [[null, 999]], n: "Ben Fletcher" },   /* South Florida: Amir Abdur-Rahim died Oct 24, 2024, before the first game */
+  /* Dec 23, the Portals Checker: every coach's seasons held to his own record; names, records and a source for each in docs/audits/portal-checker-2026-12-23/cbb-coaches.json.
+     who null: the man listed never coached that season, so nobody's page gets it */
+  "2016|286": { who: "71277", sp: [["71277", 7], ["4196903", 9], ["71277", 999]] },   /* Syracuse: Boeheim 19-9 with the Final Four run, Hopkins 4-5: Dec 5 to Jan 5, games 8 to 16 */
+  "2016|322": { who: "2557400", sp: [["2557400", 16], ["3960392", 999]] },   /* UNLV: Dave Rice 9-7, Todd Simon 9-8 */
+  "2025|338": { who: "15769", sp: [["15769", 33], [null, 999]], n: "Mike Nardi" },   /* Villanova: Neptune 19-14, Mike Nardi 2-1 (the Crown) */
+  "2022|87": { who: "2557411", sp: [["2557411", 32], [null, 999]], n: "Al Pinkins" },   /* Florida: White 19-13, Al Pinkins 1-1 (the NIT) */
+  "2022|136": { who: "3032666", sp: [["3032666", 33], [null, 999]], n: "Kevin Nickelberry" },   /* LSU: Wade 22-11, Kevin Nickelberry 0-1 (the NCAA) */
+  "2018|274": { who: null, sp: [[null, 999]], n: "Morris Scott" },   /* Southern: Morris Scott 15-18 */
+  "2020|123": { who: null, sp: [[null, 999]], n: "Tra Arnold" },   /* Iona: Tra Arnold 12-17 (Cluess was ill all season) */
+  "2021|110": { who: null, sp: [[null, 999]], n: "Mike Farrelly" },   /* Hofstra: Mike Farrelly 13-10 (Mihalich was on medical leave) */
+  "2014|46": { who: null, sp: [[null, 999]], n: "Doug Wojcik" },   /* Charleston: Doug Wojcik 14-18 (Grant was hired in September 2014) */
+  "2025|249": { who: null, sp: [[null, 999]], n: "Michael Czepil" },   /* Sacramento State: Michael Czepil 7-25 */
+  "2025|50": { who: null, sp: [[null, 999]], n: "Scott Spinelli" },   /* Chicago State: Scott Spinelli 4-28 as the team; he was let go Mar 7, 2025 */
+  "2026|36": { who: null, sp: [[null, 999]], n: "Mike Scott" },   /* Cal State Bakersfield: Mike Scott 8-24 (interim) */
+  "2026|41": { who: null, sp: [[null, 999]], n: "John Andrzejek" },   /* Campbell: John Andrzejek 16-18 */
+  "2026|356": { who: "41361", sp: [["41361", 999]] },   /* Wofford: Kevin Giltner 19-13 */
+  "2026|341": { who: "52133", sp: [["52133", 999]] }   /* Wagner: Dwan McMillan 14-17 */
+};
 /* coaches from before our seasons who keep a page with their own career (Dec 15 — the owner, on Bobby Knight; data audit #29): ESPN's staff list had filed other men's
    seasons under them. job/cbb-legends.json. past: 1 = no seasons of ours; anyone who does have a season of ours is left alone */
 export function addPast(coaches, L) { let n = 0; for (const [cid, x] of Object.entries((L && L.c) || {})) { if (coaches[cid]) continue; coaches[cid] = { nm: x.nm, seasons: {}, tot: { seasons: 0, w: 0, l: 0, nw: 0, nl: 0, aw: 0, al: 0, net: null }, wiki: x.wiki, past: 1 }; n++ } return n }
@@ -158,8 +176,8 @@ export function coachRecords({ C, seasons, lines, adj, S, split, rankAt }) {
     for (const r of rows) if (r[4] != null && r[5] != null) for (const t of [r[2], r[3]]) if (split[y + "|" + t]) played[y + "|" + t] = (played[y + "|" + t] || 0) + 1;
     /* pass 1: who coached each side of each game (a split season hands its games out in date order) */
     const who = rows.map(r => ["h", "a"].map(side => {
-      const tid = side === "h" ? r[2] : r[3]; let cid = map[tid]; if (!cid) return null;
-      const sp = split[y + "|" + tid]; if (sp && r[4] != null && r[5] != null) { const i = seen[tid] = (seen[tid] || 0) + 1; let acc = 0; cid = null; for (const [c, n] of sp) { acc += n; if (i <= acc) { cid = c; break } }
+      const tid = side === "h" ? r[2] : r[3], sp = split[y + "|" + tid]; let cid = map[tid]; if (!cid && !sp) return null;
+       if (sp && r[4] != null && r[5] != null) { const i = seen[tid] = (seen[tid] || 0) + 1; let acc = 0; cid = null; for (const [c, n] of sp) { acc += n; if (i <= acc) { cid = c; break } }
         /* games of an interim we have no record for (Oct 13 — the owner: "putting an asterisk on those seasons and calling out the interim in the
            pop-up"): kept per team-season with the coach(es) around them; the name comes from Wikipedia (interimNames) */
         if (!cid) { const my = side === "h" ? r[4] : r[5], th = side === "h" ? r[5] : r[4], I = itm[y + "|" + tid] = itm[y + "|" + tid] || { w: 0, l: 0, by: sp.map(([c]) => c).filter(Boolean), first: null };

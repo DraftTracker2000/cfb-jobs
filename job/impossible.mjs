@@ -73,8 +73,8 @@ export const LINES = [
 
   /* ── football, college and pro (the Data Fixer) ── */
   { pack: /_nfl-logs-\d{4}$/, rows: table("p", "cols", ["week", "opp"]), cant: FB },
-  /* 2003–08 have no targets (0 = not known: 21,498 games), nor do the three games of 1999 and 2000 the play-by-play is missing (41); every season since 2009 has them all */
-  { pack: /_nfl-logs-(2009|20[1-9]\d)$/, rows: table("p", "cols", ["week", "opp"]), cant: [more("rec", "tgt")] }, { pack: /_nfl-logs-(1999|200[0-2])$/, rows: table("p", "cols", ["week", "opp"]), cant: [["rec > tgt", ["rec", "tgt"], g => g("tgt") > 0 && g("rec") > g("tgt"), []]] },
+  /* the three games of 1999 and 2000 the play-by-play is missing have no targets (41 lines); every season since 2003 has them all (2003–08 since Dec 23, job/nfltargets.mjs) */
+  { pack: /_nfl-logs-(200[3-9]|20[1-9]\d)$/, rows: table("p", "cols", ["week", "opp"]), cant: [more("rec", "tgt")] }, { pack: /_nfl-logs-(1999|200[0-2])$/, rows: table("p", "cols", ["week", "opp"]), cant: [["rec > tgt", ["rec", "tgt"], g => g("tgt") > 0 && g("rec") > g("tgt"), []]] },
   { pack: /_nfl-def-\d{4}$/, rows: table("p", "cols", ["week", "opp"]), cant: [most("sk", 9), most("int", 6), ...below0(["solo", "ast", "tfl", "sk", "qbh", "int", "pd", "ff", "td", "fr"])] },
   { pack: /_nfl-kick(-now)?$/, rows: at(["s", "*", "K", "*"], o => o.kCols, ["name"]), cant: KICK }, { pack: /_nfl-kick(-now)?$/, rows: at(["s", "*", "P", "*"], o => o.pCols, ["name"]), cant: PUNT },
   { pack: /_nfl-d?players$/, rows: at(["p", "*"], o => o.cols, ["name"]), cant: [more("rookie", "last"), most("pick", 500), most("ht", 85), most("wt", 500), ["drafted before he was 18", ["born", "draftYear"], g => !!g("born") && num(g, "draftYear") && g("draftYear") - +String(g("born")).slice(0, 4) < 18, []]] },

@@ -250,7 +250,7 @@ const pctOf = x => x == null ? x : (x < 1 ? 100 * x : x);
    it changes nothing the second time, and never a player ESPN has fewer games for. The rates (usage, ratings) stay the source's; win shares grow
    with the minutes. D = { cols, s: { season: { "espnId|teamId": [...] } } }. Returns how many lines it filled. */
 export function espnTotals(stats, D) { let n = 0; const C = D.cols, ig = C.indexOf("g"), im = C.indexOf("min"), r10 = v => v == null ? v : Math.round(v * 10) / 10;
-  for (const [y, M] of Object.entries(D.s || {})) for (const r of stats[y] || []) { const e = M[r.sid + "|" + r.tm]; if (!e || !(e[ig] > r.g)) continue;
+  for (const [y, M] of Object.entries(D.s || {})) for (const r of stats[y] || []) { const e = M[r.sid + "|" + r.tm]; if (!e || !(e[ig] > r.g || (e[ig] === r.g && e[im] >= r.min + 10))) continue;   /* the same games and ten more minutes: the source counts a game for him and leaves out what he did in it (Hampton and Jackson State, Dec 18 2025; BK-11) */
     const k = r.min > 0 ? e[im] / r.min : 1; for (const w of ["ws", "wso", "wsd"]) if (r[w] != null) r[w] = r10(r[w] * k);
     C.forEach((c, i) => { r[c] = e[i] }); n++ }
   return n }
@@ -375,6 +375,9 @@ export async function main() {
     for (let y = add ? add - 1 : HFROM - 1; y < S; y++) { const rc = await cb("/recruiting/players", { year: y }); H.rec[y] = rc.map(r => [normName(r.name), (r.committedTo || {}).id || null, r.rating, r.stars, r.ranking, r.heightInches, r.athleteId || null, r.position || null]) }
     H.recPos = 1; await putPack("p2000_cbb-hist", H);
   }
+  /* last season's lines once more in the new season (Dec 23, BK-4): the source keeps correcting them after they're put away. A short answer changes nothing */
+  if (inSeason && H.late !== S - 1 && (H.stats[S - 1] || []).length) try { const now = (await cb("/stats/player/season", { season: S - 1 })).filter(r => r.minutes > 0).map(trimRow), was = Object.fromEntries(H.stats[S - 1].map(r => [r.id + "|" + r.tm, r]));
+    if (now.length >= .98 * H.stats[S - 1].length) { const mv = now.filter(r => { const o = was[r.id + "|" + r.tm]; return o && ["g", "pts", "reb", "ast", "stl", "blk", "tov"].some(k => o[k] !== r[k]) }).length; H.stats[S - 1] = now; H.late = S - 1; await putPack("p2000_cbb-hist", H); log(`history cache: ${S - 1}'s lines read again: ${mv} of ${now.length} players changed`) } else log(`history cache: ${S - 1} came back short (${now.length}), kept`) } catch (e) { log("last season again: " + e.message) }
   /* Dec 15: the games the source left out, from ESPN's season totals (espnTotals above); the cache is stored filled, so this writes once */
   try { const { readFileSync } = await import("node:fs"); const n = espnTotals(H.stats, JSON.parse(readFileSync(new URL("./cbb-espn-totals.json", import.meta.url), "utf8")));
     if (n) { await putPack("p2000_cbb-hist", H); log(`history cache: ${n} season lines filled from ESPN's totals`) } } catch (e) { log("espn totals: " + e.message) }

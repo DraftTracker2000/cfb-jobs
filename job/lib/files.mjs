@@ -1,5 +1,6 @@
 /* Helpers the data job shares with the site: reading CSV, the trimmed public data files (nflverse, the pro-day lists) and the
    Sleeper player trim. Copied from the site by tools/sync-jobs.mjs — edit them there. */
+import { NFL_TGT } from "./nfl-targets.mjs";
 const SLP_POS = new Set(["QB", "RB", "WR", "TE", "FB", "HB"]);
 const SLP_KEEP = ["full_name", "position", "team", "college", "birth_date", "years_exp",
   "number", "status", "height", "weight"];
@@ -82,7 +83,10 @@ export async function trimmedFile(kind, q, fetchFn = fetch) {
   const rows = csvRows(await r.text());
   const H = rows[0], ix = F.keep.map(k => H.indexOf(k)), ip = H.indexOf(F.pos);
   const out = [F.keep.join(",")];
+  /* 2003–2008: the source's season file has no targets; ours, from the plays (Dec 23, src/nfl-targets.js). The day it has them itself, its own stay */
+  const TG = kind === "stats" && NFL_TGT[q.season], iT = H.indexOf("targets"), iG = H.indexOf("games"), iP = H.indexOf("player_id"), fill = TG && iT >= 0 && iP >= 0 && rows.slice(1).reduce((a, r) => a + (+r[iT] || 0), 0) < 5000;
   for (let n = 1; n < rows.length; n++) { const a = rows[n];
+    if (fill) { const x = TG[String(a[iP] || "").slice(3)]; if (x) { a[iT] = String(Array.isArray(x) ? x[0] : x); if (Array.isArray(x) && iG >= 0) a[iG] = String((+a[iG] || 0) + x[1]) } }
     if (!F.allPos && !SKILL.has(String(a[ip] || "").toUpperCase())) continue;
     if (F.min) { const o = {}; F.keep.forEach((k, j) => o[k] = ix[j] < 0 ? "" : a[ix[j]]); if (!F.min(o)) continue }
     out.push(ix.map(j => esc(j < 0 ? "" : (a[j] || ""))).join(",")) }

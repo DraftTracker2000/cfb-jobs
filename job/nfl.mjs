@@ -346,7 +346,7 @@ export async function logs(S, log) {
   });
   await gapGames(S, out, D, log);
   if (S >= 2003 && S <= 2018) { const F = await lineFix(), x = fixLines(F, S, out, D), y = fixLines({ o: F.o }, S, DO, {}); log(`nfl: the league's corrected numbers ${S}: ${x.o + y.o} of offense, ${x.d} of sacks${x.off ? ` · ${x.off} the source has changed since` : ""}${x.gone - y.o > 0 ? ` · ${x.gone - y.o} with no line` : ""}`) }
-  if (S >= TGT_FROM && S <= TGT_TO) { const t = LOG_COLS.indexOf("tgt"), r = LOG_COLS.indexOf("rec"); for (const T of [out, DO]) for (const id in T) for (const x of T[id]) if (x[r] > x[t]) x[t] = x[r] }   /* a catch the league gave him later, or one on a lateral, was thrown to him too (8 lines) */
+  if (S >= 2003 && S <= 2018) { const t = LOG_COLS.indexOf("tgt"), r = LOG_COLS.indexOf("rec"); for (const T of [out, DO]) for (const id in T) for (const x of T[id]) if (x[r] > x[t]) x[t] = x[r] }   /* a catch the league gave him later, or one on a lateral, was thrown to him too (8 lines) */
   /* snaps from Sleeper, regular season (2020 on) */
   const SN = await sleeperSnaps(S, log); if (SN) for (const id in out) { const m = SN[id]; if (!m) continue; for (const row of out[id]) { if (row[1] !== "R") continue; const x = m[row[0]]; if (x) { row[23] = x[0]; row[24] = x[1] } } }
   /* Nov 5 (5:27 pm on the clubs, #73: "some players just do 0's. unfortunate we don't have snap counts" · 5:31 pm: "sleeper. no scraping.

@@ -1,0 +1,6 @@
+live check nfl: Green Bay Packers at Chicago Bears (401873141), 50 minutes from 2:32:22 PM ET
+  computer · down: 2:59:17 PM to 3:00:09 PM (52 s) card [2,0,6], ESPN [3,3,3]
+  computer · down: 3:00:19 PM to 3:00:51 PM (32 s) card [3,0,3], ESPN [4,1,1]
+  phone · down: 2:59:16 PM to 3:00:09 PM (52 s) card [2,0,6], ESPN [3,3,3]
+  phone · down: 3:00:19 PM to 3:00:51 PM (32 s) card [3,0,3], ESPN [4,1,1]
+live check nfl · Green Bay Packers at Chicago Bears · 196 ESPN reads, 129 plays · 4 to look at · a play is on the card 52 s after it happens (middle of 43; 36 to 66)

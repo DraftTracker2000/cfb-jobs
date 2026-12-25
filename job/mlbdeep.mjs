@@ -88,7 +88,8 @@ export function buildDeep(REPO, { from = 1895, to = 2100, tables = null, log = (
           const seq = (c[5] || "").replace(/[^A-Z]/g, ""), D = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cnt ? 1 : 0]; cv.pa++; if (cnt) cv.count++;
           if (seq) { let first = ""; for (const x of seq) { if (x === "N") continue; first ||= x; D[0]++; if (x === "S" || x === "M" || x === "Q") { D[1]++; D[2]++ } else if ("FLORT".includes(x)) { D[1]++; D[4]++ } else if (x === "X" || x === "Y") D[1]++; else if (x === "C") D[3]++ } if (D[0]) { D[6] = 1; cv.pitches++; if ("SMQTFLORXY".includes(first)) D[5] = 1 } }
           const bip = !(r === "K" || r === "W" || r === "IW" || r === "HP" || r === "C");
-          if (bip) { D[12] = 1; cv.inplay++; const t = p.ty === "B" ? 0 : TY[p.ty]; if (t !== undefined) { D[7 + t] = 1; D[11] = 1; cv.typed++ } const z = spotOf(p.loc);
+          if (bip) { D[12] = 1; cv.inplay++; const t = TY[p.ty === "B" ? p.bt : p.ty];   /* a popped-up bunt isn't a grounder (the Baseball Checker, Dec 25) */
+            if (t !== undefined) { D[7 + t] = 1; D[11] = 1; cv.typed++ } const z = spotOf(p.loc);
             if (z >= 0) { D[13] = 1; cv.spotted++; if (sideIx >= 0) { const lane = z % 5, k = lane === 2 ? 15 : (lane < 2) === (sideIx === 1) ? 14 : 16; D[k] = 1 } const hr = r === "HR" ? 1 : 0, hit = v[2] && !hr ? 1 : 0, add = (R, sh) => { if (sh < 0) return; const o = (sh * ZONE + z) * 3; if (hr) R[o + 2]++; else { R[o]++; R[o + 1] += hit } }, ts = t === 0 ? 2 : t === 2 ? 3 : t === 1 || t === 3 ? 4 : -1; add(hb.z, hand === "L" ? 0 : hand === "R" ? 1 : -1); add(hb.z, ts); if (hp) { add(hp.z, sideIx); add(hp.z, ts) } if (sideIx >= 0) add(LZ[sideIx], 0) } }
           for (let i = 0; i < ND; i++) if (D[i]) { hb.d[i] += D[i]; if (hp) hp.d[i] += D[i] }
           counts.pa++; s.st = a.ns; s.o += a.outs; s.sc[hf] += a.runs } } fin() }

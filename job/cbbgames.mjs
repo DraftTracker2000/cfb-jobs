@@ -162,7 +162,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   }
   /* the scores our source has wrong, and the games it lacks (job/cbbfix.mjs): put on every run, saved once when anything changes */
   try { const { readFileSync } = await import("node:fs"), F = JSON.parse(readFileSync(new URL("./cbb-results-fix.json", import.meta.url), "utf8")), sid = Object.fromEntries((teamList || []).filter(t => t.sourceId).map(t => [String(t.sourceId), t.id])), n = resultsFix(GH, F, x => sid[String(x)]);
-    if (n.fix + n.open + n.add + n.drop) { GH.fixAt = Date.now(); await putPack("p2000_cbb-ghist", GH) } log(`past results put right: ${n.fix} scores, ${n.open} unknown, ${n.add} games added, ${n.drop} copies out`) } catch (e) { log("past results: " + e.message) }
+    if (n.fix + n.open + n.add + n.drop + n.nu) { GH.fixAt = Date.now(); await putPack("p2000_cbb-ghist", GH) } log(`past results put right: ${n.fix} scores, ${n.open} unknown, ${n.add} games added, ${n.drop} copies out, ${n.nu} neutral marks`) } catch (e) { log("past results: " + e.message) }
   /* ---- this season (and next season's schedule) ---- */
   const LINES = {}, TV = {};
   /* a finished season's lines and TV don't change: the off-season re-uses them from the last games pack */

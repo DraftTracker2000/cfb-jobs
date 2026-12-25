@@ -23,3 +23,10 @@ export function tagPack(A, lg, Y, now = Date.now()) { const T = {}, B = {}, nfl 
   const of = Object.values(T).filter(x => x.g >= min).length, r = x => x && x[1] ? x[0] / x[1] : null;
   for (const k of K) { const L = Object.entries(T).filter(([, x]) => x.g >= min && r(x[k]) != null).map(([t, x]) => [t, r(x[k])]); for (const [t, v] of L) T[t][k][2] = 1 + L.filter(z => k === "go" ? z[1] > v : z[1] < v).length }
   return { v: 1, s: Y, at: now, min, top: nfl ? 5 : Math.max(1, Math.round(of * .15)), of, lg: B, t: T } }
+/* Tag watch (Dec 24, 2026 — his pick, "Only in Add a card"; docs/plans/tag-watch): who earned a tag in the last finished week and who lost one, worked out from the season's own games, so nothing has to be remembered from
+   run to run. A: tagAdd's games (an NFL game's id says its week); sched: the games list's rows. → { wk, up: [[team, tag, its place the week before (null under six games), its place now]], dn } or null */
+export function weekDone(sched, Y) { const L = (sched || []).filter(g => +g[1] === +Y && g[2] === "REG"), open = L.filter(g => g[7] == null || g[9] == null).map(g => +g[3]), all = L.map(g => +g[3]); return all.length ? (open.length ? Math.min(...open) - 1 : Math.max(...all)) : 0 }
+export function tagWeek(A, Y, wk) { if (!(wk > 1)) return null; const at = w => tagPack(Object.fromEntries(Object.entries(A).filter(([k]) => +k.split("_")[1] <= w)), "nfl", Y), P = at(wk - 1), N = at(wk), pl = (X, t, k) => { const x = X.t[t]; return x && x.g >= X.min && x[k] && x[k][1] && x[k][2] || null }, up = [], dn = [];
+  if (!Object.values(N.t).some(x => x.g >= N.min)) return null;
+  for (const t in N.t) for (const k of ["sk", "go", "rz"]) { const a = pl(P, t, k), b = pl(N, t, k), h = x => x && x <= N.top; if (!h(a) && h(b)) up.push([t, k, a, b]); else if (h(a) && !h(b)) dn.push([t, k, a, b]) }
+  const by = i => (x, y) => x[i] - y[i] || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0); return { wk, up: up.sort(by(3)), dn: dn.sort(by(2)) } }

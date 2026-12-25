@@ -29,6 +29,14 @@ export const CUP_FINAL_DAYS = new Set(["2023-12-09", "2024-12-17", "2025-12-16",
 export function cupFinalIds(G4) { const T = {}, byD = {}, gm = {}; for (const [t, g, d, ty] of G4) { if (+ty !== 2) continue; (T[t] = T[t] || new Set()).add(g); (byD[d] = byD[d] || new Set()).add(g); (gm[g] = gm[g] || { d, t: new Set() }).t.add(t) }
   const out = new Set(); for (const [g, x] of Object.entries(gm)) { const tt = [...x.t]; if (tt.length === 2 && /-12-/.test(x.d) && byD[x.d].size === 1 && (CUP_FINAL_DAYS.has(x.d) || tt.every(t => T[t].size === 83))) out.add(g) } return out }
 const cupOfRows = rows => cupFinalIds(rows.map(r => [r.team_abbreviation, r.game_id, String(r.game_date || "").slice(0, 10), r.season_type]));
+/* a season's finished games from the schedule file (Dec 24): [[night, home, away, home points, away points]], regular season only, and the Cup final by itself. The play-by-play they were taken from
+   drops a late basket now and then (Minnesota–New York, Nov 19, 2026: 97–102, really 99–102), missed a game (Chicago–Clippers, Jan 20, 2026) and doesn't know the Cup final. null when the file isn't whole */
+export const nightOf = g => g.game_date || (Number.isFinite(Date.parse(g.date)) ? new Date(g.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "");
+export function schedSeries(rows, isTeam = () => true) { const CF = cupFinalIds((rows || []).flatMap(g => [g.home_abbreviation, g.away_abbreviation].map(t => [t, g.id, nightOf(g), g.season_type]))), series = [], cup = [];
+  for (const g of rows || []) { if (+g.season_type !== 2 || !/true/i.test(g.status_type_completed) || !isTeam(g.home_abbreviation) || !isTeam(g.away_abbreviation) || !(+g.home_score > 0) || !(+g.away_score > 0)) continue; (CF.has(String(g.id)) ? cup : series).push([nightOf(g).slice(0, 10), g.home_abbreviation, g.away_abbreviation, +g.home_score, +g.away_score]) }
+  series.sort((x, y) => x[0].localeCompare(y[0])); return series.length ? { series, cup } : null }
+/* the play-by-play's games when there's no schedule: never the Cup final */
+export const pbpSeries = L => { const n = {}; for (const g of L || []) n[g[0]] = (n[g[0]] || 0) + 1; const isCup = g => CUP_FINAL_DAYS.has(g[0]) && n[g[0]] === 1; return { series: (L || []).filter(g => !isCup(g)), cup: (L || []).filter(isCup) } };
 /* what a player is known for (Dec 23, 2026 — his yes to DF-G): this regular season's totals for the page to rank (bbKnown in public/cbb/index.html), the Cup final and All-Star games left out.
    { g: { team: games }, p: { id: [team now, G | F | C, minutes, shots, threes, free throws, offensive rebounds, assists, steals, blocks, turnovers, fouls] } } */
 const KT_COLS = ["minutes", "field_goals_attempted", "three_point_field_goals_attempted", "free_throws_attempted", "offensive_rebounds", "assists", "steals", "blocks", "turnovers", "fouls"];
@@ -341,7 +349,7 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   /* Oct 26 (the owner: "we also havent done how we will handle the nba cup"): the NBA Cup final is on the regular-season schedule but doesn't count
      in the standings — it's marked 2 in the playoffs column (the page's season sim and standings skip anything non-zero there) */
   /* the night it was played, not the UTC date (Dec 16: an 8 pm ET final is the next day in UTC, so the final was never found by its date) */
-  const SR = rowsOf(sched), nightOf = g => g.game_date || (Number.isFinite(Date.parse(g.date)) ? new Date(g.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : ""), CUPF = cupFinalIds(SR.flatMap(g => [g.home_abbreviation, g.away_abbreviation].map(t => [t, g.id, nightOf(g), g.season_type])));
+  const SR = rowsOf(sched), CUPF = cupFinalIds(SR.flatMap(g => [g.home_abbreviation, g.away_abbreviation].map(t => [t, g.id, nightOf(g), g.season_type])));
   const games = []; for (const g of SR) { const st = +g.season_type; if (st !== 2 && st !== 3 && st !== 5) continue;   /* 5 = play-in (Oct 21 audit) */ const h = g.home_abbreviation, a = g.away_abbreviation; if (!T[h] || !T[a]) continue;
     let pk = nbaPick({ net: T[h].pnet }, { net: T[a].pnet }, /true/i.test(g.neutral_site));
     if (Date.parse(g.date) <= now && LOCK[+g.id]) { pk = { p: LOCK[+g.id][0], m: LOCK[+g.id][1] }; locked++ }
@@ -354,7 +362,9 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   const cur = await nbaPbpSeason(curNba, log).catch(e => (log("nba pbp: " + e.message), null));
   const Z = cur && cur.games >= 150 ? cur : last, zSeason = Z === cur ? curNba : curNba - 1;
   if (Z) for (const [ab, X] of Object.entries(T)) { const z = Z.teams[ab]; if (z) { X.zo = z.o; X.zd = z.d; X.close = z.cl } }   /* "close": last season's close games ("cl" is this season's losses — Oct 22 audit) */
-  const series = [...(last ? last.series.map(g => [curNba - 1, ...g]) : []), ...(cur ? cur.series.map(g => [curNba, ...g]) : [])];
+  /* the season series: the schedule's finals (Dec 24). Last season's are read once and kept with its play-by-play */
+  if (last && !last.sch) { const L = schedSeries(rowsOf(await getCsv(REL("espn_nba_schedules", `nba_schedule_${curNba - 1}.csv`)).catch(() => null) || ""), t => !!T[t]); if (L && L.series.length === 1230) { last.sch = L; if (putPack) await putPack(`p2000_cbb-nbapbp${curNba - 1}`, last) } else log(`nba series ${curNba - 1}: ${L ? L.series.length : 0} games in the schedule, not 1,230: the play-by-play's for now`) }
+  const sl = last ? last.sch || pbpSeries(last.series) : null, sc = schedSeries(SR, t => !!T[t]) || (cur ? pbpSeries(cur.series) : null), tag = k => [...(sl ? sl[k].map(g => [curNba - 1, ...g]) : []), ...(sc ? sc[k].map(g => [curNba, ...g]) : [])], series = tag("series"), cupf = tag("cup");
   /* players' zones, assists and clutch lines from the same season as the team zones (20+ shots, or any clutch shot) */
   const pz = {}; if (Z && Z.players) for (const [id, P] of Object.entries(Z.players)) { const n = P.z.reduce((a, z) => a + z[1], 0); if (n >= 20 || P.cl[2] + P.cl[4] > 0 || (P.dz && P.dz.reduce((a, z) => a + z[1], 0) >= 300)) pz[id] = P }
   /* game logs (this season once it has games, else last season): [date, team, opp, home 1/0, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta, +/-, started] */
@@ -414,7 +424,7 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
       for (const x of L) { const k = PN[x.defaultPositionId]; if (k) p5[String(x.id)] = k } log(`nba positions (ESPN fantasy ${yy}): ${Object.keys(p5).length}`); break } catch (e) { log("nba positions: " + e.message) } }
   for (const [id, X] of Object.entries(allp)) if (p5[id]) X.p5 = p5[id];
   const leg = nbaLegacyRows(allp);
-  await putPack(`p${S}_cbb-nbagames`, { ...(KT ? { kt: KT } : {}), leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, seriesCols: ["season", "date", "home", "away", "hs", "as"], wcb: (cur && cur.lp) || null, wcbCols: ["home 1 / away 0 had the ball at the end", "home lead just before"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
+  await putPack(`p${S}_cbb-nbagames`, { ...(KT ? { kt: KT } : {}), leg, legCols: ["rank", "score", "car", "peak", "po", "g", "n", "first"], season: curNba, zSeason: Z ? zSeason : null, zAvg: Z ? Z.avg : null, pz, allp, p5, series, cupf, seriesCols: ["season", "date", "home", "away", "hs", "as"], wcb: (cur && cur.lp) || null, wcbCols: ["home 1 / away 0 had the ball at the end", "home lead just before"], teams: T, games, cols: ["id", "date", "home", "away", "hs", "as", "state", "tv", "pHome", "ourMargin", "playoffs"], rosCols: ["espnId", "name", "pos", "ht", "exp", "collegeCbbdId", "ppgLast", "outcome", "gamesLast"] });
   log(`nba games: ${games.length} games, ${Object.keys(T).length} teams`);
   return true;
 }

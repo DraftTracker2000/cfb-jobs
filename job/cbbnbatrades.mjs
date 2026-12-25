@@ -91,8 +91,10 @@ export const NBA_FR = { "Atlanta Hawks": "ATL", "St. Louis Hawks": "ATL", "Bosto
   "New York Knicks": "NY", "Oklahoma City Thunder": "OKC", "Seattle SuperSonics": "OKC", "Orlando Magic": "ORL", "Philadelphia 76ers": "PHI", "Syracuse Nationals": "PHI", "Phoenix Suns": "PHX", "Portland Trail Blazers": "POR",
   "Sacramento Kings": "SAC", "Kansas City Kings": "SAC", "Kansas City-Omaha Kings": "SAC", "Kansas City–Omaha Kings": "SAC", "Cincinnati Royals": "SAC", "Rochester Royals": "SAC", "San Antonio Spurs": "SA", "Toronto Raptors": "TOR",
   "Utah Jazz": "UTAH", "New Orleans Jazz": "UTAH", "Washington Wizards": "WSH", "Washington Bullets": "WSH", "Capital Bullets": "WSH", "Baltimore Bullets": "WSH", "Chicago Zephyrs": "WSH", "Chicago Packers": "WSH" };
-export function parseNbaCareer(w, nowStart) {
-  const k = String(w).search(/\{\{\s*Infobox basketball/i); if (k < 0) return null; const box = w.slice(k, k + 12000), P = {};
+/* (Dec 24) a page can put a stop's years and its team on one line ("| years1 = 2002–2006 | team1 = [[Philadelphia 76ers]]"): John Salmons, Brad Miller, Reggie Evans, T. J. Ford and Raja Bell's Phoenix weren't read. Each on its own line first */
+export const oneALine = w => String(w).replace(/([^\n\s])[ \t]*\|[ \t]*((?:years|team)\d+)[ \t]*=/g, "$1\n| $2 =");
+export function parseNbaCareer(w0, nowStart) {
+  const w = oneALine(w0), k = w.search(/\{\{\s*Infobox basketball/i); if (k < 0) return null; const box = w.slice(k, k + 12000), P = {};
   for (const m of box.matchAll(/\n\s*\|\s*(years|team)(\d+)\s*=\s*([^\n]*)/g)) (P[m[2]] = P[m[2]] || {})[m[1]] = m[3];
   const out = [];
   for (const i of Object.keys(P).sort((a, b) => a - b)) { const { years, team } = P[i]; if (!years || !team) continue;
@@ -119,7 +121,7 @@ const AW_KIND = [[/Conference Finals|NBA Cup|In-Season Tournament/i, null], [/Fi
 export function nbaAwards(w) { const k = String(w).search(/\n\s*\|\s*highlights\s*=/); if (k < 0) return []; const rest = w.slice(k + 1), e = rest.search(/\n\s*\|\s*[a-z_]+\s*=|\n\}\}/), out = [];
   /* footnotes and refs out (Russell's titles line carries a footnote citing the FIBA Hall of Fame), and nothing from his coaching years */
   let h = (e < 0 ? rest : rest.slice(0, e)).replace(/^\s*\|\s*highlights\s*=\s*/, "\n").replace(/<ref[^>]*\/>/g, "").replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, "").replace(/\{\{\s*efn[^{}]*\}\}/gi, "");
-  const co = h.search(/'''\s*As (?:head )?coach/i); if (co > 0) h = h.slice(0, co);
+  const co = h.search(/(?:'''|\n\s*;)\s*As (?:an? )?(?:head |assistant )?(?:coach|executive)/i); if (co > 0) h = h.slice(0, co);
   /* Oct 25: link targets dropped first ("[[1951–52 NBA season|1952]]" is 1952), every line has to say NBA (other leagues' Finals MVPs
      were counting), the All-Star Game MVP and conference-finals MVP aren't the MVP or Finals MVP, and the Hall of Fame is its own field */
   if (/\n\s*\|\s*HOF_player\s*=\s*[^\s|}]/i.test(w)) out.push(["hof", 0]);
@@ -201,7 +203,7 @@ export async function fixMinorAwards({ getPack, putPack, log = console.log, forc
   C.mlv = 1; await putPack("p2000_cbb-nbacareers", C); log(`minor-league awards: ${sus.length} players read again, ${fixed} changed · ${out.join(" · ")}`) }
 /* where a player came from (Oct 26 — the owner: "we have draft data … don't we know where players like luka came from"): the infobox's high
    school, college, the clubs he played for before his first NBA season, nationality and draft line */
-export function nbaOrigin(w) { const f = k => { const m = w.match(new RegExp(`\\n[ \\t]*\\|[ \\t]*${k}[ \\t]*=[ \\t]*([^\\n]*)`, "i")); return m ? m[1].replace(/<ref[^>]*\/>|<ref[^>]*>.*?<\/ref>/g, "").replace(/\{\{[^{}]*\}\}/g, "").replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/<br\s*\/?>/g, ", ").replace(/''+/g, "").replace(/\s+/g, " ").trim() : "" };
+export function nbaOrigin(w0) { const w = oneALine(w0), f = k => { const m = w.match(new RegExp(`\\n[ \\t]*\\|[ \\t]*${k}[ \\t]*=[ \\t]*([^\\n]*)`, "i")); return m ? m[1].replace(/<ref[^>]*\/>|<ref[^>]*>.*?<\/ref>/g, "").replace(/\{\{[^{}]*\}\}/g, "").replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/<br\s*\/?>/g, ", ").replace(/''+/g, "").replace(/\s+/g, " ").trim() : "" };
   const o = { hs: f("high_school"), col: f("college"), nat: f("nationality"), dy: +f("draft_year").replace(/\D/g, "").slice(0, 4) || null, dr: +f("draft_round").replace(/\D/g, "") || null, dp: +f("draft_pick").replace(/\D/g, "") || null, dt: f("draft_team"), pre: [] };
   const first = (w.match(/\|\s*career_start\s*=\s*(\d{4})/i) || [])[1];
   for (let i = 1; i <= 8; i++) { const yrs = f(`years${i}`), tm = f(`team${i}`); if (!yrs || !tm) continue; const y0 = +(yrs.match(/\d{4}/) || [])[0]; if (/NBA|Lakers|Celtics|Mavericks|Hawks|Nets|Hornets|Bulls|Cavaliers|Nuggets|Pistons|Warriors|Rockets|Pacers|Clippers|Grizzlies|Heat|Bucks|Timberwolves|Pelicans|Knicks|Thunder|Magic|76ers|Suns|Trail Blazers|Kings|Spurs|Raptors|Jazz|Wizards|SuperSonics|Bobcats|Hornets/.test(tm)) break; o.pre.push([yrs, tm]) }
@@ -218,11 +220,11 @@ export async function buildNbaCareers({ getPack, putPack, log = console.log }) {
     for (let g = 0; g < 40; g++) { const j = await call({ action: "query", list: "categorymembers", cmtitle: cat, cmlimit: "500", cmnamespace: "0", ...cont }); if (!j) break;
       for (const m of (j.query && j.query.categorymembers) || []) { T.add(m.title); n++ } if (!j.continue) break; cont = j.continue }
     await new Promise(z => setTimeout(z, 300)); if (n) break; if (tryN === 2) miss.push(cat); else await new Promise(z => setTimeout(z, 5000)) }
-  const titles = [...T]; let sec = true, failed = [];
+  const titles = [...T], text = new Set(); let sec = true, failed = [];
   const batch = async (L, failTo) => { let cont = {}, got = 0;
     for (let g = 0; g < 20; g++) { let j = await call({ action: "query", prop: "revisions", rvprop: "content", rvslots: "main", ...(sec ? { rvsection: "0" } : {}), titles: L.join("|"), ...cont });
       if (!j) { failTo.push(...L); break }
-      for (const pg of (j.query && j.query.pages) || []) { const w = pg.revisions && pg.revisions[0] && pg.revisions[0].slots && pg.revisions[0].slots.main.content; if (!w) continue;
+      for (const pg of (j.query && j.query.pages) || []) { const w = pg.revisions && pg.revisions[0] && pg.revisions[0].slots && pg.revisions[0].slots.main.content; if (!w) continue; text.add(pg.title);
         got++; const C = parseNbaCareer(w, nowStart); if (!C) continue; const nm = String(pg.title).replace(/\s*\([^)]*\)\s*$/, "").trim(); const hn = nbaHonors(w); if (hn) HN[nm] = hn; const aw = nbaAwards(w); if (aw.length) AW[nm] = aw; try { const og = nbaOrigin(w); if (og) OR[nm] = og } catch { } const cur = P[nm] || []; for (const c of C) if (!cur.some(x => x.join() === c.join())) cur.push(c); P[nm] = cur }
       if (!j.continue) break; cont = j.continue }
     await new Promise(z => setTimeout(z, 400)); return got };
@@ -230,8 +232,15 @@ export async function buildNbaCareers({ getPack, putPack, log = console.log }) {
   let pages = 0; for (let k = 0; k < titles.length; k += 50) pages += await batch(titles.slice(k, k + 50), failed);
   let f2 = []; for (let k = 0; k < failed.length; k += 10) pages += await batch(failed.slice(k, k + 10), f2);
   let f3 = []; for (const t of f2) pages += await batch([t], f3);
-  log(`nba careers: ${pages} of ${titles.length} pages read${f3.length ? `, ${f3.length} never came back` : ""}`);
-  await putPack("p2000_cbb-nbacareers", { v: 9, t: Date.now(), p: P, h: HN, aw: AW, o: OR }); log(`nba careers: ${Object.keys(P).length} players, ${reads} Wikipedia reads${miss.length ? ` · nothing from ${miss.length}: ${miss.join(", ")}` : ""}`); return P;
+  /* (Dec 24) a page can come back with no text and no error (Kevin Huerter, Stephen Jackson and Anthony Mason in October): asked for again, ten at a time, then by itself */
+  const gone = () => titles.filter(t => !text.has(t)); let lost = gone(); if (lost.length) { log(`nba careers: ${lost.length} pages came back empty, asked for again`); for (let k = 0; k < lost.length; k += 10) pages += await batch(lost.slice(k, k + 10), []); for (const t of gone().slice(0, 200)) pages += await batch([t], []) } lost = gone();
+  /* a poor read never replaces a good one */
+  const was = await getPack("p2000_cbb-nbacareers").catch(() => null), n0 = was && was.p ? Object.keys(was.p).length : 0; if (Object.keys(P).length < .99 * n0) { log(`nba careers: only ${Object.keys(P).length} players this time, ${n0} on file: kept as it was`); return was.p }
+  /* a man whose page didn't come back this time keeps what's on file; so does everybody we can't find while a club's list is missing */
+  if (n0) { const gonePg = new Set(lost.map(t => String(t).replace(/\s*\([^)]*\)\s*$/, "").trim())), held = Object.keys(was.p).filter(n => !P[n] && (miss.length || gonePg.has(n))); for (const n of held) { P[n] = was.p[n]; for (const [N, k] of [[HN, "h"], [AW, "aw"], [OR, "o"]]) if (!N[n] && was[k] && was[k][n]) N[n] = was[k][n] } if (held.length) log(`nba careers: ${held.length} kept from the file on hand, their pages didn't come back (${held.slice(0, 20).join(", ")})`) }
+  if (n0) { const add = Object.keys(P).filter(n => !was.p[n]), out = Object.keys(was.p).filter(n => !P[n]); log(`nba careers: ${add.length} men who weren't there (${add.slice(0, 40).join(", ")})${out.length ? `, ${out.length} not there now (${out.slice(0, 20).join(", ")})` : ""}`) }
+  log(`nba careers: ${pages} of ${titles.length} pages read${lost.length ? `, ${lost.length} still empty (${lost.slice(0, 12).join(", ")})` : ""}${f3.length ? `, ${f3.length} never came back` : ""}`);
+  await putPack("p2000_cbb-nbacareers", { v: 10, t: Date.now(), p: P, h: HN, aw: AW, o: OR }); log(`nba careers: ${Object.keys(P).length} players, ${reads} Wikipedia reads${miss.length ? ` · nothing from ${miss.length}: ${miss.join(", ")}` : ""}`); return P;
 }
 /* probe (MODE=probe, PROBE=nba-careers-test): the infobox honors of a few players, raw and as read */
 export async function run() { const L = ["Magic Johnson", "LeBron James"];

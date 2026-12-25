@@ -36,13 +36,23 @@ const TEAM_ANG = [
   { k: "fga", side: "o", bet: "tt-over", hit: 54.2, h: [55.7, 52.6], lab: "Field-goal tries" }];
 const STACK = { hit: 53.7, h: [54.3, 53.1], lab: "Stacked mismatches" };
 const RB_TD = { hit: 55.5, h: [53.9, 57.1], base: 47.5 };   /* top-25% scorer vs a bottom-25% RB-TD defense: 55.5% vs 47.5% expected (+6.7 / +9.4 by half) */
-const TEASE = { hit: 75.7, h: [73.6, 76.9], need: 72.4 }, AFTER = { hit: 55.0, h: [52.7, 57.4] };
+const TEASE = { hit: 77.0, h: [74.2, 78.8], need: 72.4 }   /* leaving out the marked coaches: 224–78 to 2012, 361–97 since */, AFTER = { hit: 55.0, h: [52.7, 57.4] };
+
+/* Favorites that wreck teasers (Dec 25, his yes; docs/research/coach-angles-dec25): some coaches' teams win big as small favorites, and the same ones keep doing it. A coach is marked for a season when the legs teased
+   against his teams (the underdog of 1.5 to 2.5, plus 6) had won 72.4% or less on 6 or more, regular seasons before it, any team. Marked ones 93–46, everybody else 585–175 since 1999. From week 17 of 2026 no leg is
+   picked against a marked coach; the weeks before keep what they picked. Regular season only: in the playoffs legs against marked coaches went 12–1, against everybody else 27–6 */
+export const TEASE_FROM = 202617, TEASE_MARK = { at: 72.4, n: 6 };
+export function teaseMarks(SG, season) { const R = {};
+  for (const g of SG) { if (g.season >= season || g.type !== "REG" || g.hs == null || g.as == null || g.sp == null) continue; const a = Math.abs(g.sp); if (a < 1.5 || a > 2.5) continue;
+    const co = g.sp > 0 ? g.hc : g.ac, v = (g.sp > 0 ? g.as - g.hs : g.hs - g.as) + a + 6; if (!co || !v) continue; const c = R[co] = R[co] || [0, 0]; c[v > 0 ? 0 : 1]++ }
+  return new Set(Object.keys(R).filter(c => R[c][0] + R[c][1] >= TEASE_MARK.n && 100 * R[c][0] / (R[c][0] + R[c][1]) <= TEASE_MARK.at)) }
+export const teaseOk = (g, marks) => g.type !== "REG" || g.season * 100 + g.week < TEASE_FROM || !marks.has(g.sp > 0 ? g.hc : g.ac);
 
 export async function buildAngles({ season, log = console.log, prev = null, asOf = null }) {
   const GS = await games(log); if (!GS || !GS.g.length) throw new Error("no schedule");
   const C = Object.fromEntries(GS.cols.map((k, i) => [k, i]));
   const SG = GS.g.map(r => ({ id: r[C.id], season: r[C.season], type: r[C.type], week: r[C.week], date: r[C.date], time: r[C.time], away: r[C.away], home: r[C.home],
-    as: r[C.awayScore], hs: r[C.homeScore], sp: r[C.spread], tl: r[C.total] }));
+    as: r[C.awayScore], hs: r[C.homeScore], sp: r[C.spread], tl: r[C.total], hc: r[C.homeCoach], ac: r[C.awayCoach] })), marks = teaseMarks(SG, season);
   const open = g => g.hs == null || (asOf != null && g.season === season && g.week >= asOf);   /* asOf: test a past week as if it were next */
   const cur = SG.filter(g => g.season === season && open(g));
   const week = cur.length ? Math.min(...cur.map(g => g.week)) : null;
@@ -139,7 +149,7 @@ export async function buildAngles({ season, log = console.log, prev = null, asOf
 
   /* ── from the schedule: teaser legs and teams that just lost as 7+ point favorites ── */
   const sched = [];
-  for (const g of WK) { if (g.sp == null) continue; const a = Math.abs(g.sp); if (a >= 1.5 && a <= 2.5) { const dog = g.sp > 0 ? g.away : g.home; sched.push({ k: "tease", gid: g.id, team: dog, line: a, to: a + 6, hit: TEASE.hit, h: TEASE.h, need: TEASE.need }) } }
+  for (const g of WK) { if (g.sp == null) continue; const a = Math.abs(g.sp); if (a >= 1.5 && a <= 2.5 && teaseOk(g, marks)) { const dog = g.sp > 0 ? g.away : g.home; sched.push({ k: "tease", gid: g.id, team: dog, line: a, to: a + 6, hit: TEASE.hit, h: TEASE.h, need: TEASE.need }) } }
   for (const g of WK) for (const t of [g.home, g.away]) { const P = done.filter(x => x.season === season && (x.home === t || x.away === t)).slice(-1)[0]; if (!P || P.sp == null) continue;
     const fav = P.home === t ? P.sp : -P.sp, mg = P.home === t ? P.hs - P.as : P.as - P.hs; if (fav >= 7 && mg < 0) { const sp = g.home === t ? g.sp : -g.sp;
       sched.push({ k: "afterLoss", gid: g.id, team: t, line: r2(-sp), last: `lost as a ${fav}-point favorite`, hit: AFTER.hit, h: AFTER.h }) } }

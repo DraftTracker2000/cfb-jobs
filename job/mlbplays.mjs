@@ -34,13 +34,13 @@ export function zoneOf(code) { const m = /^(\d{1,3})(.*)$/.exec(code || ""); if 
 /* pull, middle or the other way, for the side he batted from */
 export const spray = (z, side) => !z || !side ? "" : z === "LC" || z === "CF" || z === "RC" ? "mid" : (z[0] === "L") === (side === "R") ? "pull" : "oppo";
 
-/* one play → { r: result, z: direction, ty: G F L P B, loc, ab } or null when the plate appearance isn't over */
+/* one play → { r: result, z: direction, ty: G F L P B, bt: a bunt's own kind (G P L), loc, ab } or null when the plate appearance isn't over */
 export function readPlay(raw) { const ev = String(raw || "").replace(/[#!?]/g, ""), basic = ev.split(".")[0], [b, ...m] = basic.split("/"); let r = null;
   if (/^K/.test(b)) r = "K"; else if (/^IW?(\+|$)/.test(b)) r = "IW"; else if (/^W(\+|$)/.test(b)) r = "W"; else if (/^HP(\+|$)/.test(b)) r = "HP"; else if (/^(HR|H)(\d|$)/.test(b)) r = "HR"; else if (/^DGR/.test(b) || /^D(\d|$)/.test(b)) r = "D"; else if (/^T(\d|$)/.test(b)) r = "T"; else if (/^S(\d|$)/.test(b)) r = "S"; else if (/^C$/.test(b)) r = "C"; else if (/^FC/.test(b)) r = "FC"; else if (/^E\d/.test(b)) r = "E"; else if (/^\d/.test(b)) r = /E\d/.test(b) ? "E" : "O"; else return null;
-  const sh = m.some(x => /^SH/.test(x) || /^SAC/.test(x)), sf = m.some(x => /^SF/.test(x)); let loc = "", ty = "";
-  if (!/^(K|IW|W|HP|C)$/.test(r)) for (const x of m) { const q = /^(BG|BP|BL|G|F|L|P)?(\d{1,3}[A-Z]*)?[+-]*$/.exec(x); if (!q || (!q[1] && !q[2]) || /^(TH|REL|SF|SH|DP|FO|FL|LDP|GDP|NDP)/.test(x)) continue; if (q[1]) ty = ty || (q[1][0] === "B" ? "B" : q[1]); if (q[2]) loc = loc || q[2] }
+  const sh = m.some(x => /^SH/.test(x) || /^SAC/.test(x)), sf = m.some(x => /^SF/.test(x)); let loc = "", ty = "", bt = "";
+  if (!/^(K|IW|W|HP|C)$/.test(r)) for (const x of m) { const q = /^(BG|BP|BL|G|F|L|P)?(\d{1,3}[A-Z]*)?[+-]*$/.exec(x); if (!q || (!q[1] && !q[2]) || /^(TH|REL|SF|SH|DP|FO|FL|LDP|GDP|NDP)/.test(x)) continue; if (q[1]) { if (!ty && q[1][0] === "B") bt = q[1][1]; ty = ty || (q[1][0] === "B" ? "B" : q[1]) } if (q[2]) loc = loc || q[2] }
   let z = zoneOf(loc); if (!z && /^(S|D|T|HR)$/.test(r)) { const f = /^[A-Z]+(\d)/.exec(b); z = f ? { 7: "LF", 8: "CF", 9: "RF" }[f[1]] || "" : "" }
-  return { r, z, ty, loc, ab: !(r === "IW" || r === "W" || r === "HP" || r === "C" || sh || sf) } }
+  return { r, z, ty, ...(bt ? { bt } : {}), loc, ab: !(r === "IW" || r === "W" || r === "HP" || r === "C" || sh || sf) } }
 
 const SPL = ["PA", "AB", "H", "2B", "3B", "HR", "BB", "SO", "HBP", "pull", "mid", "oppo"];   /* pull/mid/oppo: balls in play with a known direction, homers included */
 const PK = ["PA", "AB", "H", "2B", "3B", "HR", ...ZONES.map(z => "HR " + z)];

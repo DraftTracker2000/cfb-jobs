@@ -11,6 +11,8 @@ const NBA_TEAMS = { "Atlanta": "ATL", "Boston": "BOS", "Brooklyn": "BKN", "New J
 const NICK = { Hawks: "ATL", Celtics: "BOS", Nets: "BKN", Hornets: "CHA", Bobcats: "CHA", Bulls: "CHI", Cavaliers: "CLE", Mavericks: "DAL", Nuggets: "DEN", Pistons: "DET", Warriors: "GS", Rockets: "HOU", Pacers: "IND",
   Clippers: "LAC", Lakers: "LAL", Grizzlies: "MEM", Heat: "MIA", Bucks: "MIL", Timberwolves: "MIN", Pelicans: "NO", Knicks: "NY", Thunder: "OKC", SuperSonics: "OKC", Magic: "ORL", "76ers": "PHI", Suns: "PHX",
   "Trail Blazers": "POR", Kings: "SAC", Spurs: "SA", Raptors: "TOR", Jazz: "UTAH", Wizards: "WSH", Bullets: "WSH" };
+/* the result without the page's own markup in front of it (Dec 25: align="center"|Missed playoffs, on 34 coaches' pages) */
+export const resTxt = t => String(t || "").replace(/^\s*(?:[\w-]+\s*=\s*"[^"]*"\s*)+\|?\s*/, "").replace(/\{\{\s*sort\s*\|[^|}]*\|([^}]*)\}\}/gi, "$1").replace(/&mdash;/g, "—").replace(/&nbsp;/g, " ").trim();
 const kk = v => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
 const teamOf = s => { s = String(s || "").trim(); for (const [k, v] of Object.entries(NICK)) if (new RegExp("\\b" + k + "\\b").test(s)) return v; return NBA_TEAMS[s] || null };
 /* a record row's team by its city first, and only with an NBA nickname after it (Dec 23): the nickname alone filed the New Orleans Hornets (2002–2013) under
@@ -43,7 +45,7 @@ function readRecord(text) {
     const nums = numLine.replace(/^\s*\|/, "").split("||").map(c => disp(c)).map(c => /^\d+$/.test(c) ? +c : null);
     const [g, wn, l] = nums; if (g == null || wn == null || l == null || wn + l > g || g > 84 || g < 1) continue;
     const pw = nums[6] != null ? nums[6] : 0, pl = nums[7] != null ? nums[7] : 0;
-    const resL = row.split("\n").filter(x => /^\s*\|(?![}+])/.test(x)).pop() || "", res = disp(resL.replace(/^\s*\|/, "")).replace(/\s+/g, " ");
+    const resL = row.split("\n").filter(x => /^\s*\|(?![}+])/.test(x)).pop() || "", res = resTxt(disp(resL.replace(/^\s*\|/, "")).replace(/\s+/g, " "));
     out.push([y0 + 1, tm, wn, l, pw, pl, /^[—–-]$/.test(res) || /^\d/.test(res) ? "" : res.slice(0, 60)]) }
   return out }
 /* the coaching stops in his infobox, assistant jobs included (Nov 18, 11:42 pm — the owner: "do 1 & 2", the NBA coaching tree): the record

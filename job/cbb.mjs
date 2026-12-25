@@ -33,6 +33,7 @@ import { buildCoachX } from "./cbbcoachx.mjs";
 import { buildOldDraft } from "./cbbolddraft.mjs";
 import { NBA_COLLEGE, collegeOf } from "./nbacollege.mjs";
 import { styleRow, wikiSchoolKey } from "./cbbcoach.mjs";
+import { leagueGames } from "./cbbfix.mjs";
 import { buildNba, buildNbaGames, refreshNbaOnCourt, beforeShot } from "./cbbnba.mjs";
 import { buildNbaFront } from "./cbbfront.mjs";
 import { fetchRosters, fetchSummary } from "./cbbespn.mjs";
@@ -352,9 +353,11 @@ export async function main() {
     await buildNbaStats({ getPack, putPack, packStatus, log, curNba, live: nbaLive, full: false });
     try { const { buildNbaTrades } = await import("./cbbnbatrades.mjs"); await buildNbaTrades({ putPack, log }) } catch (e) { log("nba trades: " + e.message) }
     try { const { buildNbaBrackets } = await import("./cbbnbatrades.mjs"); await buildNbaBrackets({ getPack, putPack, log }) } catch (e) { log("nba brackets: " + e.message) }
-    try { const { buildNbaCareers } = await import("./cbbnbatrades.mjs"); const C = await getPack("p2000_cbb-nbacareers").catch(() => null); /* read once and kept (Oct 24 — the owner: "we just did the searching like that once for it?"): history before 2008–09 doesn't change, and the
+    try { const { buildNbaCareers, fixAllStars, fixMinorAwards } = await import("./cbbnbatrades.mjs"); const C = await getPack("p2000_cbb-nbacareers").catch(() => null); /* read once and kept (Oct 24 — the owner: "we just did the searching like that once for it?"): history before 2008–09 doesn't change, and the
        seasons since come from the site's own NBA data every night. Bump the pack version to read it again. */
-    if (!C || (C.v || 0) < 9) await buildNbaCareers({ getPack, putPack, log }) } catch (e) { log("nba careers: " + e.message) }
+    if (!C || (C.v || 0) < 10) { await buildNbaCareers({ getPack, putPack, log }); await fixAllStars({ getPack, putPack, log, force: true }); await fixMinorAwards({ getPack, putPack, log });
+      /* the coach pages' and the team pages' copies of the honors were written before this read (buildNbaStats, above): put the new ones in tonight, not at the next run */
+      const N = await getPack("p2000_cbb-nbacareers"); if (N && N.aw && N.p) for (const [k, L] of [["p2000_cbb-nbaco", ["aw"]], ["p2000_cbb-nbatmst", ["aw", "awp"]]]) { const X = await getPack(k); if (!X) continue; const v = { aw: N.aw, awp: Object.fromEntries(Object.keys(N.aw).filter(n => N.p[n]).map(n => [n, N.p[n]])) }; for (const f of L) X[f] = v[f]; await putPack(k, X) } } }   /* (Dec 24) the All-Star list and the G League awards right after a fresh read, not a night later */ catch (e) { log("nba careers: " + e.message) }
     /* the league's official injury reports (Oct 25): past days read once, then the new day each run */
     /* college national awards and consensus All-Americans (Oct 26), re-read once a week */
     try { const { buildAwards } = await import("./cbbawards.mjs"); await buildAwards({ getPack, putPack, log }) } catch (e) { log("college awards: " + e.message) }
@@ -797,6 +800,7 @@ export async function main() {
   const AP = latestPoll(polls), APlast = latestPoll(pollsLast);
   const tstats = await cb("/stats/team/season", { season: S });
   const TST = Object.fromEntries(tstats.map(t => [t.teamId, t]));
+  if (!off) { const lg = leagueGames(G, S, id => (ADJ[id] || {}).conference || (TEAM[id] || {}).conference); if (lg.length) log(`league games our source leaves unmarked: ${lg.length} (${lg.slice(0, 24).join(" ")})`) }   /* (Dec 25) before anything reads the mark */
   /* conference-tournament games, so conference records are the regular season only */
   const TOURN = confTourneyIds(G.filter(g => g.season === S).map(g => [g.id, String(g.startDate).slice(0, 10), g.homeTeamId, g.awayTeamId, g.homePoints, g.awayPoints, g.neutralSite ? 1 : 0, g.conferenceGame ? 1 : 0]), id => (ADJ[id] || {}).conference || (TEAM[id] || {}).conference);   /* the conference he played in that season first: by today's, 73 teams' last-season conference records left out regular games (Dec 24) */
   /* our own ratings (Oct 21, job/cbbrate.mjs): offense, defense, net and tempo per 100 possessions, adjusted for opponent and home court;

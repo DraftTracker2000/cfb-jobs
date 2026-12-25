@@ -1,0 +1,4 @@
+live check nfl: Buffalo Bills at Denver Broncos (401873142), 50 minutes from 4:15:18 PM ET
+  computer · down: 4:48:50 PM to 4:49:41 PM (51 s) card [3,0,5], ESPN [4,5,5]
+  phone · down: 4:48:50 PM to 4:49:41 PM (51 s) card [3,0,5], ESPN [4,5,5]
+live check nfl · Buffalo Bills at Denver Broncos · 196 ESPN reads, 30 plays · 2 to look at · a play is on the card 50 s after it happens (middle of 30; 36 to 58)

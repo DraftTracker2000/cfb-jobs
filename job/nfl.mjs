@@ -198,7 +198,7 @@ export async function players(log, S) {
     /* for matching Sleeper's snaps to our ids: every ESPN id, and name + position */
     if (num(o.draft_round)) DRAFT_RD[o.gsis_id] = num(o.draft_round);
     SNAP_ALL.add(o.gsis_id); if (o.espn_id) SNAP_ESPN[String(Math.round(+o.espn_id))] = o.gsis_id;
-    if (o.display_name && last != null && last >= 2020) { const k = snapKey(o.display_name, o.position); (SNAP_NAME[k] = SNAP_NAME[k] || []).push(o.gsis_id) }
+    if (o.display_name && last != null && last >= 2020) { const k = snapKey(o.display_name, o.position); (SNAP_NAME[k] = SNAP_NAME[k] || []).push(o.gsis_id); if (last >= S - 1 && o.latest_team) snapTeam(SNAP_TM, o.display_name, o.position, o.latest_team, o.gsis_id) }
     if (/^(K|P|PK)$/i.test(o.position || "") && (last == null || last >= FIRST)) kp[o.gsis_id] = [o.display_name, (o.position || "").toUpperCase(), o.birth_date || null, colOf(o), last, o.latest_team || null];
     /* every drafted player at every position, linemen and kickers included (Sept 30: the GM's draft classes, graded) */
     if (num(o.draft_year) >= FIRST && (pk || supp)) drafted.push([o.gsis_id, o.display_name, (o.position || "").toUpperCase() === "HB" ? "RB" : o.position || null,
@@ -239,7 +239,22 @@ const BON_N = 10;   // the play-by-play ones: ptd40 … rec40
    so it isn't used). Matched to nflverse ids through Sleeper's player list (gsis_id). */
 const OPQ_COLS = ["rush in 5", "rush 6-10", "rush 11-20", "rush 21-50", "rush 51+", "tgt behind LOS", "tgt 0-9 air", "tgt 10-19 air", "tgt 20+ air", "tgt red zone", "tgt end zone", "rush competitive", "tgt competitive", "opp 3rd/4th down"];
 let SLP_IDS = null, SLP_FULL = false;const SNAP_ESPN = {}, SNAP_NAME = {}, SNAP_ALL = new Set(), DRAFT_RD = {};
-const snapKey = (n, p) => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "") + "|" + ({ FB: "RB", HB: "RB" }[String(p || "").toUpperCase()] || String(p || "").toUpperCase());
+const plain = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const snapKey = (n, p) => plain(n).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "") + "|" + ({ FB: "RB", HB: "RB" }[String(p || "").toUpperCase()] || String(p || "").toUpperCase());
+/* a man of ours by name when the player list has no id for him (Dec 26). His own position first; then any of its kind, since the two lists don't use the same words ("SAF" here, "S" there; a corner is "DB" in one and "CB" in the
+   other); then his side of the ball. Only when one man fits: 46 of the 141 on Raise watch's list had no snaps because "S" never met "SAF" */
+const POS_KIND = [["CB", "S", "SAF", "FS", "SS", "DB", "NB"], ["LB", "ILB", "OLB", "MLB"], ["DE", "DT", "NT", "DL", "EDGE", "OLB"], ["OT", "G", "C", "OL", "T", "OG", "LT", "RT", "LG", "RG", "IOL"]], DEFS = [...new Set(POS_KIND.slice(0, 3).flat())];
+const NICKS = { jake: "jacob", mike: "michael", juju: "julius", bill: "william", will: "william", bobby: "robert", rob: "robert", tony: "anthony", drew: "andrew", bam: "zonovan" }, nick = (a, b) => a.includes(b) || b.includes(a) || a.slice(0, 3) === b.slice(0, 3) || NICKS[a] === b || NICKS[b] === a || (Math.min(a.length, b.length) <= 2 && a[0] === b[0]);
+const SNAP_TM = {}, lastKey = n => { const w = plain(n).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z ]/g, "").trim().split(/ +/); return [w[0], w[w.length - 1]] };
+export const snapTeam = (T, name, pos, team, g) => { const [f, l] = lastKey(name), k = l + "|" + ({ LAR: "LA" }[team] || team); (T[k] = T[k] || []).push([g, f, String(pos || "").toUpperCase()]) };
+export function snapMate(name, pos, NAMES = SNAP_NAME, team = null, TM = SNAP_TM) { const n = snapKey(name, ""), p = String(pos || "").toUpperCase(), at = L => [...new Set(L.flatMap(x => NAMES[n + x] || []))], L0 = NAMES[snapKey(name, pos)] || [];
+  /* two men of one name (Myles Murphy of the Bengals and of the Cardinals; three Jaylon Joneses): the one with his club, whatever each list calls the position */
+  const same = at([...new Set([...POS_KIND.filter(k => k.includes(p)).flat(), ...(DEFS.includes(p) ? DEFS : []), p])]); if (team && same.length > 1) { const [, l] = lastKey(name), H = (TM[l + "|" + ({ LAR: "LA" }[team] || team)] || []).filter(x => same.includes(x[0])); if (H.length === 1) return H[0][0] }
+  if (L0.length) return L0.length === 1 ? L0[0] : null;
+  const kin = POS_KIND.filter(k => k.includes(p)).flat(); let L = at(kin); if (!L.length && DEFS.includes(p)) L = at(DEFS); if (L.length) return L.length === 1 ? L[0] : null;
+  /* a nickname in one list (Cam Bynum here, Camryn there; Dax and Daxton Hill): his last name, his club and his kind of position, and a first name that sits inside the other, shares three letters, is initials (T.J. and Tedarrell), or is a plain nickname */
+  if (!team) return null; const [f, l] = lastKey(name), C = TM[l + "|" + ({ LAR: "LA" }[team] || team)] || [], O = C.filter(x => f && x[1] === f); if (O.length === 1) return O[0][0];   /* his own name at his own club, whatever the position (Travis Hunter, a receiver there and a corner here) */
+  const M = C.filter(x => (kin.length ? kin : [p]).includes(x[2]) && f && x[1] && nick(f, x[1])); return M.length === 1 ? M[0][0] : null }
 /* a weight over 500 pounds, or under 100, is a typo in the source, so it is left empty (Dec 22, BB-4: Elijah Jones, Seattle 2022, was 1794; the heaviest real one is 449. Dec 24: Robert Kennedy, a defensive back, was 18) */
 export const wtOf = v => { const w = num(v); return w > 500 || w < 100 ? null : w };
 /* a team can't have had fewer snaps than one of its men (Dec 22, BB-4: 8 of the last two seasons' games were 1 to 3 short): his own count is the least it had */
@@ -259,19 +274,31 @@ export function actRows(SN, out, D) {
 }
 const OLP = p => /^(OL|OT|T|LT|RT|OG|G|LG|RG|C|IOL)$/i.test(p || "");
 /* raise watch (Dec 23, job/raisewatch.mjs): all three of the site's player lists, so a lineman's snaps have his name on them. null until the linemen's list has been written by the worker's daily read */
-async function raiseIds() { const IDS = {}, one = {}; let ol = 0; for (const q of ["", "?idp=1", "?ol=1"]) { const r = await fetch((process.env.SITE_URL || "https://mycfbbigboard.com") + "/api/slp-players" + q, { headers: { Authorization: "Bearer " + (process.env.JOB_TOKEN || "") } }); if (!r.ok) throw new Error(`player list ${q || "offense"}: ${r.status}`);
-    for (const [k, x] of Object.entries((await r.json()).p || {})) { if (q === "?ol=1") ol++; const own = String(x[5] || "").trim(); let g = own && SNAP_ALL.has(own) ? own : x[4] ? SNAP_ESPN[String(x[4])] || null : null;
-      if (!g) { const n = snapKey(x[0], ""), L = Object.keys(SNAP_NAME).length && (OLP(x[1]) ? ["OT", "G", "C", "OL", "T", "OG"] : [String(x[1] || "").toUpperCase()]).flatMap(p => SNAP_NAME[n + p] || []); if (L && L.length === 1) g = L[0] }
-      if (g) IDS[k] = g } }
+async function raiseIds() { const IDS = {}; let ol = 0; for (const q of ["", "?idp=1", "?ol=1"]) { const r = await fetch((process.env.SITE_URL || "https://mycfbbigboard.com") + "/api/slp-players" + q, { headers: { Authorization: "Bearer " + (process.env.JOB_TOKEN || "") } }); if (!r.ok) throw new Error(`player list ${q || "offense"}: ${r.status}`);
+    const P = (await r.json()).p || {}; if (q === "?ol=1") ol = Object.keys(P).length; slpTo(P, IDS) }
   return ol >= 100 ? IDS : null }
 /* two lots of men whose snaps were thrown away as each week was read, because only today's quarterbacks to kickers were on the list (Dec 24): everybody who has left the league since 2020 (Cam Newton's 2021: 7 games, 8), and every
    defender (Micah Parsons' 2023: 16 games, 17). A game a man was in with no line is only known from his snaps. Sleeper's number → ours, from the site's own lists; null until both are there (the worker writes them on its one read a day) */
-const slpTo = (P, I = {}) => { for (const k in P) { const x = P[k], g = String(x[5] || "").trim(); let m = g && SNAP_ALL.has(g) ? g : x[4] ? SNAP_ESPN[String(x[4])] || null : null; if (!m) { const L = SNAP_NAME[snapKey(x[0], x[1])] || []; if (L.length === 1) m = L[0] } if (m) I[k] = m } return I };
+/* two tight ends whose numbers are swapped in the feed's own list (Dec 26): its 5133 is Tyler Conklin with Ryan Izzo's ids on him, 5094 is Izzo with Conklin's, so one's snaps were saved as the other's */
+const SWAPPED = { 5133: "00-0034270", 5094: "00-0034439" };
+/* by his number first, ours or ESPN's; then by name, and only a man nobody has by number (an old Joey Porter in their list mustn't take the young one's snaps) */
+export const slpTo = (P, I = {}, { all = SNAP_ALL, espn = SNAP_ESPN, names = SNAP_NAME, tm = SNAP_TM } = {}) => { const had = new Set(Object.values(I)), later = []; for (const k in P) { if (I[k]) continue; const x = P[k], g = String(x[5] || "").trim(), m = SWAPPED[k] && all.has(SWAPPED[k]) ? SWAPPED[k] : g && all.has(g) ? g : x[4] ? espn[String(x[4])] || null : null; if (m) { I[k] = m; had.add(m) } else later.push(k) }
+  const by = {}; for (const k of later) { const m = snapMate(P[k][0], P[k][1], names, P[k][2], tm); if (m && !had.has(m)) (by[m] = by[m] || []).push(k) }
+  for (const [m, L] of Object.entries(by)) { const on = L.length > 1 && L.some(k => P[k][2]) ? L.filter(k => P[k][2]) : L; if (on.length === 1 || !P[on[0]][2]) for (const k of on) I[k] = m } return I };
+/* the three lists put together (Dec 26). Today's quarterbacks to kickers are in it as well: a finished week is never read again for one who is only matched later (Kevin Austin, Matthew Hibner and nine more had no snaps at all this season). The list
+   of men who have left has defenders in it from the site's next daily read (681 of 2020's 1,015 had no snaps saved): v is 3 once it has, so the saved weeks are read for them then, once. One of them known only by name never takes a man on today's lists */
+export const slpMerge = (PO, PD, PN, T) => { const O = slpTo(PO, {}, T), D = slpTo(PD, {}, T), N = slpTo(PN, {}, T); if (Object.keys(O).length < 100 || Object.keys(D).length < 300) return null;
+  const now = new Set([...Object.values(D), ...Object.values(N)]); for (const k in O) if (!PO[k][4] && !PO[k][5] && now.has(O[k])) delete O[k];
+  const got = new Set([...Object.values(O), ...Object.values(D)]), M = { ...O, ...D }; for (const k in N) if (!M[k] && !got.has(N[k])) M[k] = N[k];
+  return { M, v: Object.values(PO).filter(x => DEFS.includes(x[1])).length >= 100 ? 3 : 2 } };
 let SLP_MEN; const slpMen = async () => { if (SLP_MEN !== undefined) return SLP_MEN; const one = async q => { const r = await fetch((process.env.SITE_URL || "https://mycfbbigboard.com") + "/api/slp-players?" + q, { headers: { Authorization: "Bearer " + (process.env.JOB_TOKEN || "") } }); return r.ok ? ((await r.json()) || {}).p || {} : {} };
-  const O = slpTo(await one("old=1")), D = slpTo(await one("idp=1")); return SLP_MEN = Object.keys(O).length >= 100 && Object.keys(D).length >= 300 ? { ...O, ...D } : null };
+  const x = slpMerge(await one("old=1"), await one("idp=1"), await one("")); if (!x) return SLP_MEN = null; MEN_V = x.v; return SLP_MEN = x.M };
+let MEN_V = 2;   /* 2 (Dec 26): once more, for the 469 defenders of today's rosters nobody had matched by name (Hutchinson, Gardner, Hufanga); 3: with the defenders who have left */
 /* a season's saved weeks, read once more for those men only; nothing already saved is changed, and a week that doesn't come leaves the season to be read another day */
-export async function snapsMen(prev, S, ids, read) { let n = 0; for (const w of Object.keys(prev.wk)) { const J = await read(S, w); if (!J) return { n, done: 0 }; for (const k in J) { const g = ids[k], x = J[k]; if (!g || prev.wk[w][g] || (x.off_snp == null && x.def_snp == null)) continue; prev.wk[w][g] = [x.off_snp ?? null, x.tm_off_snp ?? null, x.def_snp ?? null, x.tm_def_snp ?? null]; n++ } }
-  prev.men = 1; return { n, done: 1 } }
+/* two men who hold another man's saved weeks (Dec 26, the Data Checker): the Cardinals' Myles Murphy the Bengals' one's, the Seahawks' Elijah Jones the Bears' one's. Their weeks come out as each is read again, and their own go back in */
+const NOT_THEIRS = ["00-0039519", "00-0037657", "00-0034270", "00-0034439"];   /* and the two tight ends whose numbers are swapped */
+export async function snapsMen(prev, S, ids, read) { let n = 0, out = 0; for (const w of Object.keys(prev.wk)) { const J = await read(S, w); if (!J) return { n, out, done: 0 }; for (const g of NOT_THEIRS) if (prev.wk[w][g]) { delete prev.wk[w][g]; out++ } for (const k in J) { const g = ids[k], x = J[k]; if (!g || prev.wk[w][g] || (x.off_snp == null && x.def_snp == null)) continue; prev.wk[w][g] = [x.off_snp ?? null, x.tm_off_snp ?? null, x.def_snp ?? null, x.tm_def_snp ?? null]; n++ } }
+  prev.men = MEN_V; return { n, out, done: 1 } }
 async function sleeperSnaps(S, log) {
   if (S < 2020) return null;
   try {
@@ -282,11 +309,11 @@ async function sleeperSnaps(S, log) {
     /* Sleeper's player list comes from the site's own copy (/api/slp-players, refreshed by the worker's one read a day), not from Sleeper
        (Oct 11 audit: this run was a second daily read of the 5 MB list, against Sleeper's "once a day at most") */
       const r = await fetch((process.env.SITE_URL || "https://mycfbbigboard.com") + "/api/slp-players", { headers: { Authorization: "Bearer " + (process.env.JOB_TOKEN || "") } }); if (!r.ok) { log(`nfl: site sleeper directory ${r.status}`); return null } const J = await r.json(), P = {};
-      for (const [k, x] of Object.entries((J && J.p) || {})) P[k] = { full_name: x[0], position: x[1], espn_id: x[4], gsis_id: x[5] || "" }; SLP_IDS = {};
+      for (const [k, x] of Object.entries((J && J.p) || {})) P[k] = { full_name: x[0], position: x[1], team: x[2], espn_id: x[4], gsis_id: x[5] || "" }; SLP_IDS = {};
       /* Sleeper's gsis id when it has one, else its ESPN id, else a unique name + position (newer players often lack the gsis id) */
-      for (const k in P) { const p = P[k]; if (!p) continue; let g = p.gsis_id && SNAP_ALL.has(String(p.gsis_id).trim()) ? String(p.gsis_id).trim() : null;   // only a gsis id we know
+      for (const k in P) { const p = P[k]; if (!p) continue; let g = SWAPPED[k] && SNAP_ALL.has(SWAPPED[k]) ? SWAPPED[k] : p.gsis_id && SNAP_ALL.has(String(p.gsis_id).trim()) ? String(p.gsis_id).trim() : null;   // only a gsis id we know
         if (!g && p.espn_id) g = SNAP_ESPN[String(p.espn_id)] || null;
-        if (!g) { const L = SNAP_NAME[snapKey(p.full_name, p.position)] || []; if (L.length === 1) g = L[0] }
+        if (!g) g = snapMate(p.full_name, p.position, SNAP_NAME, p.team);
         if (g) SLP_IDS[k] = g }
       { const I = await slpMen().catch(() => null); if (I) { SLP_IDS = { ...I, ...SLP_IDS }; SLP_FULL = true } } }   /* and in the weeks to come */
     let reads = 0, last = 0;
@@ -297,8 +324,8 @@ async function sleeperSnaps(S, log) {
       if (!n) break; prev.wk[w] = M; last = w;
       await new Promise(z => setTimeout(z, 250));   // gentle on Sleeper's API
     }
-    let oldIn = 0; if (reads) { if (!SLP_FULL) delete prev.men; else if (!have) prev.men = 1 }   /* weeks read without them are read again for them; a season that starts with them never is */
-    if (prev.men !== 1 && Object.keys(prev.wk).length) { const I = await slpMen().catch(() => null); if (I) { const x = await snapsMen(prev, S, I, async (y, w) => { await new Promise(z => setTimeout(z, 250)); const r = await fetch(`https://api.sleeper.app/v1/stats/nfl/regular/${y}/${w}`).catch(() => null); return r && r.ok ? r.json() : null }); oldIn = 1; log(`nfl: snaps ${S}: ${x.n} player-games of defenders and of men who have left the league since${x.done ? "" : ", not finished"}`) } }
+    let oldIn = 0; if (reads) { if (!SLP_FULL) delete prev.men; else if (!have) prev.men = MEN_V }   /* weeks read without them are read again for them; a season that starts with them never is */
+    if (!(prev.men >= 3) && Object.keys(prev.wk).length) { const I = await slpMen().catch(() => null); if (I && !(prev.men >= MEN_V)) { const x = await snapsMen(prev, S, I, async (y, w) => { await new Promise(z => setTimeout(z, 250)); const r = await fetch(`https://api.sleeper.app/v1/stats/nfl/regular/${y}/${w}`).catch(() => null); return r && r.ok ? r.json() : null }); oldIn = 1; log(`nfl: snaps ${S}: ${x.n} player-games of defenders and of men who have left the league since${x.out ? `, ${x.out} that were another man's taken out` : ""}${x.done ? "" : ", not finished"}`) } }
     for (const w in prev.wk) for (const g in prev.wk[w]) snapFit(prev.wk[w][g]);
     for (const w in prev.wk) if (+w < last) prev.fin[w] = 1;   // a week with a later week behind it is final
     if ((!quiet || oldIn) && SNAP_PUT) await SNAP_PUT(`p${S}_slpsnaps`, prev).catch(() => {});
@@ -2039,6 +2066,7 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
   try { const CP = await contractPack(Y, log, ex, base, PPK && PPK.trades, y => get0(`weekly_rosters/roster_weekly_${y}.csv`, log)); if (CP) await put(P("contracts"), CP);
     /* raise watch (Dec 23, DF-2) */
     if (CP && !startsOnly && getPack && Y === lastPlayed) try { const men = raiseClass(CP, Y, DRAFT_RD), IDS = await raiseIds(); if (!IDS) log("nfl: raise watch: waiting for the linemen's names (the worker's next daily read)"); else if (Object.keys(men).length < 60) throw new Error(`only ${Object.keys(men).length} men on their first deals`); else {
+      { const nm = new Set(Object.values(IDS)), all = Object.keys(men), un = all.filter(g => !nm.has(g)); if (un.length > .1 * all.length) throw new Error(`${un.length} of ${all.length} men without snap counts (${un.slice(0, 12).map(g => men[g].n).join(", ")}): last run's file stays`) }   /* (Dec 26) 46 of 141 had none and it went up as if all was well */
       const n = P("raisesnaps"), ix = getIndex ? await getIndex().catch(() => null) : null, prev = await getPack(n).catch(() => null); if (!prev && !(ix && !(n in ix))) throw new Error("last run's notes couldn't be read"); const dow = new Date().toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" });
       const R = await raiseSnaps({ prev, Y, IDS, men, readNow: ["Mon", "Tue", "Fri"].includes(dow), wait: () => new Promise(z => setTimeout(z, 250)), get: async (y, w) => { const r = await fetch(`https://api.sleeper.app/v1/stats/nfl/regular/${y}/${w}`); return r.ok ? r.json() : null } });
       const ci = Object.fromEntries(GAME_COLS.map((c, i) => [c, i])), played = {}, seenW = Math.max(0, ...Object.keys(R.notes.wk).map(Number)); for (const g of G.g) if (g[ci.season] === Y && g[ci.type] === "REG" && g[ci.homeScore] != null && g[ci.week] <= seenW) for (const t of [g[ci.home], g[ci.away]]) played[t] = (played[t] || 0) + 1;

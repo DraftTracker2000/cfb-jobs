@@ -1,7 +1,7 @@
 /* College results our source has wrong (Dec 23, 2026 — the Field/Court Checker's count against ESPN's box scores, BK-2, 3, 8 and 10): 167 scores (118 of them kept at
    0–0, most of the first weeks of 2011–12 and 2012–13), 14 more games at 0–0 that nobody has a score for (unknown, not a loss), 113 games it doesn't
    have (Nov 20–21, 2017; the CBI and CIT of 2012 and 2013), and 46 games it keeps twice, the second copy left out (his yes, BK-A). The list: job/cbb-results-fix.json. Put on every time the results file is read, so a rebuild
-   can't bring the old scores back. And 46 neutral marks (Dec 25, the Data Checker's: Illinois was 6–4 on neutral floors in 2025–26, not 4–4), nu: { season: { id: 1 or 0 } }. Rows: [id, day, home, away, home pts, away pts, neutral, conference, elo, elo, postseason, tournament]. */
+   can't bring the old scores back. And 47 neutral marks (Dec 25, the Data Checker's: Illinois was 6–4 on neutral floors in 2025–26, not 4–4), nu: { season: { id: 1 or 0 } }. Rows: [id, day, home, away, home pts, away pts, neutral, conference, elo, elo, postseason, tournament]. */
 export const RESFIX_V = 1;
 export function resultsFix(GH, F, idOf) {
   const n = { fix: 0, open: 0, add: 0, drop: 0, nu: 0 }; if (!GH || !GH.seasons || !F) return n;

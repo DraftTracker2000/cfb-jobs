@@ -4,6 +4,9 @@
    CAP summaries a run, so the first runs fill last season over a few days and after that each run only reads the new finals.
    The basketball pages add the lines up by referee. */
 import { bbRefRow, BB_REF_COLS, refNm } from "./lib/bbref.mjs";
+import { readFileSync } from "node:fs";
+/* Dec 26: 252 NBA games of October and November 2025 were kept with no spread, and a day that's done is never read again. Spreads for 251 of them are in nba-ref-spreads.json; only an empty one is filled. Their totals aren't in that file, so those stay empty */
+export function fillSpreads(P, S = JSON.parse(readFileSync(new URL("./nba-ref-spreads.json", import.meta.url), "utf8")).s) { const i = BB_REF_COLS.indexOf("spread") + 1; let n = 0; for (const id in S) { const r = P.g.n[id]; if (r && r[i] == null) { r[i] = S[id]; n++ } } return n }
 
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
 const LG = { c: "mens-college-basketball", n: "nba" };
@@ -38,6 +41,7 @@ export async function buildBbRefs({ getPack, putPack, log = console.log, S, CAP 
       if (all && d.getTime() < now - 2 * 864e5) P.days[lg][key] = 1;
     }
   }
+  { const n = fillSpreads(P); if (n) { added += n; log(`refs: ${n} NBA games given the spread they were kept without`) } }
   P.cols = ["season", ...BB_REF_COLS]; P.at = Date.now();
   if (added || read) await putPack("p2000_cbb-refs", P);
   /* the NBA's games alone, for the NBA pages (Dec 24): 47 KB of the 335 */

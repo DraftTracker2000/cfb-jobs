@@ -115,7 +115,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
           if (c[2] === G.info.wp) r.p[5]++; if (c[2] === G.info.lp) r.p[6]++; if (c[2] === G.info.save) r.p[7]++ }) }
       for (const c of G.dh) row(c[1], +c[3]).dh = (row(c[1], +c[3]).dh || 0) + 1;   /* started as the designated hitter: the fielders' lines never say so */
       for (const c of G.d) { const r = row(c[2], +c[3]), p = +c[5]; if (p >= 1 && p <= 10) r.pos[p] = (r.pos[p] || 0) + 1 }   /* one game per position per game; seq rows for the same position count once */
-      for (const k of Object.keys(app)) R[k].b[0]++;   /* G: every game he's in a line of */
+      { const day = (G.info.date || "").replace(/\D/g, "") + (G.info.number || "0"); for (const k of Object.keys(app)) { R[k].b[0]++; if (!(R[k].last > day)) R[k].last = day } }   /* G: every game he's in a line of */
       /* pitchers against the other side's batters, same game: hits, homers, walks, strikeouts and runs allowed */
       { const bs = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], ps = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
         for (const c of G.b) { const v = c.slice(6, 23).map(num); [2, 5, 10, 12, 1].forEach((i, j) => bs[+c[3]][j] += v[i] < 0 ? NaN : v[i]) }
@@ -144,12 +144,13 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
   /* the packs */
   const head = { v: 1, t: Date.now(), from: years[0], thru: years[years.length - 1], src: "Retrosheet (Chadwick Baseball Bureau's copy)", notice: NOTICE };
   const posStr = pos => Object.entries(pos).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${POS[p]}:${n}`).join(" ");
-  const pack = (kind, which) => { const P = {}; for (const [k, r] of Object.entries(rows[kind])) { const [id, y, tm] = k.split("|");
+  const pack = (kind, which) => { const P = {}, at = new Map(); for (const [k, r] of Object.entries(rows[kind])) { const [id, y, tm] = k.split("|");
       if (which === "b" && !(r.b.slice(1).some(x => x) || Object.keys(r.pos).some(p => p !== "1") || !r.p[0])) continue;   /* a pitcher who never batted or fielded elsewhere has no batting row */
       if (which === "p" && !r.p[0]) continue;
       const vals = which === "b" ? r.b : r.p, gaps = [...(which === "b" ? r.bu : r.pu)].join(" ");
-      (P[id] = P[id] || []).push([+y, tm, r.lg, ...vals, ...(which === "b" ? [posStr(r.pos)] : []), gaps]) }
-    for (const L of Object.values(P)) L.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)); return P };
+      const w = [+y, tm, r.lg, ...vals, ...(which === "b" ? [posStr(r.pos)] : []), gaps]; at.set(w, r.last || ""); (P[id] = P[id] || []).push(w) }
+    for (const L of Object.values(P)) L.sort((a, b) => a[0] - b[0] || (at.get(a) < at.get(b) ? -1 : at.get(a) > at.get(b) ? 1 : a[1] < b[1] ? -1 : 1)); return P };
+  /* (Dec 26, the Baseball Checker) a man with two clubs in a season: the clubs in the order he left them, so the last row is the club he finished with. By the club's letters, 83 of 2026's 189 traded men showed the old one */
   const bat = pack("reg", "b"), pit = pack("reg", "p"), pbat = pack("post", "b"), ppit = pack("post", "p");
   const BC = ["year", "team", "lg", ...BAT, "pos", "gaps"], PC = ["year", "team", "lg", ...PIT, "gaps"];
   /* careers: the regular-season rows added up; gaps carried */

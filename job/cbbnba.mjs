@@ -6,7 +6,7 @@
    Pack p2000_cbb-nbahist (job cache): one compact line per player per NBA season, re-read only for the season in progress.
    Pack p{S}_cbb-nba: every NBA player who played Division I since 2008 — NBA seasons, career totals, an outcome tag, his college
    (CBBD) id and his draft slot. */
-import { withMissing, withMissingTeams, MISS_YEARS } from "./nbamissing.mjs";
+import { withMissing, withMissingTeams, MISS_YEARS, FIX_YEARS, fixMen } from "./nbamissing.mjs";
 import { nameKey, sharedNames } from "./nbacollege.mjs";
 const URL_OF = y => `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -114,15 +114,15 @@ export function nbaTag(seasons, curY, rk = null, latest = null) {
 export async function buildNba({ getPack, putPack, log, full, curNba, live, sidToCbbd, draftById, nameMatch }) {
   let NH = full ? null : await getPack("p2000_cbb-nbahist").catch(() => null);
   if (!NH || !NH.seasons || NH.v !== 5) NH = { v: 5, seasons: {} };   /* v5 (Oct 25): re-read every season without preseason, play-in, All-Star or NBA Cup final games, and keep the missed dates */
-  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y)) || (NH.sec !== 1 && y >= 2022) || (NH.cup !== 1 && y >= 2024)) want.push(y);   /* cup: 2023–24 on are read once more; the Cup final sat among the games men missed, even the ones who played in it (Dec 24) */   /* sec: 2021–22 on are read once more for the games under 30 seconds (Dec 23) */   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
-  let mgOk = true, secOk = true, cupOk = true;
+  const want = []; for (let y = 2009; y <= curNba; y++) if (!NH.seasons[y] || (live && y === curNba) || (NH.mg !== 1 && MISS_YEARS.includes(y)) || (NH.fx !== 1 && FIX_YEARS.includes(y)) || (NH.sec !== 1 && y >= 2022) || (NH.cup !== 1 && y >= 2024)) want.push(y);   /* fx: the seasons with lines the source left blank, or a man twice (Dec 26) */   /* cup: 2023–24 on are read once more; the Cup final sat among the games men missed, even the ones who played in it (Dec 24) */   /* sec: 2021–22 on are read once more for the games under 30 seconds (Dec 23) */   /* mg: the seasons with games the source left out are read once more (Dec 15, audit #65); a season that can't be read keeps what it had */
+  let mgOk = true, fxOk = true, secOk = true, cupOk = true;
   for (const y of want) {
     let txt = null; for (let k = 0; k < 3 && !txt; k++) { try { const r = await fetch(URL_OF(y), { redirect: "follow" }); if (r.status === 404) break; if (r.ok) txt = await r.text() } catch { } if (!txt) await sleep(2000) }
-    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; if (y >= 2022) secOk = false; if (y >= 2024) cupOk = false; continue }
+    if (!txt) { log(`nba ${y}: no file`); if (MISS_YEARS.includes(y)) mgOk = false; if (FIX_YEARS.includes(y)) fxOk = false; if (y >= 2022) secOk = false; if (y >= 2024) cupOk = false; continue }
     const S = seasonFromCsv(withMissing(y, txt)); NH.miss = NH.miss || {}; NH.miss[y] = Object.fromEntries(Object.entries(S).filter(([, X]) => X.miss && X.miss.length).map(([id, X]) => [id, X.miss])); NH.seasons[y] = Object.fromEntries(Object.entries(S).map(([id, X]) => [id, [X.nm, X.tm, ...X.r.map(v => Math.round(v)), X.p[0] ? X.p.map(v => Math.round(v)) : null]]));
     log(`nba ${y}: ${Object.keys(S).length} players`);
   }
-  if (mgOk) NH.mg = 1; if (secOk) NH.sec = 1; if (cupOk) NH.cup = 1;
+  if (mgOk) NH.mg = 1; if (fxOk) NH.fx = 1; if (secOk) NH.sec = 1; if (cupOk) NH.cup = 1;
   await putPack("p2000_cbb-nbahist", NH);
   try { await putPack("p2000_cbb-nbaunder", nbaPairs(NH)) } catch (e) { log("nba coaches' new men: " + e.message) }   /* the coach page's "Players in their first season with him" (Dec 24): the whole file was read for it */
   /* p2000_cbb-nbabig { v, s: { season: { espnId: [r30s, r40s … r100+, p30s … p100+] } } }: every regular-season and playoff game of 30+
@@ -368,10 +368,11 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   /* players' zones, assists and clutch lines from the same season as the team zones (20+ shots, or any clutch shot) */
   const pz = {}; if (Z && Z.players) for (const [id, P] of Object.entries(Z.players)) { const n = P.z.reduce((a, z) => a + z[1], 0); if (n >= 20 || P.cl[2] + P.cl[4] > 0 || (P.dz && P.dz.reduce((a, z) => a + z[1], 0) >= 300)) pz[id] = P }
   /* game logs (this season once it has games, else last season): [date, team, opp, home 1/0, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta, +/-, started] */
+  const logRow = r => [String(r.game_date || "").slice(0, 10), r.team_abbreviation, r.opponent_team_abbreviation, /home/i.test(r.home_away) ? 1 : 0, Math.round(+r.minutes), +r.points || 0, +r.rebounds || 0, +r.assists || 0, +r.steals || 0, +r.blocks || 0, +r.turnovers || 0, +r.field_goals_made || 0, +r.field_goals_attempted || 0, +r.three_point_field_goals_made || 0, +r.three_point_field_goals_attempted || 0, +r.free_throws_made || 0, +r.free_throws_attempted || 0, r.plus_minus === "" || r.plus_minus == null ? null : +r.plus_minus, /true/i.test(r.starter) ? 1 : 0, +r.offensive_rebounds || 0];
   let KT = null; try { const LG0 = await getPack(`p${S}_cbb-nbalogs`).catch(() => null);
     for (const y of [curNba, curNba - 1]) { if (y < curNba && LG0 && LG0.season === y && LG0.p && LG0.v === 2) { log(`nba logs ${y}: kept (season finished)`); break }   /* a finished season's logs never change (Oct 17) */
-      const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`)); if (!txt) continue; const R0 = rowsOf(txt), RT = realTeams(R0), R = R0.filter(r => [2, 3, 5].includes(+r.season_type) && +r.minutes > 0 && RT.has(r.team_abbreviation)); if (R.length < 120) continue; if (y === curNba) try { KT = knownTotals(R0); log(`nba known for: ${Object.keys(KT.p).length} players' totals`) } catch (e) { log("nba known for: " + e.message) }   /* Oct 21 audit: playoffs and play-in count too, and the new season takes over after about two nights (was 500 rows, 3–4 nights) */
-      const P = {}; for (const r of R) (P[r.athlete_id] = P[r.athlete_id] || []).push([String(r.game_date || "").slice(0, 10), r.team_abbreviation, r.opponent_team_abbreviation, /home/i.test(r.home_away) ? 1 : 0, Math.round(+r.minutes), +r.points || 0, +r.rebounds || 0, +r.assists || 0, +r.steals || 0, +r.blocks || 0, +r.turnovers || 0, +r.field_goals_made || 0, +r.field_goals_attempted || 0, +r.three_point_field_goals_made || 0, +r.three_point_field_goals_attempted || 0, +r.free_throws_made || 0, +r.free_throws_attempted || 0, r.plus_minus === "" || r.plus_minus == null ? null : +r.plus_minus, /true/i.test(r.starter) ? 1 : 0, +r.offensive_rebounds || 0]);
+      const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`)); if (!txt) continue; const R0 = rowsOf(withMissing(y, txt)), RT = realTeams(R0), R = R0.filter(r => [2, 3, 5].includes(+r.season_type) && +r.minutes > 0 && RT.has(r.team_abbreviation)); if (R.length < 120) continue; if (y === curNba) try { KT = knownTotals(R0); log(`nba known for: ${Object.keys(KT.p).length} players' totals`) } catch (e) { log("nba known for: " + e.message) }   /* Oct 21 audit: playoffs and play-in count too, and the new season takes over after about two nights (was 500 rows, 3–4 nights) */
+      const P = {}; for (const r of R) (P[r.athlete_id] = P[r.athlete_id] || []).push(logRow(r));
       for (const k in P) P[k].sort((a, b) => a[0].localeCompare(b[0]));
       /* keep last season's full logs when this season takes over — the nightly matchup lists are tuned on them (Oct 22) */
       if (LG0 && LG0.p && LG0.season === y - 1 && y === curNba) await putPack("p2000_cbb-nbalogs-prev", LG0).catch(e => log("nba logs prev: " + e.message));
@@ -380,17 +381,22 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
       if (y === curNba) { const PV0 = await getPack("p2000_cbb-nbalogs-prev").catch(() => null); if (PV0 && PV0.p && PV0.v !== 3) { const tx = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y - 1}.csv`)).catch(() => null);
         if (tx) { const Q0 = rowsOf(tx), QT = realTeams(Q0), OK = {}; for (const r of Q0) if ([2, 3, 5].includes(+r.season_type) && +r.minutes > 0 && QT.has(r.team_abbreviation)) (OK[r.athlete_id] = OK[r.athlete_id] || new Set()).add(String(r.game_date || "").slice(0, 10) + "|" + r.team_abbreviation);
           const keep = {}; for (const [id, L] of Object.entries(PV0.p)) keep[id] = L.filter(g => OK[id] && OK[id].has(g[0] + "|" + g[1]));
-          await putPack("p2000_cbb-nbalogs-prev", { ...PV0, p: keep, v: 3 }).catch(e => log("nba logs prev: " + e.message)); log("nba logs prev: All-Star games taken out") } } }
+          await putPack("p2000_cbb-nbalogs-prev", { ...PV0, p: keep, v: 3 }).catch(e => log("nba logs prev: " + e.message)); log("nba logs prev: All-Star games taken out") } }
+        /* and last season's men whose lines the source left blank (Dec 26): theirs alone, once; everybody else's stay as they're kept */
+        const PV1 = await getPack("p2000_cbb-nbalogs-prev").catch(() => null), men = fixMen(y - 1); if (PV1 && PV1.p && PV1.season === y - 1 && men.size && PV1.fx !== 1) { const tx = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y - 1}.csv`)).catch(() => null);
+          if (tx) { const Q = rowsOf(withMissing(y - 1, tx)).filter(r => men.has(String(r.athlete_id)) && [2, 3, 5].includes(+r.season_type) && +r.minutes > 0), p = { ...PV1.p }; for (const id of men) { const l = Q.filter(r => String(r.athlete_id) === id).map(logRow).sort((a, b) => a[0].localeCompare(b[0])); if (l.length >= (p[id] || []).length) p[id] = l }
+            await putPack("p2000_cbb-nbalogs-prev", { ...PV1, p, fx: 1 }).catch(e => log("nba logs prev: " + e.message)); log(`nba logs prev: ${men.size} men's blank lines put right`) } } }
       log(`nba logs ${y}: ${Object.keys(P).length} players`); break } } catch (e) { log("nba logs: " + e.message) }
   /* last season's per-game lines with offensive rebounds (Oct 21 — the nightly matchup lists need a full season behind each player while this
      one is young): p2000_cbb-nbaprev = { season, cols, p: { espnId: [games, min, pts, reb, oreb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta] a game } }, built once.
      v2 (Dec 15, data audit #86): last season's was built before All-Star teams were left out, so 25 men had one to three games too many */
   try { const PV = await getPack("p2000_cbb-nbaprev").catch(() => null), y = curNba - 1;
-    if (!PV || PV.season !== y || PV.v !== 2) { const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`));
-      if (txt) { const A = {}, R1 = rowsOf(txt), RT1 = realTeams(R1), CF1 = cupOfRows(R1); for (const r of R1) { if (+r.season_type !== 2 || !(+r.minutes > 0) || !RT1.has(r.team_abbreviation) || CF1.has(r.game_id)) continue; const a = A[r.athlete_id] = A[r.athlete_id] || new Array(14).fill(0); a[0]++;
+    const some = PV && PV.season === y && PV.v === 2 && PV.fx !== 1 && fixMen(y).size ? fixMen(y) : null;   /* only the men whose blank lines were put right (Dec 26) */
+    if (some || !PV || PV.season !== y || PV.v !== 2) { const txt = await getCsv(REL("espn_nba_player_boxscores", `player_box_${y}.csv`));
+      if (txt) { const A = {}, R1 = rowsOf(withMissing(y, txt)), RT1 = realTeams(R1), CF1 = cupOfRows(R1); for (const r of R1) { if (+r.season_type !== 2 || !(+r.minutes > 0) || !RT1.has(r.team_abbreviation) || CF1.has(r.game_id)) continue; const a = A[r.athlete_id] = A[r.athlete_id] || new Array(14).fill(0); a[0]++;
           [r.minutes, r.points, r.rebounds, r.offensive_rebounds, r.assists, r.steals, r.blocks, r.field_goals_made, r.field_goals_attempted, r.three_point_field_goals_made, r.three_point_field_goals_attempted, r.free_throws_made, r.free_throws_attempted].forEach((v, i) => a[i + 1] += +v || 0) }
         const P = {}; for (const [id, a] of Object.entries(A)) if (a[0] >= 5) P[id] = [a[0], ...a.slice(1).map(v => Math.round(10 * v / a[0]) / 10)];
-        await putPack("p2000_cbb-nbaprev", { v: 2, season: y, cols: ["g", "min", "pts", "reb", "oreb", "ast", "stl", "blk", "fgm", "fga", "tpm", "tpa", "ftm", "fta"], p: P }); log(`nba prev ${y}: ${Object.keys(P).length} players`) } } } catch (e) { log("nba prev: " + e.message) }
+        await putPack("p2000_cbb-nbaprev", { v: 2, fx: 1, season: y, cols: ["g", "min", "pts", "reb", "oreb", "ast", "stl", "blk", "fgm", "fga", "tpm", "tpa", "ftm", "fta"], p: some ? { ...PV.p, ...Object.fromEntries([...some].filter(id => P[id]).map(id => [id, P[id]])) } : P }); log(`nba prev ${y}: ${some ? some.size + " men put right" : Object.keys(P).length + " players"}`) } } } catch (e) { log("nba prev: " + e.message) }
   /* every NBA player on a current roster or who played the last two seasons gets a profile (Oct 11 — the owner: "multiple players are unclickable
      for the NBA"): his NBA seasons since 2009 — [season, team, gp, gs, min, pts, reb, ast, stl, blk, tov, fgm, fga, tpm, tpa, ftm, fta, playoffs [gp, gs, min, pts] or null] */
   /* Oct 12 (the owner: career tags for NBA players who skipped college "seems like a yes"): every NBA player gets the same tag, against the league */

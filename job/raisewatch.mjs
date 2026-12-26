@@ -20,9 +20,9 @@ export function raisePack(men, S, Y, played, now = Date.now()) { const yr = Y + 
     P.men[g] = [m.n, m.t, m.p, lv, raiseLevel(m.rd, [a, b, shareOf(x, 17)], pb) ? 1 : 0, r0(m.now), nw, nw - r0(m.now), sh.map(v => r0(100 * v))]; P.n++ }
   return P }
 /* the reads. get(season, week) → Sleeper's week or null · prev = last run's notes · readNow = false on days nothing new can be in */
-export async function raiseSnaps({ prev, Y, IDS, men, get, readNow = true, wait = () => { } }) { const N = prev && prev.v === 1 && prev.s === Y ? prev : { v: 1, s: Y, past: {}, wk: {}, fin: {} }, miss = Object.keys(men).filter(g => !(N.men || []).includes(g)); let reads = 0;
-  /* a man who has joined the list since (a contract corrected) means reading his seasons again */
-  if (miss.length) { N.past = {}; N.wk = {}; N.fin = {}; N.men = Object.keys(men) }
+export async function raiseSnaps({ prev, Y, IDS, men, get, readNow = true, wait = () => { } }) { const N = prev && prev.v === 1 && prev.s === Y ? prev : { v: 1, s: Y, past: {}, wk: {}, fin: {} }, have = new Set(Object.values(IDS)), miss = Object.keys(men).filter(g => have.has(g) && !(N.ids || []).includes(g)); let reads = 0;
+  /* a man who has joined the list since (a contract corrected), or whose name has been matched since (Dec 26), means reading the seasons again */
+  if (miss.length) { N.past = {}; N.wk = {}; N.fin = {}; N.men = Object.keys(men); N.ids = N.men.filter(g => have.has(g)) }
   for (const y of [Y - 2, Y - 1]) if (!N.past[y]) { const W = {}; for (let w = 1; w <= 18; w++) { const J = await get(y, w); reads++; if (!J) throw new Error(`${y} week ${w} couldn't be read`); W[w] = weekSnaps(J, IDS, men); await wait() } N.past[y] = addUp(W) }
   if (readNow || !Object.keys(N.wk).length) { let last = 0; for (let w = 1; w <= 18; w++) { if (N.fin[w] && N.wk[w]) { last = w; continue } const J = await get(Y, w); reads++; const M = J ? weekSnaps(J, IDS, men) : {}; if (!Object.keys(M).length) break; N.wk[w] = M; last = w; await wait() } for (const w in N.wk) if (+w < last) N.fin[w] = 1 }
   return { notes: N, reads, S: { ...N.past, [Y]: addUp(N.wk) } } }

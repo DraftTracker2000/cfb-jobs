@@ -58,6 +58,15 @@ export function easternRows(list, steps) { if (!steps || !list) return list; con
 export const keepPick = (g, kept, now) => { const k = kept[g.id]; return k && k.p != null && (g.status === "final" || Date.parse(g.startDate) <= now) ? k : null };
 /* home-relative spread → did the home team cover? 1 / 0 / 0.5 (push) */
 export const homeCover = (hs, as, spread) => { const v = hs - as + spread; return v > 0 ? 1 : v < 0 ? 0 : .5 };
+/* how good each team was over a finished season, in points: every score, home court taken out, a margin past 30 counted as 30, pulled a little toward even. rows: ghist's. → { r: { team: points }, hc } */
+export function seasonPoints(rows) { const G = rows.filter(r => r[4] != null && r[5] != null).map(r => [r[2], r[3], r[6] ? 0 : 1, Math.max(-30, Math.min(30, r[4] - r[5]))]), by = {}, v = {}; let hc = 3; for (const g of G) { (by[g[0]] = by[g[0]] || []).push([g[1], 1, g]); (by[g[1]] = by[g[1]] || []).push([g[0], -1, g]); v[g[0]] = v[g[1]] = 0 }
+  for (let k = 0; k < 300; k++) { let mv = 0; for (const t in by) { let a = 0; for (const [o, s, g] of by[t]) a += s * (g[3] - g[2] * hc) + v[o]; const n = a / (by[t].length + 1); mv = Math.max(mv, Math.abs(n - v[t])); v[t] = n } const H = G.filter(g => g[2]); hc = H.length ? H.reduce((a, g) => a + g[3] - v[g[0]] + v[g[1]], 0) / H.length : 3; if (mv < .005) break }
+  return { r: v, hc } }
+/* old lines on the wrong team (Dec 26, the Data Checker's find): at a neutral site the feed now and then has the spread on the other side, Kansas +7.5 against Wisconsin. A line of 5 or more that points the other way from both teams' whole season by
+   5 or more is turned round: 122 of 1,797 since 2021-22, none this season; as written they miss the score by 23 points, turned by 10. Away from neutral sites it hardly happens (25 of 14,833), so those are left. Turned once, it no longer points the other way */
+export function turnLines(GH, years = Object.keys(GH.lines || {})) { const out = {}; for (const y of years) { const R = (GH.seasons || {})[y], L = GH.lines[y]; if (!R || !L) continue; const N = R.filter(r => r[6] && r[4] != null && L[r[0]] && Math.abs(L[r[0]][0]) >= 5); if (!N.length) continue; const { r: v } = seasonPoints(R);
+    for (const r of N) { const l = L[r[0]], e = v[r[2]] - v[r[3]]; if (l[0] * e > 0 && Math.abs(e) >= 5) { l[0] = -l[0]; (out[y] = out[y] || []).push(r[0]) } } }
+  return out }
 /* pick the line to use: consensus if present, else the first provider with a spread */
 export function pickLine(lines) {
   if (!lines || !lines.length) return null;
@@ -163,6 +172,7 @@ export async function buildGames({ cb, getPack, putPack, log, S, NEXT, off, G, D
   /* the scores our source has wrong, and the games it lacks (job/cbbfix.mjs): put on every run, saved once when anything changes */
   try { const { readFileSync } = await import("node:fs"), F = JSON.parse(readFileSync(new URL("./cbb-results-fix.json", import.meta.url), "utf8")), sid = Object.fromEntries((teamList || []).filter(t => t.sourceId).map(t => [String(t.sourceId), t.id])), n = resultsFix(GH, F, x => sid[String(x)]);
     if (n.fix + n.open + n.add + n.drop + n.nu) { GH.fixAt = Date.now(); await putPack("p2000_cbb-ghist", GH) } log(`past results put right: ${n.fix} scores, ${n.open} unknown, ${n.add} games added, ${n.drop} copies out, ${n.nu} neutral marks`) } catch (e) { log("past results: " + e.message) }
+  try { const T = turnLines(GH), n = Object.values(T).flat().length; if (n) { GH.turn = GH.turn || {}; for (const y in T) GH.turn[y] = [...(GH.turn[y] || []), ...T[y]]; await putPack("p2000_cbb-ghist", GH) } log(`past lines on the wrong team, turned round: ${n}${n ? " (" + Object.entries(T).map(([y, L]) => y + ": " + L.length).join(", ") + ")" : ""}`) } catch (e) { log("past lines: " + e.message) }
   /* ---- this season (and next season's schedule) ---- */
   const LINES = {}, TV = {};
   /* a finished season's lines and TV don't change: the off-season re-uses them from the last games pack */

@@ -151,12 +151,15 @@ export function parseAllStarList(html) {
       if (n && ys.length === n) out[nm] = ys.map(y => y - 1) }
     if (Object.keys(out).length) break }
   return out }
-export async function fixAllStars({ getPack, putPack, log = console.log, force = false }) {
+/* the list is asked for up to four times when Wikipedia says it's busy, and the last good one is kept (p2000_cbb-allstars): on Dec 26 one "429" right after the careers were read again left dunk-contest winners as All-Stars (Mac McClung 3).
+   Held to the kept list the file isn't marked, so the next run asks again */
+export async function fixAllStars({ getPack, putPack, log = console.log, force = false, wait = ms => new Promise(z => setTimeout(z, ms)) }) {
   const C = await getPack("p2000_cbb-nbacareers"); if (!C || !C.aw) return log("all-stars: no careers pack");
   if (C.asv === 1 && !force) return;
-  const r = await fetch("https://en.wikipedia.org/w/api.php?" + new URLSearchParams({ action: "parse", page: "List of NBA All-Stars", prop: "text", format: "json", formatversion: "2" }), { headers: WUA });
-  if (!r.ok) return log("all-stars: list read failed " + r.status); const L = parseAllStarList((await r.json()).parse.text);
-  if (Object.keys(L).length < 400) return log(`all-stars: only ${Object.keys(L).length} players read — left as it was`);
+  const ask = async () => { for (let a = 0; a < 4; a++) { if (a) await wait(20000 * a); try { const r = await fetch("https://en.wikipedia.org/w/api.php?" + new URLSearchParams({ action: "parse", page: "List of NBA All-Stars", prop: "text", format: "json", formatversion: "2" }), { headers: WUA });
+    if (r.ok) return parseAllStarList((await r.json()).parse.text); log("all-stars: list read failed " + r.status) } catch (e) { log("all-stars: " + e.message) } } return {} };
+  let L = await ask(), n = Object.keys(L).length, live = n >= 400;
+  if (!live) { const K = await getPack("p2000_cbb-allstars").catch(() => null); if (!K || !K.l || Object.keys(K.l).length < 400) return log(`all-stars: only ${n} players read — left as it was`); L = K.l; log(`all-stars: the last good list, ${Object.keys(L).length} players`) }
   /* names as keys without accents or punctuation. A name the list spells another way (Mike Conley Jr., Rod Hundley,
      Nathaniel Clifton) is the same player when the last name and every year match. Picks outside a player's own NBA years are never
      given to him (two players named Eddie Johnson share one name here). */
@@ -169,7 +172,7 @@ export async function fixAllStars({ getPack, putPack, log = console.log, force =
     if (want.join() === have.join()) continue;
     const st = (C.p || {})[nm]; if (st && st.length && want.some(y => !st.some(t => y >= t[1] - 1 && y <= t[2]))) { if (ex.length < 12) ex.push(`${nm} left as is (list years outside his career)`); continue } if (!want.length) removed++; else if (!have.length) added++; else changed++; if (ex.length < 12) ex.push(`${nm} ${have.length}→${want.length}`);
     const rest = (C.aw[nm] || []).filter(x => x[0] !== "allstar"); const nw = rest.concat(want.map(y => ["allstar", y])); if (nw.length) C.aw[nm] = nw; else delete C.aw[nm] }
-  C.asv = 1; await putPack("p2000_cbb-nbacareers", C);
+  if (live) { C.asv = 1; await putPack("p2000_cbb-allstars", { v: 1, t: Date.now(), l: L }).catch(e => log("all-stars: " + e.message)) } else delete C.asv; await putPack("p2000_cbb-nbacareers", C);
   log(`all-stars: list of ${Object.keys(L).length} players · ${changed} counts fixed, ${removed} players' picks taken off (not on the list), ${added} added · ${ex.join(", ")}`) }
 /* G League honors read as NBA ones (Nov 21 — found building Lock It In's NBA side: NBA MVP for Ansu Sesay 2001–02, Tony Allen 2003–04,
    Matt Carroll 2004–05 and Rookie of the Year for Desmond Penigar 2003–04, James Thomas 2004–05; the owner, 2:50 am: "seems like a no brainer

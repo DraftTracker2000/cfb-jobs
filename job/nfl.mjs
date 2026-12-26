@@ -184,7 +184,7 @@ export async function rosterJerseys(S, log) {
 const suppPick = o => num(o.draft_pick) === 1 && num(o.draft_round) > 1;
 const fileJersey = (o, last) => { const n = num(o.jersey_number); return n == null || (n === 0 && !(last >= 2023)) ? null : n };
 /* the file leaves 547 men's college blank ("NA"), 197 of them on 2026 teams; 285 are filled from the college rosters by the same ESPN id (job/nfl-college-fill.json), the rest are empty, never "NA" (Dec 23) */
-let CFILL = null; const colOf = o => { const c = String(o.college_name || "").trim(); return c && c !== "NA" ? c : (CFILL && CFILL[o.gsis_id]) || null };
+let CFILL = null; const colOf = o => { const c = String(o.college_name || "").replace(/&amp;/g, "&").trim(); return c && c !== "NA" ? c : (CFILL && CFILL[o.gsis_id]) || null };
 export async function players(log, S) {
   if (!CFILL) try { const { readFileSync } = await import("node:fs"); CFILL = JSON.parse(readFileSync(new URL("./nfl-college-fill.json", import.meta.url), "utf8")).c } catch (e) { CFILL = {}; log && log("nfl: colleges: " + e.message) }
   const t = await get("players/players.csv", log); const out = {}, def = {}, rd = {}; let drafted = [], espn = {}, kp = {}, ol = {};

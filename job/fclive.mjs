@@ -29,7 +29,7 @@ export const med = a => { a = a.filter(x => isFinite(x)).sort((x, y) => x - y); 
 export function verdict(card, espn, plays, seen, from, to, fb) { const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), R = {};
   R.score = compare(card, espn, x => x.as == null ? null : [x.as, x.hs], same); R.period = compare(card, espn, x => x.st === "in" && x.q ? x.q : null, same, 60e3);
   const on = x => x.st === "in" && !x.half && !/^0?0?:?00?(:00)?$/.test(x.clk || "");   /* not at a break between halves or quarters */
-  if (fb) { R.ball = compare(card, espn, x => on(x) && x.ball ? x.ball : null, same); R.down = compare(card, espn, x => on(x) && x.dn && x.yd != null ? [x.dn, x.ds, x.yd] : null, (a, b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= 1 && Math.abs(a[2] - b[2]) <= 1); R.timeouts = compare(card, espn, x => on(x) && x.to ? x.to : null, same, 60e3) }
+  if (fb) { R.ball = compare(card, espn, x => on(x) && x.ball ? x.ball : null, same); R.down = compare(card, espn, x => on(x) && x.dn && x.yd != null ? [x.dn, x.ds, x.yd] : null, (a, b) => a[0] === b[0] && (Math.abs(a[1] - b[1]) <= 1 || b[1] === 0 && Math.abs(a[1] - a[2]) <= 1) && Math.abs(a[2] - b[2]) <= 1)   /* (Dec 25) the card's "& goal" is a 0; ESPN writes the yards left to the goal line */; R.timeouts = compare(card, espn, x => on(x) && x.to ? x.to : null, same, 60e3) }
   const last = new Set(card.length ? card[card.length - 1][1].ids : []), E1 = new Set(plays.map(p => p.id)), old = plays.filter(p => p.t && p.t < to - 180e3); R.missing = old.filter(p => !last.has(p.id)).map(p => [p.q, p.c, p.tx]); R.extra = [...last].filter(i => i && !E1.has(i)).length;
   R.delay = med(plays.filter(p => p.t > from && seen[p.id]).map(p => seen[p.id] - p.t)); return R }
 

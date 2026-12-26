@@ -9,6 +9,8 @@
 
 import { gzipSync } from "node:zlib";
 
+/* an apostrophe the feed garbled ("Jesâ€™Ius Ragland") back to one */
+export const recName = s => String(s || "").replace(/Ã¢â‚¬[˜™œËœ]*|â€[™˜]/g, "'");
 export async function buildColRecMap({ site, token, from = 2002, to, log = console.log }) {
   const H = { headers: { Authorization: "Bearer " + token } };
   let calls = 0;
@@ -21,7 +23,7 @@ export async function buildColRecMap({ site, token, from = 2002, to, log = conso
     const L = await cf(`/recruiting/players?year=${y}&classification=HighSchool`); let n = 0;
     for (const x of L || []) { const t = x.committedTo, h = x.hometownInfo || {}, lon = +h.longitude, lat = +h.latitude;
       if (!t) { noSch++; continue } if (!isFinite(lon) || !isFinite(lat) || (!lon && !lat)) { noLoc++; continue }
-      r.push([Math.round(lon * 100), Math.round(lat * 100), +x.stars || 0, y, ix(sch, si, t), ix(pos, pi, x.position || ""), ix(town, ti, [x.city || "", x.stateProvince || "", x.country || "USA"].join("|")), x.name || ""]); n++ }
+      r.push([Math.round(lon * 100), Math.round(lat * 100), +x.stars || 0, y, ix(sch, si, t), ix(pos, pi, x.position || ""), ix(town, ti, [x.city || "", x.stateProvince || "", x.country || "USA"].join("|")), recName(x.name)]); n++ }
     per[y] = n; log(`recmap: ${y} · ${n} signees`) }
   log(`recmap: ${r.length} signees, ${sch.length} schools, ${from}–${to} · left out: ${noSch} with no school, ${noLoc} with no hometown coordinates · ${calls} CFBD calls`);
   return { d: { v: 2, from, to, at: Date.now(), sch, pos, town, r }, per, noSch, noLoc, calls };

@@ -1,0 +1,6 @@
+live check col: Illinois Fighting Illini at North Carolina Tar Heels (401874419), 25 minutes from 3:44:15 PM ET
+  computer · ball: 4:03:32 PM to 4:04:04 PM (31 s) card "away", ESPN "home"
+  computer · down: 3:44:39 PM to 3:45:53 PM (74 s) card [1,10,25], ESPN [1,10,36]
+  phone · ball: 4:03:31 PM to 4:04:03 PM (31 s) card "away", ESPN "home"
+  phone · down: 3:44:44 PM to 3:45:37 PM (53 s) card [1,10,25], ESPN [3,3,32]
+live check col · Illinois Fighting Illini at North Carolina Tar Heels · 98 ESPN reads, 32 plays · 4 to look at · a play is on the card 83 s after it happens (middle of 24; 52 to 107)

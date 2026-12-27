@@ -1,0 +1,205 @@
+{
+ "about": "By hand, for job/mlbnow.mjs (the owner's pick, 5:1x pm Dec 26: \"ESPN's list, and we add what it misses\"). add: a move the list leaves out, [day, man, from, to, kind, years (0: not known), where it was checked]. set: what the list has wrong or leaves blank, by \"man day\" or \"man day club\". years: a length the list leaves blank, by \"man club\", from AP's list of signings (Dec 24). gone: let go, and the list has no line for it, [day, man, club, where]. ok: a man the run asked about, looked up and right as he is. names: how the list spells a man of ours. The job says so when the list has caught up and a row here can go.",
+ "names": {
+  "Matthew Boyd": "boydm001",
+  "José A. Ferrer": "ferrj002",
+  "Pete Fairbanks": "fairp001",
+  "Michael Soroka": "sorom001"
+ },
+ "set": {
+  "orzee001 20261102 CHA": {
+   "drop": 1,
+   "why": "both Chicago clubs are down for him; the Cubs announced it"
+  },
+  "bubik001 20261125": {
+   "yrs": 1,
+   "why": "the Guardians and AP: one year"
+  }
+ },
+ "add": [
+  [
+   20261201,
+   "fairp001",
+   "MIA",
+   "SLN",
+   "s",
+   1,
+   "AP's list of signings, Dec 24; ESPN's tracker"
+  ],
+  [
+   20261201,
+   "piven001",
+   "SDN",
+   "WAS",
+   "s",
+   1,
+   "AP's list of signings, Dec 24; ESPN's tracker"
+  ],
+  [
+   20261130,
+   "holmc001",
+   "CHN",
+   "LAN",
+   "s",
+   2,
+   "AP's list of signings, Dec 24; ESPN's tracker"
+  ],
+  [
+   20261129,
+   "morea001",
+   "SDN",
+   "TOR",
+   "s",
+   5,
+   "AP's list of signings, Dec 24; ESPN's tracker"
+  ],
+  [
+   20261201,
+   "gricr001",
+   "CHA",
+   "MIA",
+   "s",
+   1,
+   "AP's list of signings, Dec 24; the Marlins' announcement"
+  ],
+  [
+   20261201,
+   "sorom001",
+   "ARI",
+   "MIL",
+   "s",
+   1,
+   "AP's list of signings, Dec 24; MLB Trade Rumors"
+  ],
+  [
+   20261130,
+   "canng001",
+   "SDN",
+   "SLN",
+   "s",
+   1,
+   "AP's list of signings, Dec 24; mlb.com's article"
+  ],
+  [
+   20261201,
+   "vargi001",
+   "ARI",
+   "MIA",
+   "s",
+   1,
+   "AP's list of signings, Dec 24"
+  ],
+  [
+   20261130,
+   "wongc001",
+   "BOS",
+   "PIT",
+   "s",
+   0,
+   "mlb.com's article (the Baseball Checker)"
+  ],
+  [
+   20261112,
+   "phile001",
+   "LAN",
+   "ATL",
+   "s",
+   3,
+   "AP's list of signings, Dec 24"
+  ],
+  [
+   20261201,
+   "sulsc001",
+   "TBA",
+   "CIN",
+   "s",
+   0,
+   "mlb.com's article (the Baseball Checker)"
+  ],
+  [
+   20261110,
+   "weisr001",
+   "HOU",
+   "SDN",
+   "s",
+   1,
+   "the Padres' announcement; MLB Trade Rumors"
+  ],
+  [
+   20261130,
+   "cabaj001",
+   "NYA",
+   "SEA",
+   "t",
+   0,
+   "both clubs' announcement (MLB Trade Rumors); the Spokesman-Review"
+  ],
+  [
+   20261130,
+   "ruckm001",
+   "SEA",
+   "NYA",
+   "t",
+   0,
+   "both clubs' announcement (MLB Trade Rumors); NBC Sports"
+  ],
+  [
+   20261201,
+   "crisj001",
+   "COL",
+   "HOU",
+   "t",
+   0,
+   "mlb.com, Dec 2; FanGraphs' trade list (the Baseball Checker)"
+  ],
+  [
+   20261201,
+   "stalg001",
+   "MIL",
+   "HOU",
+   "t",
+   0,
+   "mlb.com, Dec 2; FanGraphs' trade list (the Baseball Checker)"
+  ],
+  [
+   20261201,
+   "montf001",
+   "NYN",
+   "CIN",
+   "s",
+   0,
+   "mlb.com's article (the Baseball Checker); he sat out 2026"
+  ]
+ ],
+ "years": {
+  "kinei001 ATH": 1,
+  "peraf001 BAL": 5,
+  "bauej001 BOS": 4,
+  "may-d003 CHA": 3,
+  "pagae001 DET": 1,
+  "suteb001 NYA": 1,
+  "chisj001 TOR": 2,
+  "roget003 CHN": 5,
+  "deloe001 CIN": 1,
+  "sandp002 COL": 3,
+  "sancg002 MIA": 1,
+  "vesia001 NYN": 3,
+  "abreb002 SDN": 3,
+  "puk-a001 WAS": 1,
+  "montf001 CIN": 1,
+  "sulsc001 CIN": 1,
+  "wongc001 PIT": 1
+ },
+ "gone": [
+  [
+   20261113,
+   "nicok001",
+   "WAS",
+   "MLB Trade Rumors; NBC Sports (the Data Checker)"
+  ]
+ ],
+ "ok": {
+  "jumpg001": "the Athletics' man; the Rays' line of Dec 1 has no trade behind it (the Data Checker)",
+  "thomr007": "a rehab game in the Rangers' town, Sept 22; the Diamondbacks' man"
+ }
+}

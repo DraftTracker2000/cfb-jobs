@@ -10,7 +10,8 @@
    3. Totals, small enough for the pages: for each official his seasons and the teams and coaches he's toughest on, most lenient to, and
       wins and loses with (p2000_cbb-refcar-<lg><shard>), and for each coach every official he's had (p2000_cbb-coachref-<lg><shard>).
       Fouls "vs their usual" = a team's fouls in his games against that team's own average that season. */
-import { bbRefRow, BB_REF_COLS, refNm } from "./lib/bbref.mjs";
+import { readFileSync } from "node:fs";
+import { bbRefRow, BB_REF_COLS, refNm, nbaClubs } from "./lib/bbref.mjs";
 import { csvRows } from "./lib/files.mjs";
 
 const UA = { "User-Agent": "mycbbbigboard.com data job" };
@@ -74,6 +75,9 @@ export function fillLines(P, find) { let n = 0; for (const r of Object.values(P.
    have them all (each man's, added up: the same as the team's in 2,626 of 2,626 team games). An NBA game under 15 fouls isn't one: the fewest in three seasons of real games is 21 */
 export const NO_FOULS = 15;
 const thin = r => r[I.hF] != null && r[I.aF] != null && r[I.hF] + r[I.aF] < NO_FOULS;
+/* 90 college games of 2011-12 and 2012-13 are kept 0-0 though they were played: their scores (Dec 26, ref-scores.json). Only an empty one is filled */
+const SCORES = JSON.parse(readFileSync(new URL("./ref-scores.json", import.meta.url), "utf8")).g;
+export function scored(lg, id, r) { const x = lg === "c" && r.hs === 0 && r.as === 0 && SCORES[id]; if (x) { r.hs = x[0]; r.as = x[1] } return r }
 export const thinFouls = P => Object.values((P && P.g) || {}).filter(thin).length;
 /* the box file's rows → "game|team" → fouls */
 export function boxFouls(R) { const h = R[0] || [], g = h.indexOf("game_id"), t = h.indexOf("team_id"), f = h.indexOf("fouls"), o = {}; if (g < 0 || t < 0 || f < 0) return o; for (let i = 1; i < R.length; i++) { const x = R[i], v = parseFloat(x[f]); if (!x[g] || !isFinite(v)) continue; const k = parseInt(x[g]) + "|" + parseInt(x[t]); o[k] = (o[k] || 0) + v } return o }
@@ -132,8 +136,9 @@ export async function refHist({ getPack, putPack, log, NEXT, curNba, getOdds = n
   /* the last two seasons from the daily pack */
   const D = await getPack("p2000_cbb-refs").catch(() => null);
   const rows = { c: [], n: [] };
-  for (const lg of ["c", "n"]) { for (const [y, P] of Object.entries(raw[lg])) for (const r of Object.values(P.g || {})) rows[lg].push({ season: +y, ...Object.fromEntries(BB_REF_COLS.map((k, i) => [k, r[i]])) });
+  for (const lg of ["c", "n"]) { for (const [y, P] of Object.entries(raw[lg])) for (const [id, r] of Object.entries(P.g || {})) rows[lg].push(scored(lg, id, { season: +y, ...Object.fromEntries(BB_REF_COLS.map((k, i) => [k, r[i]])) }));
     if (D && D.g && D.cols) for (const r of Object.values(D.g[lg] || {})) rows[lg].push(Object.fromEntries(D.cols.map((k, i) => [k, r[i]]))) }
+  rows.n = rows.n.filter(nbaClubs);   /* (Dec 26) 25 All-Star games since 2004 and 3 nights called off counted as real ones; the kept files stay as they are */
   for (const lg of ["c", "n"]) for (const r of rows[lg]) r.refs = [...new Set((r.refs || []).map(refNm))];   /* games kept before Dec 15 */
   for (const r of rows.n) if (r.hF != null && r.aF != null && r.hF + r.aF < NO_FOULS) r.hF = r.aF = null;   /* still none on file: not counted, never a night without fouls */
   /* old box lines without team ids borrow them from the same abbreviation in the same season or later */

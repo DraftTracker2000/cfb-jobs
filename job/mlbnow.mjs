@@ -1,0 +1,75 @@
+/* Where every man is now (Dec 26, 2026; docs/plans/baseball-moves). The owner's picks, BP-11 and BP-12: "ESPN's list, and we add what it misses" · "Mets. we want to be ready for the live data injection."
+   One file says which club a man is on today, and everything reads it: his page, search, Watching, My Board, the club's roster, Teams › Moves. The winter's moves write it now; next season the live scores can
+   write the same file (a man in a club's box today is on that club). His numbers stay with the club he had them for: this file never touches a season row.
+     p2000_mlb-now = { y the last finished season, thru the last move's day, c: { id: club now }, m: [[day, id, from, to, kind, years, the last year he played if it isn't y]] }   kind: s signed, t traded, w waivers, m a minor-league deal
+   The lines: ESPN's open transactions list (the one football's trades come from; on the 🚩 list), free text by day and club. By hand: job/mlb-now-hand.json, what it misses or has wrong, each held to a second place.
+   What the list can't be trusted on, all found Dec 26 by the Baseball Checker and this chat: it leaves out about one move in seven; two clubs can have the same man on one day; a waiver line names the club he came
+   from, which can be one he never played for; a sentence can end in a year ("…option for 2028. Reinstated…"). So a man with two clubs in one day is asked about, and so is any man a club names who we have elsewhere. */
+import fs from "node:fs"; import { gzipSync } from "node:zlib";
+export const FEED = "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/transactions", NAME = "p2000_mlb-now";
+const AB = { WSH: "WAS", CHW: "CHA", CWS: "CHA", CHC: "CHN", NYM: "NYN", NYY: "NYA", LAD: "LAN", LAA: "ANA", SD: "SDN", SF: "SFN", STL: "SLN", TB: "TBA", KC: "KCA", OAK: "ATH" }, ab = a => AB[a] || a;
+const CITY = Object.entries({ "Arizona": "ARI", "Atlanta": "ATL", "Baltimore": "BAL", "Boston": "BOS", "Chicago Cubs": "CHN", "Chicago White Sox": "CHA", "Cincinnati": "CIN", "Cleveland": "CLE", "Colorado": "COL", "Detroit": "DET", "Houston": "HOU", "Kansas City": "KCA", "Los Angeles Angels": "ANA", "L.A. Angels": "ANA", "Los Angeles Dodgers": "LAN", "L.A. Dodgers": "LAN", "Miami": "MIA", "Milwaukee": "MIL", "Minnesota": "MIN", "New York Mets": "NYN", "N.Y. Mets": "NYN", "New York Yankees": "NYA", "N.Y. Yankees": "NYA", "Athletics": "ATH", "Philadelphia": "PHI", "Pittsburgh": "PIT", "San Diego": "SDN", "San Francisco": "SFN", "Seattle": "SEA", "St. Louis": "SLN", "Tampa Bay": "TBA", "Texas": "TEX", "Toronto": "TOR", "Washington": "WAS" }).sort((a, b) => b[0].length - a[0].length);
+const city = s => (CITY.find(([k]) => String(s).replace(/^the /, "").startsWith(k)) || [])[1] || null;
+export const key = s => String(s).replace(/\b(Jr|Sr|II|III|IV)\b\.?/g, "").normalize("NFD").replace(/[^A-Za-z]/g, "").toLowerCase();
+const POS = /\b(?:RHPs?|LHPs?|RGPs?|SPs?|RPs?|Cs?|1Bs?|2Bs?|3Bs?|SSs?|LFs?|CFs?|RFs?|OFs?|INFs?|IFs?|DHs?|UTs?|UTL|UTIL|catchers?|outfielders?|infielders?|pitchers?)\b/g;
+const VERB = "Agreed|Acquired|Claimed|Claimer|Designated|Selected|Released|Sent|Reinstated|Activated|Signed|Traded|Named|Returned|Assigned|Exercised|Declined|Placed|Optioned|Recalled|Purchased|Transferred|Promoted|Fired";
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const years = (s, w) => { const i = s.indexOf(w), m = i >= 0 && /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ]years?/.exec(s.slice(i)); return m ? NUM[m[1]] : 0 };
+/* his own terms: the first "(one-year)" or "on a … contract" after his name. A line can sign two men and give a third a minor-league deal */
+const minor = (s, w) => { const i = s.indexOf(w), m = i >= 0 && /\(([^)]*)\)|\bon (.*?)\b(?:contracts?|deals?)\b/.exec(s.slice(i)); return m ? /minor/i.test(m[0]) : /minor[- ]league/i.test(s) };
+const men = s => s.replace(/\bJ\.P\. /g, "JP ").replace(POS, ",").split(/,| and |\(|\)|;/).map(w => w.replace(/\bon (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|major|minor)\b.*$|\bto (?:a|minor|major)\b.*$|\bfrom .*$|\bon$|\boutright.*$|\bfor assign.*$|\boff waivers.*$|\bin (?:the|exchange)\b.*$/, "").replace(/^[\s.]+|[\s.]+$/g, "")).filter(w => w.split(/\s+/).length >= 2 && !/cash considerations|to be named|contracts?$|draft pick/i.test(w));
+
+/* the list's lines → every man it names: { d, to, from, k, n, yrs }. k: s t w m as above, "n" just named by that club (activated, designated, sent down…), "x" released */
+export function readLines(tx) { const out = [], S = new RegExp(`(?<=[a-zà-ÿ)A-Z\\d]{2})\\.+\\s+(?=(?:${VERB})\\b)`);
+  for (const t of tx) { const d = +String(t.date).slice(0, 10).replace(/-/g, ""), T = ab(t.team); if (!d || !T) continue;
+    for (const s of String(t.text).split(S)) { const v = s.split(/\s/)[0], add = (body, to, k, from) => { for (const n of men(body)) { const w = n.replace(/^JP /, "J.P. "), q = k === "s" && minor(s, w) ? "m" : k; out.push({ d, to, from: from || null, k: q, n, yrs: q === "s" ? years(s, w) : 0 }) } };
+      if (v === "Agreed" || v === "Signed") { if (/extension/i.test(s)) add(s.replace(/^Agreed to terms (?:with|on)|^Signed/, ""), T, "n"); else add(s.replace(/^Agreed to terms (?:with|on)|^Signed/, ""), T, "s") }
+      else if (v === "Acquired") { const m = /^Acquired (.*?) (?:from|fro\.) (.*?),? (?:in exchange )?for (.*)$/.exec(s), F = m && city(m[2]); if (F) { add(m[1], T, "t", F); add(m[3], F, "t", T) } else { const q = /^Acquired (.*?) (?:from|fro\.) (.*)$/.exec(s); add(q ? q[1] : s.slice(8), T, "t", q && city(q[2])) } }
+      else if (v === "Traded") { const m = /^Traded (.*?) to (.*?),? (?:in exchange )?for (.*)$/.exec(s), F = m && city(m[2]); if (F) { add(m[1], F, "t", T); add(m[3], T, "t", F) } }
+      else if (v === "Claimed" || v === "Claimer") { const f = s.split(/off waivers from /)[1]; add(s.slice(7), T, "w", f && city(f)) }
+      else if (/^(Designated|Released|Sent|Reinstated|Activated|Placed|Optioned|Recalled|Transferred|Exercised)$/.test(v)) add(s.slice(v.length).replace(/ for assignment.*| outright.*| from the .*| on the .*| to (?!be)[A-Z].*/, ""), T, v === "Released" ? "x" : "n") } }
+  return out }
+
+/* who: { id: [name, last club he played for, last year, the day of his last game] } · y the last finished season · winter: the day its winter begins. A man's lines count from the day after his last game, so one
+   claimed in September who never played for his new club is on it (Philip Abner, Mets); the page of moves is the winter's only. hand: { names: { "Matthew Boyd": id }, set: { "id day": { to, from, yrs, drop } }, add: [[day, id, from, to, kind, years, "where it was checked"]], ok: { id: "why he's right" } } */
+export function buildNow({ tx, who, y, winter = y * 1e4 + 1025, hand = {} }) { const by = {}, ask = [], lost = new Set(), R = [], named = [], gone = [], S = hand.set || {}, used = new Set();
+  for (const [id, w] of Object.entries(who)) if (w[2] >= y - 2) (by[key(w[0])] ??= []).push(id);
+  const find = n => { const q = (hand.names || {})[n]; if (q) return q; const L = by[key(n)] || []; if (L.length < 2) return L[0]; const now = L.filter(i => who[i][2] === y); return now.length === 1 ? now[0] : null };
+  for (const l of readLines(tx)) { const id = find(l.n); if (id && l.d <= who[id][3]) continue; if (!id) { if (l.d < winter) continue; if (!/[nmx]/.test(l.k)) lost.add(l.n); if (id === null) ask.push(`${l.n}: two men of that name (${l.to}, ${l.d})`); continue }
+    const h = S[`${id} ${l.d} ${l.to}`] || S[`${id} ${l.d}`]; if (h) used.add(S[`${id} ${l.d} ${l.to}`] ? `${id} ${l.d} ${l.to}` : `${id} ${l.d}`); if (h && h.drop) continue; const r = { ...l, ...(h || {}), id }; if (l.k === "x") gone.push(r); else (l.k === "n" ? named : R).push(r) }
+  for (const [d, id, f, to, k, n] of hand.add || []) { if (!who[id]) { ask.push(`by hand: no such man, ${id}`); continue } if (R.some(r => r.id === id && r.to === to && r.k !== "m")) ask.push(`${who[id][0]}: typed by hand, and the list has him now too (${to}); the hand line can go`); R.push({ d, id, from: f, to, k, yrs: n || 0, hand: 1 }) }
+  for (const [d, id, t] of hand.gone || []) if (who[id] && d > who[id][3]) gone.push({ d, id, to: t });   /* let go, and the list has no line for it */
+  for (const k in S) if (!used.has(k)) ask.push(`by hand: nothing on the list for "${k}" any more`);
+  R.sort((a, b) => a.d - b.d); const day = {}, M = {}; for (const r of R) (day[r.id + " " + r.d] ??= new Set()).add(r.to);
+  for (const [k, s] of Object.entries(day)) if (s.size > 1) ask.push(`${who[k.split(" ")[0]][0]}: ${[...s].join(" and ")} on one day, ${k.split(" ")[1]}`);
+  /* one row a man for the winter: from the club that had him before his first move of it to the one that has him now; the day, the kind and the years are his last move's (the same deal written twice keeps its
+     first day, and the years, whichever line had them) */
+  const at = {}, len = hand.years || {}; for (const r of R) { const was = r.from || (at[r.id] || {}).to || who[r.id][1], o = M[r.id]; if (r.d < winter && r.k === "m") continue; at[r.id] = { d: r.d, to: r.to }; if (r.d < winter) continue;   /* a minor-league deal made during the season ended with it */
+   
+    if (!o) M[r.id] = { d: r.d, from: was, to: r.to, k: r.k, yrs: r.yrs }; else if (o.to === r.to && o.k === r.k) o.yrs = r.hand ? r.yrs : o.yrs || r.yrs; else Object.assign(o, { d: r.d, to: r.to, k: r.k, yrs: r.yrs }) }
+  for (const k in len) { const [id, to] = k.split(" "), o = M[id]; if (!o || o.to !== to || o.k !== "s") ask.push(`by hand: a length for "${k}", and he has no such deal`); else o.yrs = len[k] }
+  /* let go: he's on no club, so he goes back to the last one he played for, as if he hadn't moved (three men in 2026: Wyatt Mills, Jared Oliva, Jackson Rutledge). One let go after a winter move is asked about */
+  for (const r of gone) if (at[r.id] && (r.d > at[r.id].d || r.d === at[r.id].d && r.to === at[r.id].to)) { if (M[r.id]) ask.push(`${who[r.id][0]}: ${r.to} let him go on ${r.d}, after his move`); delete at[r.id] }
+  const c = {}; for (const [id, w] of Object.entries(who)) if (w[2] === y || M[id]) c[id] = at[id] ? at[id].to : w[1];
+  /* our own check on what the list leaves out: a club that designates, sends down or activates a man has him. When the last word on him is another club's, he goes on that club, and he's asked about, because how he got
+     there isn't on the list (Clay Holmes: never "signed", only "activated" by the Dodgers). Two clubs on that day: ours stays, and he's asked about */
+  const end = {}; for (const r of named) { if (gone.some(g => g.id === r.id && (g.d > r.d || g.d === r.d && g.to === r.to))) continue;   /* a release ends every line before it */ const e = end[r.id]; if (!e || r.d > e.d) end[r.id] = { d: r.d, C: new Set([r.to]) }; else if (r.d === e.d) e.C.add(r.to) }
+  for (const [id, e] of Object.entries(end)) { const o = at[id], L = [...e.C]; if (!c[id] || (L.length === 1 && L[0] === c[id]) || (o && o.d > e.d) || (o && o.d === e.d && M[id] && L.length === 1 && M[id].from === L[0]) || (hand.ok || {})[id]) continue;
+    if (L.length === 1) c[id] = L[0]; ask.push(`${who[id][0]}: ${L.join(" and ")} had him on ${e.d}, and the last move we have puts him on ${o ? o.to : who[id][1]}; he's on ${c[id]} now`) }
+  const m = Object.entries(M).map(([id, o]) => [o.d, id, o.from, o.to, o.k, o.yrs || 0, ...(who[id][2] === y ? [] : [who[id][2]])]).sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));
+  return { now: { y, thru: tx.reduce((a, t) => Math.max(a, +String(t.date).slice(0, 10).replace(/-/g, "")), 0), c, m }, ask: [...new Set(ask)], lost: [...lost] } }
+
+/* the season rows the site has → who: a man's last row is the club he finished with (job/mlbtables.mjs puts a season's clubs in the order he left them). A pitcher's from his pitching */
+export function whoOf(people, bat, pit, search) { const pos = Object.fromEntries((search || []).map(r => [r[0], r[4]])), who = {}; for (const [id, p] of Object.entries(people)) { const B = bat[id] || [], P = pit[id] || [], L = pos[id] === "P" && P.length ? P : B.length ? B : P; if (!L.length) continue; const y = Math.max(...L.map(r => r[0])), r = L.filter(r => r[0] === y).pop(); who[id] = [p[0], r[1], y, +String(p[8] || "").replace(/-/g, "") || y * 1e4 + 1231] } return who }
+
+export async function feed({ since, get = async u => { const r = await fetch(u); if (!r.ok) throw new Error("ESPN's list: " + r.status); return r.json() } }) { const tx = []; for (let p = 1; p <= 60; p++) { const j = await get(`${FEED}?limit=100&page=${p}`), L = j.transactions || []; for (const t of L) tx.push({ date: t.date, team: t.team && t.team.abbreviation, text: t.description || "" }); if (!L.length || L.every(t => +String(t.date).slice(0, 10).replace(/-/g, "") < since)) break } return tx.filter(t => +String(t.date).slice(0, 10).replace(/-/g, "") >= since) }
+
+/* the job (MODE=mlbnow): reads the site's own season tables and ESPN's list, writes one small file. dry: says what it would write */
+export async function runNow({ site, jobToken, dry = false, log = console.log, get } = {}) { const auth = { Authorization: "Bearer " + jobToken }, pack = async n => { const r = await fetch(site + "/api/pack/p2000_mlb-" + n, { headers: auth }); if (!r.ok) throw new Error(`pack ${n}: ${r.status}`); return r.json() };
+  const [P, B, Q, S, old] = await Promise.all([pack("people"), pack("bat"), pack("pit"), pack("search"), pack("now").catch(() => null)]), y = +P.thru, hand = JSON.parse(fs.readFileSync(new URL("./mlb-now-hand.json", import.meta.url), "utf8")), from = (y - 1) * 1e4 + 1025;
+  const tx = await feed({ since: from, get }), who = whoOf(P.p, B.p, Q.p, S.r), { now, ask, lost } = buildNow({ tx, who, y, hand }), n = Object.keys(now.c).length, moved = now.m.filter(r => r[2] !== r[3] && r[4] !== "m").length;
+  if (!tx.length || n < 1200 || (old && old.y === y && moved < .9 * old.m.filter(r => r[2] !== r[3] && r[4] !== "m").length)) throw new Error(`where they are now: ${tx.length} lines, ${n} men, ${moved} moves, fewer than the file we have — nothing written`);
+  log(`::notice title=mlb::where they are now: ${n} men, ${moved} on a new club, through ${now.thru}; ${ask.length} to look at`); for (const a of ask) log("::warning title=mlb, look at::" + a); log("not men of ours: " + lost.join(", "));
+  const o = { v: 1, t: Date.now(), ...now, src: "ESPN's transactions list, and by hand where it misses one" }, body = gzipSync(Buffer.from(JSON.stringify(o))); if (dry) { log("dry run, nothing written"); return o }
+  let r = await fetch(site + "/api/pack/" + NAME, { method: "PUT", body, headers: { ...auth, "x-encoding": "gzip", "Content-Type": "application/json" } }); if (!r.ok) throw new Error("pack now: " + r.status); const x = await r.json();
+  r = await fetch(site + "/api/pack-index", { method: "PUT", body: JSON.stringify({ [NAME]: { sha: x.sha, bytes: x.bytes, at: Date.now() } }), headers: { ...auth, "Content-Type": "application/json" } }); if (!r.ok) throw new Error("pack index " + r.status); return o }

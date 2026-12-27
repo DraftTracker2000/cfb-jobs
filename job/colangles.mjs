@@ -158,7 +158,7 @@ export async function buildColAngles({ cf, season, log = console.log, prev = nul
   const keep = !team.length && prev && prev.season === season && prev.week === week && (prev.team || []).length; if (keep) log(`college angles: kept ${prev.team.length} from the earlier run for week ${week}`);
   { let w = 0, l = 0; for (const x of Object.values(past)) for (const a of x.team || []) { if (a.r === 1) w++; else if (a.r === 0) l++ } log(`college angles: this season so far ${w}–${l}`) }
   log(`college angles: ${season} week ${week} · ${WK.length} FBS games with a line · ${S.length} sides with 5+ games · ${team.length} angles · ${Object.keys(past).length} past weeks`);
-  const gOut = g => ({ id: g.id, home: g.home, away: g.away, sp: lines[g.id].sp, ou: lines[g.id].ou });
+  const gOut = g => ({ id: g.id, home: g.home, away: g.away, sp: lines[g.id].sp, ou: lines[g.id].ou, d: g.date, n: g.neutral ? 1 : 0 });
   /* a week already picked keeps its picks exactly as made (rule 17); an angle added that week gets its pick from the games still to play */
   if (!keep && prev && prev.season === season && prev.week === week && (prev.team || []).length) {
     const have = new Set(prev.team.map(a => a.k)), add = team.filter(a => !have.has(a.k) && ADDK[a.k]);

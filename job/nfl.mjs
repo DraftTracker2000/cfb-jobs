@@ -266,12 +266,24 @@ let SNAP_GET = null, SNAP_PUT = null;
 export function actRows(SN, out, D) {
   const act = {}; if (!SN) return act; const TW = {}, mine = {};
   for (const P of [out, D]) for (const id in P) for (const r of P[id]) { if (r[1] !== "R" || !r[3]) continue; if (r[2]) TW[r[3] + "|" + r[0]] = [r[2], r[4]]; (mine[id] = mine[id] || []).push([r[0], r[3]]) }
+  /* a man traded or picked up that week (Dec 26: 26 of 4,121 went to the wrong club, Kris Boyd's Houston game to Arizona): the feed gives his team's snaps that day, and every club's are known from the men with a line */
+  const SG = {}, sig = x => x && x[1] > 0 && x[3] > 0 ? x[1] + "|" + x[3] : null, club = {};
+  for (const id in mine) for (const [w, t] of mine[id]) { const k = SN[id] && sig(SN[id][w]); if (k) { const c = SG[t + "|" + w] = SG[t + "|" + w] || {}; c[k] = (c[k] || 0) + 1 } }
+  for (const tw in SG) { const [k] = Object.entries(SG[tw]).sort((a, b) => b[1] - a[1])[0], w = tw.split("|")[1]; (club[w + "|" + k] = club[w + "|" + k] || []).push(tw.split("|")[0]); SG[tw] = k }
   for (const id in SN) { const M = mine[id]; if (!M) continue;
     for (const [w0, x] of Object.entries(SN[id])) { const w = +w0, on = (x[0] || 0) > 0 || (x[2] || 0) > 0; if (!on || M.some(m => m[0] === w)) continue;
-      const t = M.slice().sort((a, b) => Math.abs(a[0] - w) - Math.abs(b[0] - w))[0][1], g = TW[t + "|" + w]; if (!g) continue;
+      let t = M.slice().sort((a, b) => Math.abs(a[0] - w) - Math.abs(b[0] - w))[0][1]; const k = sig(x);
+      if (k && SG[t + "|" + w] !== k) { const C = club[w + "|" + k] || [], own = C.filter(c => M.some(m => m[1] === c)); if (own.length === 1) t = own[0]; else if (C.length === 1) t = C[0] }   /* not that club's day: one of his others, or the only club it fits */
+      const g = TW[t + "|" + w]; if (!g) continue;
       (act[id] = act[id] || []).push([w, g[0], t, g[1], x[0] || 0, x[2] || 0]) } }
   return act;
 }
+/* a finished season's saved files given the snaps read since (Dec 26): the counts on a man's games, and the games he was in with no line. Nothing else in either file is touched. n = [games with no line, defenders' ones], before and after */
+export function snapRows(SN, L, DL) { const cnt = A => Object.values((A && A.p) || {}).reduce((a, x) => a + x.length, 0), was = [cnt(L.act), cnt(DL.act)], iS = L.cols.indexOf("snp"), iT = L.cols.indexOf("tsnp");
+  const act = actRows(SN, L.p, DL.p), actDef = {}; for (const id of Object.keys(act)) { if (!DL.p[id]) continue; const A = act[id].filter(a => a[5] > 0); if (A.length) actDef[id] = A.map(a => [a[0], a[1], a[2], a[3], a[5]]); if (!L.p[id]) delete act[id] }
+  let rows = 0; const now = [cnt({ p: act }), cnt({ p: actDef })]; if (now[0] < was[0] * .98 || now[1] < was[1] * .98) return { was, now, rows, held: true };
+  for (const id in L.p) { const m = SN[id]; if (!m) continue; for (const row of L.p[id]) { if (row[1] !== "R") continue; const x = m[row[0]]; if (x && (row[iS] !== x[0] || row[iT] !== x[1])) { row[iS] = x[0]; row[iT] = x[1]; rows++ } } }
+  L.act = { cols: ["week", "game", "team", "opp", "offSnp", "defSnp"], p: act }; DL.act = { cols: ["week", "game", "team", "opp", "defSnp"], p: actDef }; return { was, now, rows } }
 const OLP = p => /^(OL|OT|T|LT|RT|OG|G|LG|RG|C|IOL)$/i.test(p || "");
 /* raise watch (Dec 23, job/raisewatch.mjs): all three of the site's player lists, so a lineman's snaps have his name on them. null until the linemen's list has been written by the worker's daily read */
 async function raiseIds() { const IDS = {}; let ol = 0; for (const q of ["", "?idp=1", "?ol=1"]) { const r = await fetch((process.env.SITE_URL || "https://mycfbbigboard.com") + "/api/slp-players" + q, { headers: { Authorization: "Bearer " + (process.env.JOB_TOKEN || "") } }); if (!r.ok) throw new Error(`player list ${q || "offense"}: ${r.status}`);
@@ -1888,6 +1900,12 @@ export async function buildNfl({ api, getPack, getIndex, curYear, all = false, s
       if (s === lastPlayed) { let pb = null; try { pb = getPack ? await getPack(P("pbp-" + s)) : null } catch { } SYB.push(`${s} (rebuilt, as every run): ${syBrief(pb)} → ${syBrief(B)} · size ${kb(P("pbp-" + s))}`); GMB.push(`${s} (rebuilt, as every run): ${gmBrief(pb)} → ${gmBrief(B)} · size ${kb(P("pbp-" + s))}`); TSB.push(`${s} (rebuilt, as every run): ${tsBrief(pb)} → ${tsBrief(B)}`) }
       await put(P("pbp-" + s), B); if (s === lastPlayed && SYB.length) { const af = ` → ${((up[P("pbp-" + s)] || 0) / 1024).toFixed(0)} KB`; SYB[SYB.length - 1] += af; if (GMB.length) GMB[GMB.length - 1] += af; if (TSB.length) TSB[TSB.length - 1] += " · pbp pack" + af } }
   }
+  /* the finished seasons a plain run keeps (Dec 26): their snaps, read once for the men who had none, once the site's list has the defenders who have left. The season's own files are read back, given the snaps and written; no play-by-play is read */
+  if (!startsOnly && getPack) try { await slpMen(); if (SLP_MEN && MEN_V >= 3) for (let y = 2020; y < lastPlayed; y++) { if (seasons.includes(y)) continue; const S0 = await getPack(`p${y}_slpsnaps`).catch(() => null); if (!S0 || S0.men >= MEN_V && S0.on === MEN_V) continue;
+      const L = await getPack(P("logs-" + y)).catch(() => null), DL = await getPack(P("def-" + y)).catch(() => null); if (!L || !L.p || !DL || !DL.p) { log(`nfl: snaps ${y}: its saved logs didn't come`); continue }
+      const SN = await sleeperSnaps(y, log), S1 = SN && await getPack(`p${y}_slpsnaps`).catch(() => null); if (!S1 || !(S1.men >= MEN_V)) { log(`nfl: snaps ${y}: not all read, tried again next run`); continue }
+      const x = snapRows(SN, L, DL); log(`nfl: snaps ${y}: games with no line ${x.was[0]} → ${x.now[0]}, defenders' ${x.was[1]} → ${x.now[1]} · counts on ${x.rows} lines${x.held ? " · fewer than before: held, nothing written" : ""}`); if (x.held) continue;
+      await put(P("logs-" + y), L); await put(P("def-" + y), DL); await SNAP_PUT(`p${y}_slpsnaps`, { ...S1, on: MEN_V }) } } catch (e) { log("nfl: past snaps: " + e.message) }
   /* in-game injuries this season (ESPN game pages; finished games kept) */
   if (!startsOnly) try { const eg = {}; for (const [e, g] of Object.entries(ESPN || {})) eg[e] = g; for (const [e, g] of Object.entries(SNAP_ESPN)) if (!eg[e]) eg[e] = g;
     let pv = null; try { pv = getPack ? await getPack(P("ingame-" + lastPlayed)) : null } catch { } const n2g = {}, nk2 = v => String(v || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, ""); for (const [g, nm] of Object.entries(PLN)) (n2g[nk2(nm)] = n2g[nk2(nm)] || []).push(g);

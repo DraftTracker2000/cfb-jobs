@@ -69,11 +69,11 @@ import { guardWrites } from "./impossible.mjs";
 const SITE = (process.env.SITE_URL || "").replace(/\/+$/, "");
 const JOB = process.env.JOB_TOKEN || "";
 /* a mode not on this list used to fall through to "live" — Oct 7, a "dgtest" run published a live build from the Lab page. Unknown now fails. */
-const MODES = ["cfbkeys", "colneeds", "boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge", "sitemap", "mlb"];
+const MODES = ["cfbkeys", "colneeds", "boardsum", "release", "cavail", "look", "crawl", "probe", "extras", "honors", "live", "weekly", "history", "views", "qb", "avail", "coaches", "cdef", "nfl", "nflhistory", "nfldraft", "dgtest", "oltest", "grtest", "colgap", "cfbholes", "nflrec", "cfbrec", "style", "punt", "prefetch", "nflhof", "study", "pbpfill", "nflpick", "cfbpick", "thisday", "nflstad", "colang", "fproj", "recmap", "awhist", "nfledge", "sitemap", "mlb", "mlbnow"];
 if (process.env.MODE && !MODES.includes(process.env.MODE)) { console.error("Unknown MODE " + process.env.MODE); process.exit(1) }
 const MODE = process.env.MODE || "live";
 const NOFRESH = ["probe", "look", "crawl", "study", "release"].includes(MODE) || /test$/.test(MODE);
-const PACKS_ONLY = ["cfbkeys", "extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj", "sitemap", "mlb"];   // these write packs only; the shared data version is unchanged
+const PACKS_ONLY = ["cfbkeys", "extras", "honors", "coaches", "cdef", "dgtest", "oltest", "grtest", "prefetch", "pbpfill", "nflpick", "cfbpick", "colang", "fproj", "sitemap", "mlb", "mlbnow"];   // these write packs only; the shared data version is unchanged
 /* the Sunday-afternoon catch-up is a "live" run that also rebuilds this season's player files and the coaches/teams data,
    so it gets far longer than a game-day run */
 const SUNDAY_CATCHUP = MODE === "live" && process.env.CATCHUP === "1";
@@ -114,6 +114,10 @@ async function main() {
   if (MODE === "mlb") { const dry = process.env.PREFETCH_DRY === "1", { runMlb } = await import("./mlb.mjs");
     try { await runMlb({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlb failed::" + m.replace(/[\r\n]+/g, " ")); await report(false, "baseball tables: " + m); throw e }
     await report(true, "baseball tables" + (dry ? " · dry run, nothing written" : "")); return }
+  /* MODE=mlbnow (Dec 26, docs/plans/baseball-moves): which club every man is on today, from ESPN's list of moves and the ones typed by hand (job/mlbnow.mjs). One small file, under a minute; "dry" says what it would write */
+  if (MODE === "mlbnow") { const dry = process.env.PREFETCH_DRY === "1", { runNow } = await import("./mlbnow.mjs"); let o;
+    try { o = await runNow({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlbnow failed::" + m.replace(/[\r\n]+/g, " ")); await report(false, "where they are now: " + m); throw e }
+    await report(true, `where they are now: ${Object.keys(o.c).length} men` + (dry ? " · dry run, nothing written" : "")); return }
   /* MODE=boardsum (Nov 10): the board's summary on its own, from the version that's live now (job/boardsum.mjs) */
   if (MODE === "boardsum") { const { chromium } = await import("playwright"), { boardSum } = await import("./boardsum.mjs");
     const r = await boardSum({ site: SITE, jobToken: JOB, page: process.env.PAGE_PATH === "/lab/" ? "/lab/" : "/", chromium, log: x => console.log(x) });

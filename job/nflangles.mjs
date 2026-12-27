@@ -52,7 +52,7 @@ export async function buildAngles({ season, log = console.log, prev = null, asOf
   const GS = await games(log); if (!GS || !GS.g.length) throw new Error("no schedule");
   const C = Object.fromEntries(GS.cols.map((k, i) => [k, i]));
   const SG = GS.g.map(r => ({ id: r[C.id], season: r[C.season], type: r[C.type], week: r[C.week], date: r[C.date], time: r[C.time], away: r[C.away], home: r[C.home],
-    as: r[C.awayScore], hs: r[C.homeScore], sp: r[C.spread], tl: r[C.total], hc: r[C.homeCoach], ac: r[C.awayCoach] })), marks = teaseMarks(SG, season);
+    as: r[C.awayScore], hs: r[C.homeScore], sp: r[C.spread], tl: r[C.total], n: r[C.neutral], hc: r[C.homeCoach], ac: r[C.awayCoach] })), marks = teaseMarks(SG, season);
   const open = g => g.hs == null || (asOf != null && g.season === season && g.week >= asOf);   /* asOf: test a past week as if it were next */
   const cur = SG.filter(g => g.season === season && open(g));
   const week = cur.length ? Math.min(...cur.map(g => g.week)) : null;
@@ -160,7 +160,7 @@ export async function buildAngles({ season, log = console.log, prev = null, asOf
   for (const w in past) gradeWeek(past[w], SG, GI, PG);
 
   log(`angles: ${season} week ${week} · ${WK.length} games · ${team.length} team angles · ${RB.filter(x => x.best).length} best RB matchups · ${sched.length} from the schedule · ${Object.keys(past).length} past weeks`);
-  const out = { t: Date.now(), v: 1, season, week, games: WK.map(g => ({ id: g.id, away: g.away, home: g.home, sp: g.sp, tl: g.tl, date: g.date, time: g.time })), team, rb: RB, dal, sched, past, rbHit: RB_TD };
+  const out = { t: Date.now(), v: 1, season, week, games: WK.map(g => ({ id: g.id, away: g.away, home: g.home, sp: g.sp, tl: g.tl, date: g.date, time: g.time, n: g.n ? 1 : 0 })), team, rb: RB, dal, sched, past, rbHit: RB_TD };
   return asOf == null ? holdWeek(prev, out, SG, Date.now(), log) : out;
 }
 

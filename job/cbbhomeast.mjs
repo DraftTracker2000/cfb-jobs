@@ -1,0 +1,23 @@
+/* His assists at home and away (Dec 26, ST-4; the owner: "Yes, as pictured"): which college buildings hand out more assists than most. The home crew decides what counts as one, and it's a habit of the building: judged on its last
+   three seasons only, the most generous fifth gave a passer about 1 more a game at home the season after (1.12 in the high-majors, .94 in the rest, since 2019), the other four fifths .2 to .6. The NBA's don't carry over, so there's
+   nothing for the NBA (docs/plans/home-assists).
+   A building's season: league games, no neutral floors. Assists for every basket there against the same teams elsewhere: the home side against its own road games, and the visitors against what that team's opponents get when it's away;
+   half of each, in assists per 100 baskets. Six league games each way at least.
+   Pack p2000_cbb-homeast: { v, b: { season: { espn team id: [high-major 1/0, number] } }, t: { season: { espn team id: [place, of, high-major 1/0] } } }; t has the most generous fifth only. A finished season is read once, so a
+   normal run reads nothing. Free files (sportsdataverse, GitHub). */
+const HI = new Set([2, 4, 7, 8, 23]), hiMaj = (c, y) => HI.has(+c) || (+c === 21 && y <= 2024) ? 1 : 0;
+export function buildingSeason(box, games, y) {
+  const GM = new Map(); for (const g of games) if (g.neutral_site !== true && g.home_conference_id != null && +g.home_conference_id === +g.away_conference_id) GM.set(String(g.game_id), +g.home_conference_id);
+  const seen = new Set(), T = {}; for (const r of box) { const id = String(r.game_id), c = GM.get(id); if (c == null || +r.season_type !== 2 || !(+r.minutes > 0)) continue; const k = id + "|" + r.athlete_id; if (seen.has(k)) continue; seen.add(k);
+    const g = T[id] = T[id] || { c, h: null, a: null }, s = r.home_away === "home" ? "h" : "a", x = g[s] = g[s] || [String(r.team_id), 0, 0]; x[1] += +r.assists || 0; x[2] += +r.field_goals_made || 0 }
+  const S = {}, add = (t, k, x) => { const s = S[t] = S[t] || { c: 0, n: 0, r: 0 }, z = s[k] = s[k] || [0, 0]; z[0] += x[1]; z[1] += x[2] };
+  for (const g of Object.values(T)) { if (!g.h || !g.a || !g.h[2] || !g.a[2]) continue; const [h, a] = [g.h, g.a]; add(h[0], "own", h); add(h[0], "vis", a); add(a[0], "road", a); add(a[0], "opp", h); S[h[0]].n++; S[h[0]].c = g.c; S[a[0]].r++; S[a[0]].c = g.c }
+  const out = {}; for (const t in S) { const s = S[t]; if (s.n < 6 || !s.r) continue; const f = k => s[k][0] / s[k][1]; out[t] = [hiMaj(s.c, y), Math.round(1000 * (f("own") - f("road") + f("vis") - f("opp")) / 2 * 10) / 100] } return out }
+/* the most generous fifth going into a season, high-majors and the rest apart, from the three seasons before it (two at least) */
+export function generous(b, y) { const L = {}; for (const s of [y - 3, y - 2, y - 1]) for (const t in b[s] || {}) (L[t] = L[t] || []).push([s, ...b[s][t]]);
+  const out = {}; for (const h of [1, 0]) { const R = Object.entries(L).filter(([, x]) => x.length >= 2 && x[x.length - 1][0] === y - 1 && x[x.length - 1][1] === h).map(([t, x]) => [t, x.reduce((a, q) => a + q[2], 0) / x.length]).sort((a, c) => c[1] - a[1]); R.slice(0, Math.floor(R.length / 5)).forEach(([t], i) => out[t] = [i + 1, R.length, h]) } return out }
+export async function buildHomeAst({ getPack, putPack, log, S, read }) {
+  const P0 = await getPack("p2000_cbb-homeast").catch(() => null), P = P0 && P0.v === 1 ? P0 : { v: 1, b: {}, t: {} }, need = []; for (let y = S - 1; y >= S - 6; y--) if (!P.b[y]) need.push(y); if (!need.length && P.t[S]) return;
+  if (!read) { const { REL, readParquet } = await import("./cbbcombine.mjs"); read = async y => [await readParquet(REL(`espn_mens_college_basketball_player_boxscores/player_box_${y}.parquet`), ["game_id", "season_type", "athlete_id", "team_id", "minutes", "field_goals_made", "assists", "home_away"]), await readParquet(REL(`espn_mens_college_basketball_schedules/mbb_schedule_${y}.parquet`), ["game_id", "neutral_site", "home_conference_id", "away_conference_id"])] }
+  let got = 0; for (const y of need) { const x = await read(y).catch(e => (log(`home scorekeepers ${y}: ${e.message}`), null)); if (!x || !x[0] || !x[1]) continue; const b = buildingSeason(x[0], x[1], y); if (Object.keys(b).length < 250) { log(`home scorekeepers ${y}: only ${Object.keys(b).length} buildings, left out`); continue } P.b[y] = b; got++ }
+  if (!got) return; for (let y = S; y >= S - 3; y--) if (P.b[y - 1] && P.b[y - 2]) P.t[y] = generous(P.b, y); P.at = Date.now(); await putPack("p2000_cbb-homeast", P); log(`home scorekeepers: ${got} seasons read · ${Object.keys(P.t).map(y => `${y}: ${Object.keys(P.t[y]).length}`).join(", ")} in the most generous fifth`) }

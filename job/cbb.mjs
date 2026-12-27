@@ -266,6 +266,13 @@ export function fitLogistic(X, y, { l2 = 2e-3, epochs = 500, lr = .05, w0 } = {}
   }
   return w;
 }
+/* a returning man's grade, early in a season (Dec 26). He used to be graded on last season alone until 150 minutes and from then on this one alone, so the day he crossed his grade moved ten points. Now both count from his first minutes:
+   this season by his minutes, last season as if it were 100 of them (half and half at 100, three quarters this one at 300), his three chances mixed on the log-odds scale. 100 did best on the whole board over 2013 to 2018, and by the Data Checker's own test; on 2019 to 2024, 11,599 men at
+   150 minutes, it told who was drafted (.908 → .916), who went in the first round (.926 → .936) and in the lottery (.950 → .964) better than either alone, in the big leagues and outside them, and at every point from 40 minutes to 600.
+   now, last: { pD, pR1, pL } · min: his minutes this season */
+export const LAST_MIN = 100, GRADE_V = 2;
+export function mixLast(now, last, min, K = LAST_MIN) { const u = min / (min + K), lo = p => { const q = Math.min(1 - 1e-6, Math.max(1e-6, p)); return Math.log(q / (1 - q)) }, mix = k => 1 / (1 + Math.exp(-(u * lo(now[k]) + (1 - u) * lo(last[k]))));
+  const pD = mix("pD"), pR1 = Math.min(pD, mix("pR1")), pL = Math.min(pR1, mix("pL")); return { pD, pR1, pL, m: .25 * pD + .45 * pR1 + .30 * pL, mx: Math.round(100 * u) } }
 export const predict = (w, x) => { let z = w[x.length]; for (let j = 0; j < x.length; j++) z += w[j] * x[j]; return 1 / (1 + Math.exp(-z)) };
 export function auc(scores, labels) {
   const ix = scores.map((s, i) => i).sort((a, b) => scores[a] - scores[b]); let pos = 0, neg = 0, rank = 0, sumR = 0;
@@ -353,11 +360,12 @@ export async function main() {
     await buildNbaStats({ getPack, putPack, packStatus, log, curNba, live: nbaLive, full: false });
     try { const { buildNbaTrades } = await import("./cbbnbatrades.mjs"); await buildNbaTrades({ putPack, log }) } catch (e) { log("nba trades: " + e.message) }
     try { const { buildNbaBrackets } = await import("./cbbnbatrades.mjs"); await buildNbaBrackets({ getPack, putPack, log }) } catch (e) { log("nba brackets: " + e.message) }
-    try { const { buildNbaCareers, splitNames, fixAllStars, fixMinorAwards } = await import("./cbbnbatrades.mjs"); const C = await getPack("p2000_cbb-nbacareers").catch(() => null); /* read once and kept (Oct 24 — the owner: "we just did the searching like that once for it?"): history before 2008–09 doesn't change, and the
+    try { const { buildNbaCareers, splitNames, fixAllStars, fixMinorAwards, fixOrigins } = await import("./cbbnbatrades.mjs"); const C = await getPack("p2000_cbb-nbacareers").catch(() => null); /* read once and kept (Oct 24 — the owner: "we just did the searching like that once for it?"): history before 2008–09 doesn't change, and the
        seasons since come from the site's own NBA data every night. Bump the pack version to read it again. */
     if (!C || (C.v || 0) < 11 || C.two !== 1) { if (!C || (C.v || 0) < 11) await buildNbaCareers({ getPack, putPack, log }); else await splitNames({ getPack, putPack, log }); await fixAllStars({ getPack, putPack, log, force: true }); await fixMinorAwards({ getPack, putPack, log });
       /* the coach pages' and the team pages' copies of the honors were written before this read (buildNbaStats, above): put the new ones in tonight, not at the next run */
-      const N = await getPack("p2000_cbb-nbacareers"); if (N && N.aw && N.p) for (const [k, L] of [["p2000_cbb-nbaco", ["aw"]], ["p2000_cbb-nbatmst", ["aw", "awp"]]]) { const X = await getPack(k); if (!X) continue; const v = { aw: N.aw, awp: Object.fromEntries(Object.keys(N.aw).filter(n => N.p[n]).map(n => [n, N.p[n]])) }; for (const f of L) X[f] = v[f]; await putPack(k, X) } } }   /* (Dec 24) the All-Star list and the G League awards right after a fresh read, not a night later */ catch (e) { log("nba careers: " + e.message) }
+      const N = await getPack("p2000_cbb-nbacareers"); if (N && N.aw && N.p) for (const [k, L] of [["p2000_cbb-nbaco", ["aw"]], ["p2000_cbb-nbatmst", ["aw", "awp"]]]) { const X = await getPack(k); if (!X) continue; const v = { aw: N.aw, awp: Object.fromEntries(Object.keys(N.aw).filter(n => N.p[n]).map(n => [n, N.p[n]])) }; for (const f of L) X[f] = v[f]; await putPack(k, X) } } 
+      await fixOrigins({ getPack, putPack, log }); }   /* (Dec 24) the All-Star list and the G League awards right after a fresh read, not a night later */ catch (e) { log("nba careers: " + e.message) }
     /* the league's official injury reports (Oct 25): past days read once, then the new day each run */
     /* college national awards and consensus All-Americans (Oct 26), re-read once a week */
     try { const { buildAwards } = await import("./cbbawards.mjs"); await buildAwards({ getPack, putPack, log }) } catch (e) { log("college awards: " + e.message) }
@@ -689,6 +697,10 @@ export async function main() {
      run it"). Additive: the grade, the id and the board place are unchanged */
   const sLine = r => ({ g: r.g, gs: r.gs, min: r.min, pts: r.pts, reb: r.reb, orb: r.orb, ast: r.ast, stl: r.stl, blk: r.blk, tov: r.tov, pf: r.pf, fgm: r.fgm, fga: r.fga, tpm: r.tpm, tpa: r.tpa, ftm: r.ftm, fta: r.fta, usg: r1(r.usg), ortg: r1(r.ortg), drtg: r1(r.drtg), porp: r1(r.porp), ws: r1(r.ws), ws40: r3(r.ws40), wso: r1(r.wso), wsd: r1(r.wsd) });
   const nowOf = r => inSeason && r && r.s === S && r.g > 0 && r.min > 0 ? { now: sLine(r) } : {};
+  /* his grade with last season in it (mixLast): r, h this season's row and its graded line (none under 100 minutes: worked out here) · ph last season's graded line */
+  const chances = (r, h) => { if (h) return h; const z = Z(featVec(featuresOf(r, yrOf(r)))); return { pD: predict(W.dr, z), pR1: predict(W.r1, z), pL: predict(W.lot, z) } };
+  const mixG = (r, h, ph) => { if (!inSeason || !ph || !r || r.s !== S || !(r.min >= 20)) return null; const x = mixLast(chances(r, h), ph, r.min); return { score: grade(x.m), pD: r3(x.pD), pR1: r3(x.pR1), pL: r3(x.pL), prof: profileOf(x), mx: x.mx } };
+  const lastOf = pid => { const pr = pid && prevRow[pid], ph = pr && pr.min >= 150 ? H_P[pr.id + "|" + pr.tm] : null; return ph || null };
   const statEntry = (r, h, tm, extra = {}, ahead = off) => { const pt = PORT[r.id], ro = RO[r.id] || {}, hw = H.ht[r.id] || [], rc = REC[r.id], yrNext = Math.min(5, ahead ? h.yr + 1 : h.yr);
     return { id: r.id, nm: r.nm, pos: r.pos, posFull: ro.posFull || "", tm, from: tm !== r.tm ? r.tm : null, portal: pt ? { to: pt.destination ? pt.destination.id : null, toName: pt.destination ? pt.destination.name : null, el: pt.eligibility || null } : null,
       cls: CLS[Math.min(4, yrNext - 1)], yr: yrNext, ht: hw[0] || null, wt: hw[1] || null, home: ro.home || "", jersey: ro.jersey || "",
@@ -730,9 +742,9 @@ export async function main() {
         const h = r ? H_S[r.id + "|" + r.tm] : null;
         const espn = { cls: a.cls || undefined, jersey: a.jersey || undefined, inj: a.inj || undefined, eid: a.eid };
         if (inSeason && !(r && h && r.min >= EARLY)) { const pr = pid ? prevRow[pid] : null, ph = pr ? H_P[pr.id + "|" + pr.tm] : null;
-          if (pr && ph && pr.min >= 150) { const e = statEntry(pr, ph, tid, { prev: S - 1, now: r ? statEntry(r, h || ph, tid, {}).s : null }, true);   /* now: this season's full line (Nov 17 — the owner: "we are now in the new season. we should be showing stats like it"); the grade still uses last season's until 150 minutes */
+          if (pr && ph && pr.min >= 150) { const e = statEntry(pr, ph, tid, { prev: S - 1, now: r ? statEntry(r, h || ph, tid, {}).s : null }, true);   /* now: this season's full line (Nov 17 — the owner: "we are now in the new season. we should be showing stats like it"); the grade mixes the two, mixLast */ const g = mixG(r, h, ph); if (g) e.g = g;
             if (a.jersey) e.jersey = a.jersey; if (a.inj) e.inj = a.inj; if (a.ht && !e.ht) e.ht = a.ht; if (a.wt && !e.wt) e.wt = a.wt; e.eid = a.eid; board.push(e); continue } }
-        if (r && h && r.min >= 20 && !(inSeason && r.min < EARLY && recByName[normName(a.nm)])) { const e = statEntry(r, h, tid, {}); /* class: ours (seasons played) — ESPN's preseason lists still carry last season's class */ if (a.jersey) e.jersey = a.jersey; if (a.inj) e.inj = a.inj; if (a.ht && !e.ht) e.ht = a.ht; if (a.wt && !e.wt) e.wt = a.wt; e.eid = a.eid; board.push(e); continue }
+        if (r && h && r.min >= 20 && !(inSeason && r.min < EARLY && recByName[normName(a.nm)])) { const e = statEntry(r, h, tid, {}), g = mixG(r, h, lastOf(pid)); if (g) e.g = g; /* class: ours (seasons played) — ESPN's preseason lists still carry last season's class */ if (a.jersey) e.jersey = a.jersey; if (a.inj) e.inj = a.inj; if (a.ht && !e.ht) e.ht = a.ht; if (a.wt && !e.wt) e.wt = a.wt; e.eid = a.eid; board.push(e); continue }
         const rc = recByName[normName(a.nm)];
         if (rc && RW && !usedRec.has(rc.id) && ((rc.committedTo || {}).id === tid || !a.cls || a.cls === "FR")) { usedRec.add(rc.id);   /* the recruit must be headed here (two Marcus Johnsons shared one recruit id) */
           board.push({ id: "r" + rc.id, eid: a.eid, cid: pid || undefined /* his stats number, so the page finds his game log (Dec 23) */, nm: a.nm, pos: posGroup(rc.position || a.pos), posFull: rc.position || a.pos || "", tm: tid, from: (rc.committedTo || {}).id && rc.committedTo.id !== tid ? rc.committedTo.id : null, fr: 1, cls: a.cls || "FR", yr: 1,
@@ -742,7 +754,7 @@ export async function main() {
         board.push({ id: "e" + a.eid, eid: a.eid, cid: pid || undefined /* Oct 24: his CBBD id when known, so a player back from a missed season finds his last full one (coach extras prev) */, nm: a.nm, pos: posGroup(a.pos), posFull: a.pos || "", tm: tid, from: null, cls: a.cls || "FR", yr: 1, ht: a.ht, wt: a.wt, home: a.home, jersey: a.jersey || "", inj: a.inj || undefined, nodata: 1, s: null, d: { ht: a.ht }, g: { score: 0, pD: 0, pR1: 0, pL: 0, prof: "Undrafted", none: 1 }, comps: [], ...nowOf(r) });
       } }
     /* a man who's playing this season but isn't on ESPN's roster page (Dec 23: Boston College's Zak Smrekar, 33 minutes a game in all 12, had no page; ten men in all) */
-    { const X = unlisted(Object.values(lastRow), { S, D1, USED, eids: new Set(Object.values(ESPN.rosters).flat().map(a => String(a.eid))), names: Object.fromEntries(Object.entries(ESPN.rosters).map(([t, L]) => [t, L.map(a => a.nm)])) }), Y = inSeason ? X.filter(r => H_S[r.id + "|" + r.tm]) : []; for (const r of Y) board.push(statEntry(r, H_S[r.id + "|" + r.tm], r.tm, r.sid ? { eid: String(r.sid) } : {}));
+    { const X = unlisted(Object.values(lastRow), { S, D1, USED, eids: new Set(Object.values(ESPN.rosters).flat().map(a => String(a.eid))), names: Object.fromEntries(Object.entries(ESPN.rosters).map(([t, L]) => [t, L.map(a => a.nm)])) }), Y = inSeason ? X.filter(r => H_S[r.id + "|" + r.tm]) : []; for (const r of Y) { const h = H_S[r.id + "|" + r.tm], g = mixG(r, h, lastOf(r.id)); board.push({ ...statEntry(r, h, r.tm, r.sid ? { eid: String(r.sid) } : {}), ...(g ? { g } : {}) }) }
       log(`ESPN rosters: ${Y.length} men playing this season aren't on one, added from their stats: ${Y.slice(0, 15).map(r => r.nm).join(", ")}`) }
     log(`ESPN rosters: ${movedHits} moved players matched to last season's stats by a unique name`)
   } else for (const r of Object.values(lastRow)) {
@@ -845,6 +857,8 @@ export async function main() {
   try { const { buildGeo } = await import("./cbbgeo.mjs"); const C = new Set(teamsRaw.filter(t => D1.has(t.id)).map(t => [t.currentCity, t.currentState].filter(Boolean).join(", ")));
     for (const g of G) { const c = [g.city, g.state].filter(Boolean).join(", "); if (c) C.add(c) } await buildGeo({ getPack, putPack, log, cities: [...C] }) } catch (e) { log("geo: " + e.message) }
   /* referees, college and NBA (Oct 21; job/cbbrefs.mjs): ESPN's officials for every finished game of last season and this one */
+  try { const { buildHomeAst } = await import("./cbbhomeast.mjs"); await buildHomeAst({ getPack, putPack, log, S: NEXT }) } catch (e) { log("home scorekeepers: " + e.message) }   /* read once a season (Dec 26) */
+  try { const { buildTrueAst } = await import("./cbbtrueast.mjs"); await buildTrueAst({ getPack, putPack, log, S: NEXT }) } catch (e) { log("true assists: " + e.message) }   /* the season so far, both leagues, three free files (Dec 26) */
   try { const { buildBbRefs } = await import("./cbbrefs.mjs"); await buildBbRefs({ getPack, putPack, log, S: NEXT }) } catch (e) { log("refs: " + e.message) }
   /* NBA calls by official and player (Oct 21; job/cbbnbacalls.mjs) */
   try { const { buildNbaCalls } = await import("./cbbnbacalls.mjs"); await buildNbaCalls({ getPack, putPack, log, curNba }) } catch (e) { log("nba calls: " + e.message) }
@@ -956,8 +970,9 @@ export async function main() {
   const meta = { built: Date.now(), season: S, next: NEXT, off, test, pickTest: GM.test, trainSeasons: `${TRAIN_FROM}–${KNOWN_TO}`, nTrain: train.length, recTrain: recRows.length, calls: CALLS, feats: FEATS };
   /* Oct 23 (the owner: "so when they start moving a up or down triangle fits to say how they are trending on score"): each player's BoardScore a
      week ago rides along — g.wk = the score from the last snapshot at least 6 days old (kept in the pack as trend {at, s: {id: score}}) */
-  let trend = null; try { const old = await getPack(`p${S}_cbb-core`); trend = old && old.trend || null;
-    const now = Date.now(); if (!trend || now - trend.at >= 6 * 864e5) { const prevS = {}; if (old) for (const p of old.players || []) if (p.g && p.g.score != null) prevS[p.id] = p.g.score; trend = old ? { at: now, s: prevS, from: trend && trend.s || null } : null } } catch (e) { log("trend: " + e.message) }
+  let trend = null; try { const old = await getPack(`p${S}_cbb-core`); trend = old && old.trend || null; if (trend && trend.gv !== GRADE_V) trend = { at: Date.now(), gv: GRADE_V, s: {} };   /* the grade itself changed (Dec 26): nobody rose or fell, so the triangles start over from this run's numbers */
+    const now = Date.now(); if (!trend || now - trend.at >= 6 * 864e5) { const prevS = {}; if (old) for (const p of old.players || []) if (p.g && p.g.score != null) prevS[p.id] = p.g.score; trend = old ? { at: now, gv: GRADE_V, s: prevS, from: trend && trend.s || null } : null } } catch (e) { log("trend: " + e.message) }
+  if (trend && !Object.keys(trend.s).length) for (const p of board) if (p.g && p.g.score != null) trend.s[p.id] = p.g.score;
   if (trend) for (const p of board) { const w = trend.s[p.id]; if (w != null && p.g) p.g.wk = w }
   await putPack(`p${S}_cbb-core`, { trend, meta, players: board, bands, qs: QS, bandStats: BAND_STATS, teamNames: Object.fromEntries(Object.entries(TEAM).map(([id, t]) => [id, [t.school, t.abbreviation, t.primaryColor]])) });
   await putPack(`p${S}_cbb-careers`, careers);

@@ -10,7 +10,7 @@ const REF_SAME = { "Williset Del Valle": "Williset del Valle" };
 export const refNm = n => { n = String(n || "").replace(/\s+/g, " ").trim(); n = n.replace(/^([A-Z])\.?([A-Z])\.?(?= [A-Z])/, "$1.$2."); return REF_SAME[n] || n };
 export function bbRefRow(j) {
   const co = ((j && j.header && j.header.competitions) || [])[0] || {}, cs = co.competitors || [], st = ((co.status || {}).type || {}).state;
-  if (st !== "post") return null;
+  if (st !== "post" || ((co.status || {}).type || {}).completed === false) return null;   /* called off is "post" too (Chicago's wet court, Jan 8, 2026) */
   const off = ((j.gameInfo || {}).officials || []).map(o => refNm(o.displayName || o.fullName)).filter(Boolean);
   if (!off.length) return null;
   const side = h => cs.find(x => x.homeAway === h) || {}, H = side("home"), A = side("away"), ab = T => ((T.team || {}).abbreviation) || "";
@@ -21,3 +21,5 @@ export function bbRefRow(j) {
   { const m = String(pc.details || "").match(/^([A-Z0-9&.'-]+)\s+(-?\d+(?:\.\d+)?)$/); if (m) { const v = +m[2]; sp = m[1] === ab(H) ? v : m[1] === ab(A) ? -v : null } else if (/^even|pk/i.test(String(pc.details || ""))) sp = 0 }
   return [String(co.date || "").slice(0, 10), ab(H), ab(A), n(H.score), n(A.score), n(tstat(H, /^fouls$/)), n(tstat(A, /^fouls$/)), fta(H), fta(A), co.neutralSite ? 1 : 0, n(pc.overUnder), sp, off, String((H.team || {}).id || ""), String((A.team || {}).id || "")];
 }
+/* an NBA game two of the 30 clubs played (ESPN's ids 1 to 30): All-Star teams have higher ids, and 0-0 is a night called off (Dec 26) */
+export const nbaClubs = r => !(+r.hId > 30 || +r.aId > 30 || (r.hs === 0 && r.as === 0));

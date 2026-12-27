@@ -78,7 +78,7 @@ export function pastPlayers(rows, { grade, profileOf, ht = {} }) {
   const capped = (h, i) => { const c = CAP.findIndex(x => i < x), mine = PROF.indexOf(profileOf(h)); return PROF[Math.max(mine < 0 ? 4 : mine, c < 0 ? 4 : c)] };
   return Object.values(best).sort((a, b) => b.m - a.m).map((h, i) => { const r = h.r;
     return [r.id, r.nm, r.tm, h.d.p5, h.yr, (ht[r.id] || [])[0] || null, r.g, r.gs, r.min, r.pts, r.reb, r.orb, r.ast, r.stl, r.blk, r.tov, r.fgm, r.fga, r.tpm, r.tpa, r.ftm, r.fta,
-      r1(r.usg), r1(r.ortg), r1(r.drtg), r1(r.porp), r3(r.ws40), grade(h.m), capped(h, i), r3(h.pD), r3(h.pR1), r3(h.pL)] });
+      r1(r.usg), r1(r.ortg), r1(r.drtg), r1(r.porp), r3(r.ws40), grade(h.m), capped(h, i), r3(h.pD), r3(Math.min(h.pD, h.pR1)), r3(Math.min(h.pD, h.pR1, h.pL))] });
 }
 
 export async function buildPast({ cb, getPack, putPack, log, S, off, full, hist, grade, profileOf, H, NCAA, curGames = [] }) {

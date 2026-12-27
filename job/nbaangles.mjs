@@ -84,6 +84,8 @@ export function pickDay(C, games, day, nm = x => x) {
 export function grade(a, G) { const g = G.find(x => x.day === a.day && x.team === a.tm && x.opp === a.om); if (!g) return undefined;
   const v = a.bet.t === "ats" ? g.pf - g.pa + a.bet.line : g.pf - a.bet.line; return v > 0 ? 1 : v < 0 ? 0 : null }
 
+/* the day's games, the ones already started too: a night run reads only games still to come, and a kept pick whose game had started lost its start time, so the page called it still to come (read back live, Dec 26: the Hawks at 11 pm) */
+export const dayGames = (todays, prev, day) => { const L = todays.map(g => ({ h: g.h, a: g.a, sp: g.sp, ou: g.ou, ko: g.ko })), have = new Set(L.map(g => g.h + "|" + g.a)); return [...((prev && prev.day === day && prev.games) || []).filter(g => !have.has(g.h + "|" + g.a)), ...L] };
 export async function buildNbaAngles({ getPack, putPack, log = console.log, curNba, getLines, now = Date.now(), csv = null }) {
   const get = async y => csv ? csv(y) : getCsv(REL("espn_nba_team_boxscores", `team_box_${y}.csv`));
   const [cur, last, prev, refs, L] = await Promise.all([get(curNba), get(curNba - 1), getPack(`p${curNba}_cbb-nbaang`).catch(() => null), getPack("p2000_cbb-refs").catch(() => null), getLines ? getLines().catch(() => null) : null]);
@@ -114,7 +116,7 @@ export async function buildNbaAngles({ getPack, putPack, log = console.log, curN
     if (nb) log(`nba angles: ${nb} earlier days worked out (blind)`) }
   /* grade */
   let w = 0, l = 0; for (const d in past) for (const a of past[d].team || []) { if (a.r === 0 || a.r === 1) { a.r ? w++ : l++; continue } const r = grade(a, G); if (r === undefined) continue; a.r = r; if (r === 1) w++; else if (r === 0) l++ }
-  const out = { t: now, v: 1, season: curNba, day, games: todays.map(g => ({ h: g.h, a: g.a, sp: g.sp, ou: g.ou, ko: g.ko })), team, past };
+  const out = { t: now, v: 1, season: curNba, day, games: dayGames(todays, prev, day), team, past };
   await putPack(`p${curNba}_cbb-nbaang`, out);
   log(`nba angles: ${day || "no day"} · ${todays.length} games with a line · ${team.length} angles${team.length ? " — " + team.map(a => `${a.lab}: ${a.bet.side} ${a.bet.t === "tt" ? "over " + a.bet.line : (a.bet.line > 0 ? "+" : "") + a.bet.line}`).join(" · ") : ""} · this season ${w}–${l}`);
   return out;

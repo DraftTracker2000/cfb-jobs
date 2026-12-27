@@ -273,6 +273,8 @@ export function fitLogistic(X, y, { l2 = 2e-3, epochs = 500, lr = .05, w0 } = {}
 export const LAST_MIN = 100, GRADE_V = 2;
 export function mixLast(now, last, min, K = LAST_MIN) { const u = min / (min + K), lo = p => { const q = Math.min(1 - 1e-6, Math.max(1e-6, p)); return Math.log(q / (1 - q)) }, mix = k => 1 / (1 + Math.exp(-(u * lo(now[k]) + (1 - u) * lo(last[k]))));
   const pD = mix("pD"), pR1 = Math.min(pD, mix("pR1")), pL = Math.min(pR1, mix("pL")); return { pD, pR1, pL, m: .25 * pD + .45 * pR1 + .30 * pL, mx: Math.round(100 * u) } }
+/* his three chances as shown (Dec 26: 155 men had a first-round chance a hair above their chance of being drafted, three sums worked out apart): first round never above drafted, lottery never above first round. The grade and his label are worked out before this and don't move */
+export const inOrder = x => { const pD = x.pD, pR1 = Math.min(pD, x.pR1), pL = Math.min(pR1, x.pL); return { pD: r3(pD), pR1: r3(pR1), pL: r3(pL) } };
 export const predict = (w, x) => { let z = w[x.length]; for (let j = 0; j < x.length; j++) z += w[j] * x[j]; return 1 / (1 + Math.exp(-z)) };
 export function auc(scores, labels) {
   const ix = scores.map((s, i) => i).sort((a, b) => scores[a] - scores[b]); let pos = 0, neg = 0, rank = 0, sumR = 0;
@@ -707,10 +709,10 @@ export async function main() {
       rec: rc ? { r: r3(rc[2]), st: rc[3], rk: rc[4] } : null,
       s: { g: r.g, gs: r.gs, min: r.min, pts: r.pts, reb: r.reb, orb: r.orb, ast: r.ast, stl: r.stl, blk: r.blk, tov: r.tov, pf: r.pf, fgm: r.fgm, fga: r.fga, tpm: r.tpm, tpa: r.tpa, ftm: r.ftm, fta: r.fta, usg: r1(r.usg), ortg: r1(r.ortg), drtg: r1(r.drtg), porp: r1(r.porp), ws: r1(r.ws), ws40: r3(r.ws40), wso: r1(r.wso), wsd: r1(r.wsd) },
       d: Object.fromEntries(BAND_STATS.map(k => [k, r3(h.d[k])])),
-      g: { score: grade(h.m), pD: r3(h.pD), pR1: r3(h.pR1), pL: r3(h.pL), prof: profileOf(h), ...(h.cmb ? { cmb: 1 } : {}) },
+      g: { score: grade(h.m), ...inOrder(h), prof: profileOf(h), ...(h.cmb ? { cmb: 1 } : {}) },
       comps: r.min >= 250 ? comps(h) : [], p5: h.d.p5, car: CAR[r.id] || null, ...extra } };
   const recGrade = rc => { const z = RZ([rc.rating || 0, Math.log(rc.ranking || 300), rc.stars || 0]); const pD = predict(RW.dr, z), pR1 = predict(RW.r1, z), pL = predict(RW.lot, z), m = .25 * pD + .45 * pR1 + .30 * pL;
-    return { score: grade(m), pD: r3(pD), pR1: r3(pR1), pL: r3(pL), prof: profileOf({ pD, pR1, pL }), recOnly: 1 } };
+    return { score: grade(m), ...inOrder({ pD, pR1, pL }), prof: profileOf({ pD, pR1, pL }), recOnly: 1 } };
   /* ESPN's current rosters are the truth for who is where (job/cbbespn.mjs): every listed player, his stats from last season wherever he
      played them, incoming freshmen graded from their recruiting rank, anyone else listed with no grade yet */
   let ESPN = { rosters: {} }; try { ESPN = await fetchRosters({ teams: teamsRaw.filter(t => D1.has(t.id)), log }) } catch (e) { log("ESPN rosters: " + e.message) }
@@ -772,7 +774,7 @@ export async function main() {
     const z = RZ([rc.rating || 0, Math.log(rc.ranking || 300), rc.stars || 0]); const pD = predict(RW.dr, z), pR1 = predict(RW.r1, z), pL = predict(RW.lot, z), m = .25 * pD + .45 * pR1 + .30 * pL;
     board.push({ id: "r" + rc.id, nm: rc.name, pos: posGroup(rc.position), posFull: rc.position || "", tm: to, from: null, fr: 1, cls: "FR", yr: 1, ht: rc.heightInches || null, wt: rc.weightPounds || null,
       home: rc.hometown ? [rc.hometown.city, rc.hometown.state].filter(Boolean).join(", ") : "", hs: rc.school || "", rec: { r: r3(rc.rating), st: rc.stars, rk: rc.ranking },
-      s: null, d: { ht: rc.heightInches || null }, g: { score: grade(m), pD: r3(pD), pR1: r3(pR1), pL: r3(pL), prof: profileOf({ pD, pR1, pL }), recOnly: 1 }, comps: [] });
+      s: null, d: { ht: rc.heightInches || null }, g: { score: grade(m), ...inOrder({ pD, pR1, pL }), prof: profileOf({ pD, pR1, pL }), recOnly: 1 }, comps: [] });
   }
   for (const p of board) if (!p.p5) p.p5 = awardPos(p.nm, S) || pos5({ pos: p.pos, ht: p.ht, d: p.s ? p.d : null, listed: (REC[p.id] && REC[p.id][7]) || p.posFull });
   board.sort((a, b) => b.g.score - a.g.score || (b.g.pR1 - a.g.pR1) || (a.nodata ? 1 : 0) - (b.nodata ? 1 : 0));
@@ -964,7 +966,7 @@ export async function main() {
       if (A.some(c => c[2] >= 5 && A.some(d => d !== c && d[0] === c[0] && d[1] !== c[1] && d[2] >= 5))) { X.carMixed = 1; delete X.col; delete X.colY } } }
   /* each NBA player's final college season, for the Blind résumé game and his NBA profile */
   for (const X of Object.values(NBA)) { const a = (hBy[X.cid] || []).filter(h => h.r.min >= 200).sort((x, y) => y.r.s - x.r.s)[0];
-    if (a) X.cl = { s: a.r.s, tm: a.r.tm, yr: a.yr, pos: a.r.pos, p5: a.d.p5, g: a.r.g, mpg: r1(a.d.mpg), grade: grade(a.m), prof: profileOf(a), pD: r3(a.pD), pR1: r3(a.pR1), pL: r3(a.pL), ...Object.fromEntries(["pts40", "reb40", "ast40", "stl40", "blk40", "tov40", "ts", "tpp", "tpr", "ftp", "usg", "ws40", "ht", "net"].map(k => [k, r3(a.d[k])])) } }
+    if (a) X.cl = { s: a.r.s, tm: a.r.tm, yr: a.yr, pos: a.r.pos, p5: a.d.p5, g: a.r.g, mpg: r1(a.d.mpg), grade: grade(a.m), prof: profileOf(a), ...inOrder(a), ...Object.fromEntries(["pts40", "reb40", "ast40", "stl40", "blk40", "tov40", "ts", "tpp", "tpr", "ftp", "usg", "ws40", "ht", "net"].map(k => [k, r3(a.d[k])])) } }
   const finalGrade = d => { const a = (hBy[d._id] || []).filter(h => h.r.s <= d.year).sort((x, y) => y.r.s - x.r.s || y.r.min - x.r.min)[0]; return a ? { g: grade(a.m), s: a.r.s, fresh: a.r.s > KNOWN_TO ? 1 : 0, p5: a.d.p5 } : null };
   const draftOut = draft.map(d => ({ y: d.year, pk: d.overall, rd: d.round, nm: d.name, nba: d.draftTeam, col: d.sourceTeamCollegeId || null, from: d.sourceTeamCollegeId ? null : [...new Set([d.sourceTeamLocation, d.sourceTeamName].filter(Boolean))].join(" "), rk: d.overallRank || null, pos: d.position, ht: d.height, id: d._id || null, our: d._id ? finalGrade(d) : null }));
   const meta = { built: Date.now(), season: S, next: NEXT, off, test, pickTest: GM.test, trainSeasons: `${TRAIN_FROM}–${KNOWN_TO}`, nTrain: train.length, recTrain: recRows.length, calls: CALLS, feats: FEATS };

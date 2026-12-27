@@ -14,6 +14,10 @@
   "bubik001 20261125": {
    "yrs": 1,
    "why": "the Guardians and AP: one year"
+  },
+  "willl001 20260722": {
+   "drop": 1,
+   "why": "another Luke Williams, a draft pick the Nationals signed; ours was the Braves' all year (MLB Trade Rumors; Yardbarker)"
   }
  },
  "add": [
@@ -169,6 +173,24 @@
    "s",
    0,
    "mlb.com's article (the Baseball Checker); he sat out 2026"
+  ],
+  [
+   20260803,
+   "heuec001",
+   "MIL",
+   "BAL",
+   "t",
+   0,
+   "MLB Trade Rumors, Oct 31; CBS Sports' transactions"
+  ],
+  [
+   20260915,
+   "grovm001",
+   "TBA",
+   "ATL",
+   "w",
+   0,
+   "MLB Trade Rumors, Sept 15; NBC Sports"
   ]
  ],
  "years": {
@@ -200,11 +222,12 @@
  ],
  "ok": {
   "jumpg001": "the Athletics' man; the Rays' line of Dec 1 has no trade behind it (the Data Checker)",
-  "thomr007": "a rehab game in the Rangers' town, Sept 22; the Diamondbacks' man"
+  "thomr007": "a rehab game in the Rangers' town, Sept 22; the Diamondbacks' man",
+  "hindr001": "the Orioles signed him Oct 30 and let him go Nov 17, to play in Korea (MLB Trade Rumors; MASN)"
  },
  "free": {
   "day": 20261225,
-  "where": "MLB Trade Rumors' list of 2026-27 free agents, as of Dec 25",
-  "men": ["adamj002", "akink001", "alcaj001", "alext001", "allak001", "alvaj004", "andum001", "ariag002", "armss001", "arozr001", "barls001", "bassc001", "beekj001", "bellj005", "berrj001", "brubj001", "buehw001", "bumma001", "burkb001", "candj002", "carld002", "carrc003", "castn001", "chafa001", "clart003", "confm001", "corbp001", "cortn001", "could001", "crawj002", "cruzf002", "darnt001", "dejop001", "delab001", "devec001", "diaze005", "efliz001", "espis001", "farmk001", "fedde001", "fergc001", "flahj002", "fralj001", "fraza001", "freek001", "fry-d001", "fulmm001", "gallz001", "garca005", "garcl005", "garcy001", "gioll001", "gormn001", "gratb002", "grayj004", "grist001", "gurrl001", "haase001", "haggs001", "happi001", "harvh001", "haysa001", "hedga001", "heimj001", "herne001", "higak001", "hoskr001", "igler001", "indij001", "isbek001", "johnp001", "junij001", "kahnt001", "kellc002", "keplm001", "kingj002", "kinlt001", "kitta001", "krisb001", "larnt001", "lauee001", "leibb001", "leitm002", "lopen001", "lover001", "loweb001", "lowen001", "madrn001", "maill001", "marqg001", "marts002", "matej003", "mccaj001", "mccua001", "mccul002", "mcgur002", "mcnej002", "melem001", "mikom001", "milnh001", "minta001", "mizec001", "montj004", "moord002", "morec001", "mounr001", "newcs001", "newmk001", "oberb002", "ozunm001", "pedej001", "perem004", "phamt001", "pomed001", "poulp001", "quanc001", "quinj001", "raleb001", "ray-r002", "rea-c001", "renda001", "richt001", "rogej004", "roget001", "rojaj001", "romaj004", "rosaa003", "rossj002", "santd003", "schem001", "schrj001", "sewap001", "singb001", "smitb005", "smitd008", "solej001", "sosal001", "sotog003", "sprig001", "stanr002", "stram001", "stubg001", "suare001", "tailj001", "taucm001", "thoma004", "thoml002", "thomr007", "thort002", "treib001", "urial001", "uriar001", "vazqc001", "vierm001", "walkt004", "wardt002", "willt002", "woodb005", "woodj003"]
+  "where": "MLB Trade Rumors' list of 2026-27 free agents, as of Dec 25; Codi Heuer from CBS Sports' transactions (Nov 2) and Wikipedia",
+  "men": ["adamj002", "akink001", "alcaj001", "alext001", "allak001", "alvaj004", "andum001", "ariag002", "armss001", "arozr001", "barls001", "bassc001", "beekj001", "bellj005", "berrj001", "brubj001", "buehw001", "bumma001", "burkb001", "candj002", "carld002", "carrc003", "castn001", "chafa001", "clart003", "confm001", "corbp001", "cortn001", "could001", "crawj002", "cruzf002", "darnt001", "dejop001", "delab001", "devec001", "diaze005", "efliz001", "espis001", "farmk001", "fedde001", "fergc001", "flahj002", "fralj001", "fraza001", "freek001", "fry-d001", "fulmm001", "gallz001", "garca005", "garcl005", "garcy001", "gioll001", "gormn001", "gratb002", "grayj004", "grist001", "gurrl001", "haase001", "haggs001", "happi001", "harvh001", "haysa001", "hedga001", "heimj001", "herne001", "heuec001", "higak001", "hoskr001", "igler001", "indij001", "isbek001", "johnp001", "junij001", "kahnt001", "kellc002", "keplm001", "kingj002", "kinlt001", "kitta001", "krisb001", "larnt001", "lauee001", "leibb001", "leitm002", "lopen001", "lover001", "loweb001", "lowen001", "madrn001", "maill001", "marqg001", "marts002", "matej003", "mccaj001", "mccua001", "mccul002", "mcgur002", "mcnej002", "melem001", "mikom001", "milnh001", "minta001", "mizec001", "montj004", "moord002", "morec001", "mounr001", "newcs001", "newmk001", "oberb002", "ozunm001", "pedej001", "perem004", "phamt001", "pomed001", "poulp001", "quanc001", "quinj001", "raleb001", "ray-r002", "rea-c001", "renda001", "richt001", "rogej004", "roget001", "rojaj001", "romaj004", "rosaa003", "rossj002", "santd003", "schem001", "schrj001", "sewap001", "singb001", "smitb005", "smitd008", "solej001", "sosal001", "sotog003", "sprig001", "stanr002", "stram001", "stubg001", "suare001", "tailj001", "taucm001", "thoma004", "thoml002", "thomr007", "thort002", "treib001", "urial001", "uriar001", "vazqc001", "vierm001", "walkt004", "wardt002", "willt002", "woodb005", "woodj003"]
  }
 }

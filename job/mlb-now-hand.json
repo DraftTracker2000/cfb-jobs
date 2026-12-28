@@ -1,5 +1,5 @@
 {
- "about": "By hand, for job/mlbnow.mjs (the owner's pick, 5:1x pm Dec 26: \"ESPN's list, and we add what it misses\"). add: a move the list leaves out, [day, man, from, to, kind, years (0: not known), where it was checked]. set: what the list has wrong or leaves blank, by \"man day\" or \"man day club\". years: a length the list leaves blank, by \"man club\", from AP's list of signings (Dec 24). gone: let go, and the list has no line for it, [day, man, club, where]. ok: a man the run asked about, looked up and right as he is. free: who is unsigned as of that day; a man leaves it by himself when he signs. names: how the list spells a man of ours. The job says so when the list has caught up and a row here can go.",
+ "about": "By hand, for job/mlbnow.mjs (the owner's pick, 5:1x pm Dec 26: \"ESPN's list, and we add what it misses\"). add: a move the list leaves out, [day, man, from, to, kind, years (0: not known), where it was checked]. set: what the list has wrong or leaves blank, by \"man day\" or \"man day club\". years: a length the list leaves blank, by \"man club\", from AP's list of signings (Dec 24). gone: let go, and the list has no line for it, [day, man, club, where]. away: signed to play in Korea or Japan next season, [day, man, country, his club there and where it was checked]; signing here again takes him off. ok: a man the run asked about, looked up and right as he is. free: who is unsigned as of that day; a man leaves it by himself when he signs. names: how the list spells a man of ours. The job says so when the list has caught up and a row here can go.",
  "names": {
   "Matthew Boyd": "boydm001",
   "José A. Ferrer": "ferrj002",
@@ -225,6 +225,35 @@
   "thomr007": "a rehab game in the Rangers' town, Sept 22; the Diamondbacks' man",
   "hindr001": "the Orioles signed him Oct 30 and let him go Nov 17, to play in Korea (MLB Trade Rumors; MASN)"
  },
+ "away": [
+  [20261202, "hindr001", "Korea", "the SSG Landers; MLB Trade Rumors, Korea JoongAng Daily"],
+  [20261222, "lorem002", "Korea", "the KT Wiz; MLB Trade Rumors, Yonhap by way of RotoBaller"],
+  [20261221, "julie001", "Korea", "the NC Dinos; MLB Trade Rumors, Yardbarker"],
+  [20261221, "alexj001", "Korea", "the NC Dinos; MLB Trade Rumors, Yonhap by way of RotoBaller"],
+  [20261224, "fairs001", "Korea", "the Hanwha Eagles; MLB Trade Rumors, Yahoo"],
+  [20261123, "suarj001", "Korea", "the Doosan Bears; MLB Trade Rumors, Yardbarker"],
+  [20261114, "richl001", "Korea", "the SSG Landers; MLB Trade Rumors, the Korea Times"],
+  [20261104, "beckt002", "Korea", "the LG Twins; MLB Trade Rumors, Yardbarker"],
+  [20261125, "schoj002", "Korea", "the Hanwha Eagles; the Korea Times, Yardbarker"],
+  [20260902, "go--w001", "Korea", "the LG Twins, his old club; the Korea Times, MLive"],
+  [20261224, "sugat001", "Japan", "the Yomiuri Giants; MLB Trade Rumors, NBC Sports"],
+  [20261222, "wallm001", "Japan", "the Hanshin Tigers; MLB Trade Rumors, Yardbarker"],
+  [20261226, "wisdp001", "Japan", "the Hanshin Tigers; MLB Trade Rumors, Yahoo"],
+  [20261226, "nicok001", "Japan", "the Orix Buffaloes; MLB Trade Rumors, Wikipedia"],
+  [20261207, "urquj001", "Japan", "the Orix Buffaloes; RotoWire, Yardbarker"],
+  [20261215, "velan001", "Japan", "the Yokohama BayStars; MLB Trade Rumors, Yardbarker"],
+  [20261212, "hernc006", "Japan", "the Yokohama BayStars; MLB Trade Rumors, Yardbarker"],
+  [20261127, "encaj002", "Japan", "the Yokohama BayStars; MLB Trade Rumors, Yakyu Cosmopolitan"],
+  [20261212, "blalb001", "Japan", "the Hanshin Tigers; MLB Trade Rumors, Yardbarker"],
+  [20261208, "shusj001", "Japan", "the Yakult Swallows; MLB Trade Rumors, Yardbarker"],
+  [20261207, "paddc001", "Japan", "the Chiba Lotte Marines; MLB Trade Rumors, Wikipedia"],
+  [20261207, "luccj001", "Japan", "the Chiba Lotte Marines; MLB Trade Rumors, Wikipedia"],
+  [20261203, "mcgee001", "Japan", "the Hiroshima Carp; MLB Trade Rumors, Yardbarker"],
+  [20261123, "raint003", "Japan", "the Nippon-Ham Fighters; MLB Trade Rumors, Yardbarker"],
+  [20261118, "tellr001", "Japan", "the Rakuten Eagles; MLB Trade Rumors, Yardbarker"],
+  [20261212, "marty001", "Japan", "the Rakuten Eagles; MLB Trade Rumors, NBC Sports"],
+  [20260922, "wardr001", "Japan", "the Chunichi Dragons; MLB Trade Rumors, Yakyu Cosmopolitan"]
+ ],
  "free": {
   "day": 20261225,
   "where": "MLB Trade Rumors' list of 2026-27 free agents, as of Dec 25; Codi Heuer from CBS Sports' transactions (Nov 2) and Wikipedia",

@@ -1,0 +1,40 @@
+/* Diamond view's games (Dec 27, 2026; the owner's yes: "Yes, 2026 replays now"): every play of every game, a month a file, p2000_mlb-v<yyyymm>; the page asks for one game (src/api/onegame.js cuts it).
+   A game: { s: the park, w: feet to its wall [left line, left-center, center, right-center, right line] or 0 when we don't have them, m: [men], p: [plays], x: { half inning: who starts it on base, in extra innings } }. A play: [half inning (top 1st is 2, bottom 1st 3), outs after it, batter, pitcher
+   (places in m), pitches (B ball, S strike, F foul, X in play), what it was, where it went ("G:6M": grounder, the part of the field), runs, his RBI, who's on after it ("1 0 5": places in m plus one, 0 nobody), the words].
+   What it was: 1 2 3 4 a hit and its bases · K · W walk · P hit by a pitch · O out · F fielder's choice · E on an error · C interference · A sacrifice · R only the runners, his turn goes on.
+   Held to the boxes: every man's at bats, hits, homers, RBI, walks and strikeouts, every pitcher's outs, hits and strikeouts (viewCheck). */
+import { playGames, walk, last } from "./mlbwon.mjs"; import { readPlay } from "./mlbplays.mjs"; import { say } from "./mlbplaywords.mjs";
+export const VFROM = 2026;
+const PX = { B: "B", I: "B", P: "B", V: "B", C: "S", S: "S", K: "S", T: "S", M: "S", Q: "S", A: "S", F: "F", L: "F", R: "F", O: "S", X: "X", Y: "X", H: "X" };   /* H, the pitch that hits him, ends the turn as X does */
+export const pitches = s => [...String(s || "")].map(c => PX[c] || "").join("");
+export const kindOf = raw => { const q = readPlay(raw); if (!q || !q.r) return "R"; const h = { S: "1", D: "2", T: "3", HR: "4", K: "K", W: "W", IW: "W", HP: "P", C: "C" }[q.r]; return h || (!q.ab ? "A" : q.r === "FC" ? "F" : q.r === "E" ? "E" : "O") };
+/* the part of the field it went to, as the scorer wrote it, and how it was hit */
+export const placeOf = raw => { let l = ""; for (const x of String(raw).replace(/[#!?]/g, "").split(".")[0].split("/").slice(1)) { const q = /^(BG|BP|BL|BF|G|L|F|P)?(\d{1,2}[A-Z]*)[+-]?$/.exec(x); if (q) l = (q[1] || "") + ":" + q[2] } return l };
+/* his RBI: a run scores one unless the scorer says not, or it came on a double play, an error, or something that wasn't the batter's (a wild pitch, a steal) */
+export function rbiOf(raw, was, outs, runs) { if (!runs) return 0; const ev = String(raw).replace(/[#!?]/g, ""), [basic, adv = ""] = ev.split("."), k = kindOf(raw), A = adv.split(";").filter(a => /^[B123][-X]H/.test(a)); let n = 0; const seen = new Set();
+  for (const a of A) { const f = a[0]; seen.add(f); if (/\((NR|NORBI)\)/.test(a)) continue; if (/\(RBI\)/.test(a)) { n++; continue } if (k === "R" || /\/(GDP|GTP)/.test(basic) || f === "B" && k !== "4") continue;
+    if (k === "W" || k === "P" || k === "C") { if (was[1] && was[2] && was[3] && f === "3") n++; continue } if (k === "K") continue; if (k === "E") { if (f === "3" && outs < 2) n++; continue } n++ }
+  if (k === "4") { n = 1 + A.filter(a => a[0] !== "B" && !/\((NR|NORBI)\)/.test(a)).length; for (const f of [1, 2, 3]) if (was[f] && !seen.has(String(f))) n++ } else if ((k === "W" || k === "P") && !A.length && was[1] && was[2] && was[3]) n = 1; return Math.min(n, runs) }
+/* a man who took over with two strikes on the batter and struck out: the strikeout, and the at bat, are the first man's */
+const swaps = g => { const o = {}; let i = -1, id = "", two = false, sw = null; for (const c of g.L) { if (c[0] === "sub") { if (+c[5] === 11 && two) sw = { by: sw ? sw.by : id, to: c[1] }; continue } if (c[0] !== "play") continue; if (c[3] !== id && !(sw && sw.to === c[3])) sw = null; id = c[3]; const raw = c.slice(6).join(",").trim(), np = /^NP/.test(raw); two = c[4][1] === "2";
+  if (np) continue; i++; if (sw) o[i] = sw; if (kindOf(raw) !== "R") { sw = null; two = false } } return o };
+export function viewGame(g, names = {}, wall = 0) { const w = walk(g), raws = g.L.filter(c => c[0] === "play" && !/^NP/.test(c.slice(6).join(",").trim())), m = [], at = {}, ix = id => at[id] ??= m.push(id) - 1, nm = i => i && (names[i]?.[0] || w.who[i]) ? last((names[i]?.[0] || w.who[i]).trim()) : null, SW = swaps(g);
+  const p = w.P.map((q, i) => { const k = kindOf(q.raw), x = w.P[i + 1], on = x && x.b4[0] === q.b4[0] && x.b4[1] === q.b4[1] ? x.was : [0, 0, 0, 0], t = say({ raw: q.raw, bat: nm(q.id), on: [0, nm(q.was[1]), nm(q.was[2]), nm(q.was[3])], runs: q.runs }), h = SW[i], by = k === "K" && h && h.to === q.id ? h.by : null;
+    const r = [q.b4[0] * 2 + q.b4[1], Math.min(3, q.o), ix(q.id), ix(q.p), pitches(raws[i][5]), k, k === "R" ? "" : placeOf(q.raw), q.runs, rbiOf(q.raw, q.was, q.b4[2], q.runs), on.slice(1).map(z => z ? ix(z) + 1 : 0).join(" "), t && t[0].toUpperCase() + t.slice(1)]; if (by) r.push(ix(by)); return r });
+  const x = {}; w.P.forEach((q, i) => { const b = w.P[i - 1]; if ((!b || b.b4[0] !== q.b4[0] || b.b4[1] !== q.b4[1]) && q.was.some(Boolean)) x[q.b4[0] * 2 + q.b4[1]] = q.was.slice(1).map(z => z ? ix(z) + 1 : 0).join(" ") });
+  return { rec: { s: g.i.site, w: wall, m, p, ...(Object.keys(x).length ? { x } : {}) }, sc: w.sc } }
+/* the box each man would have at the end of it */
+export function lines(rec) { const H = {}, P = {}; for (const [, o, b, pi, , k, , , rbi, , , by] of rec.p) { const q = P[rec.m[pi]] ||= { o: 0, h: 0, k: 0 }; if (k === "R") continue; const h = H[rec.m[by ?? b]] ||= { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, k: 0 }; if (by !== undefined) H[rec.m[b]] ||= { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, k: 0 }; if (/[1234KOFE]/.test(k)) h.ab++; if (/[1234]/.test(k)) { h.h++; q.h++ } if (k === "4") h.hr++; if (k === "W") h.bb++; if (k === "K") { h.k++; q.k++ } h.rbi += rbi }
+  let hf = 0, was = 0; for (const [f, o, , pi] of rec.p) { if (f !== hf) { hf = f; was = 0 } P[rec.m[pi]].o += o - was; was = o } return { H, P } }
+/* against that game's box: { b: [[ "man,slot,spot|AB,R,H,2B,3B,HR,RBI,BB,SO…" ]], p: [[ "man|OUTS,H,R,ER,BB,SO…" ]] } */
+export function viewCheck(rec, box, men) { const { H, P } = lines(rec), off = []; let n = 0; const num = s => s.split(",").map(x => +x || 0);
+  for (const r of (box.b || []).flat()) { const [a, v] = r.split("|"); if (!v) continue; const id = men[parseInt(a, 10)], z = num(v), h = H[id]; if (!h) { if (z[0]) off.push([id, "no line"]); continue } for (const [k, i] of [["ab", 0], ["h", 2], ["hr", 5], ["rbi", 6], ["bb", 7], ["k", 8]]) { n++; if (h[k] !== (z[i] || 0)) off.push([id, k, h[k], z[i] || 0]) } }
+  for (const r of (box.p || []).flat()) { const [a, v] = r.split("|"); if (v == null) continue; const id = men[parseInt(a, 10)], z = num(v), q = P[id]; if (!q) continue; for (const [k, i] of [["o", 0], ["h", 1], ["k", 5]]) { n++; if (q[k] !== (z[i] || 0)) off.push([id, k, q[k], z[i] || 0]) } }
+  return { n, off } }
+export function buildView(dir, years, { scores, boxes, emit, head, names, walls }) { const C = { games: 0, plays: 0, unknown: 0, off: 0, n: 0, bad: [], files: 0, noWall: 0, empty: 0, noBox: 0 };
+  for (const y of years) { if (y < VFROM) continue; const S = scores(y), M = {}; for (const g of playGames(dir, y)) { const d = (g.i.date || "").replace(/\D/g, ""), key = d + (g.i.number || "0") + g.i.hometeam, z = S[key]; if (!z) { C.unknown++; continue }
+      const W = (walls[g.i.site] || []).find(r => r[2] != null && r[0] <= y && (r[1] == null || r[1] >= y)), { rec, sc } = viewGame(g, names, W ? W.slice(2, 7) : 0); if (sc[0] !== z[0] || sc[1] !== z[1]) { C.off++; C.bad.push(`${key}: ${sc.join("-")} by the plays, ${z.join("-")} in the file`); continue }
+      if (rec.p.some(p => !p[10] || /undefined|null/.test(p[10]))) { C.empty++; continue } if (!W) C.noWall++; const B = boxes(d.slice(0, 6)), b = B && B.g[key]; if (b) { const q = viewCheck(rec, b, B.m); C.n += q.n; for (const o of q.off) { C.o = (C.o || 0) + 1; if (C.bad.length < 60) C.bad.push(`${key}: ${o.join(" ")}`) } } else C.noBox++;
+      (M[key.slice(0, 6)] ??= {})[key] = rec; C.games++; C.plays += rec.p.length }
+    for (const [m, q] of Object.entries(M)) { emit("p2000_mlb-v" + m, { ...head, g: q }); C.files++ } }
+  C.o ||= 0; return C }

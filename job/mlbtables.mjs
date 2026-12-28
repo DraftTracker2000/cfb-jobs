@@ -15,6 +15,8 @@
 import fs from "node:fs"; import path from "node:path";
 
 /* elected after Retrosheet's file was made, by hand (the Hall's own site and ESPN, Dec 6, 2026: the Contemporary Era committee, both on all 16 ballots). Its next file will have them; a man in both is still one man */
+/* his hometown as one line. Retrosheet writes the same Cuban city "Havana" and "La Habana": one name here, as on the map (tools/map-baseball.mjs); the province keeps its own */
+export const born = o => [/^cuba$/i.test(o.birthcountry || "") && /^la habana$/i.test(o.birthcity || "") ? "Havana" : o.birthcity, o.birthstate, o.birthcountry].filter(Boolean).join(", ");
 export const HALL = new Set(["baked002", "bochb002"]);   /* Dusty Baker, Bruce Bochy */
 export const inHall = (id, o) => (o && o.HOF === "HOF") || HALL.has(id) ? 1 : 0;
 export const NOTICE = "The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at \"www.retrosheet.org\".";
@@ -162,7 +164,7 @@ export function buildMlbTables(REPO, { from = 1895, to = 2100, log = console.log
   const most = o => (Object.entries(o || {}).sort((a, b) => b[1] - a[1])[0] || [""])[0]; for (const Y of Object.values(spots)) for (const y in Y) Y[y] = most(Y[y]);
   const people = {}, search = [];
   for (const id of [...ids].sort()) { const o = bio[id] || {}, name = `${givenName(o)} ${o.lastname || ""}${o.lastname ? jrOf(id, o.fullname) : ""}`.trim() || id;   /* Ken Griffey Jr., not Ken Griffey twice */
-    people[id] = [name, o.fullname || "", d8(o.birthdate), [o.birthcity, o.birthstate, o.birthcountry].filter(Boolean).join(", "), d8(o.deathdate), o.bats || "", o.throws || "", d8(o.debut_p), d8(o.last_p), inHall(id, o), /^\d{4}/.test(o.debut_p || "") && +o.debut_p.slice(0, 4) < years[0] ? 1 : 0];   /* last: 1 = his career began before the tables do, so the career line is a part, not the whole (Cy Young) */
+    people[id] = [name, o.fullname || "", d8(o.birthdate), born(o), d8(o.deathdate), o.bats || "", o.throws || "", d8(o.debut_p), d8(o.last_p), inHall(id, o), /^\d{4}/.test(o.debut_p || "") && +o.debut_p.slice(0, 4) < years[0] ? 1 : 0];   /* last: 1 = his career began before the tables do, so the career line is a part, not the whole (Cy Young) */
     const B = bat[id] || [], P = pit[id] || []; let all = [...B, ...P]; if (!all.length) all = [...(pbat[id] || []), ...(ppit[id] || [])]; if (!all.length) continue;   /* Dec 23: a man who only ever played in October (Mark Kiger, 2006) can be found too */
     const y0 = Math.min(...all.map(r => r[0])), y1 = Math.max(...all.map(r => r[0]));
     const gp = {}; for (const r of B) for (const x of String(r[3 + BAT.length]).split(" ").filter(Boolean)) { const [p, n] = x.split(":"); gp[p] = (gp[p] || 0) + +n }

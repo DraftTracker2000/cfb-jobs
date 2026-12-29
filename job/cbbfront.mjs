@@ -6,6 +6,7 @@
      current and past seasons only, so future years aren't shown as dollars — only how many are left.
    Saved as p{S}_cbb-nbafront = { at, season, gms: { ab: [name, since] }, con: { espnId: [salary, yearsLeft, option, bird, min, teamAb] } }.
    Skipped when the pack is under six days old (the owner: never re-fetch what hasn't changed). */
+import { nbaMoves, liveMoves } from "./cbbnba.mjs";
 const UA = { "User-Agent": "mycbbbigboard.com data job (NBA front offices)" };
 export function parseNbaGMs(wt, nameToAb) {
   const out = {}; const rows = wt.split(/\n\|-\s*\n/);
@@ -23,7 +24,9 @@ async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all
 export async function buildNbaFront({ getPack, putPack, log, S, curNba }) {
   const old = await getPack(`p${S}_cbb-nbafront`).catch(() => null);
   /* contracts are checked daily (Oct 26 — the owner: rookies, two-ways and new deals were "unknown" for days); the GM list stays weekly */
-  if (old && old.at && Date.now() - old.at < 20 * 36e5 && old.season === curNba && old.v === 3) { log("nba front offices: kept (checked today)"); return old }
+  /* an official trade ESPN's contract pages don't show yet (job/nba-moves.json, Dec 29): the deal goes with the man */
+  const MV = liveMoves(nbaMoves()), moveCon = c => { let n = 0; for (const m of MV) { const x = c && c[m.id]; if (x && x[5] === m.from) { x[5] = m.to; n++ } } if (n) log(`nba contracts: ${n} moved with a trade, by hand`); return n };
+  if (old && old.at && Date.now() - old.at < 20 * 36e5 && old.season === curNba && old.v === 3) { if (moveCon(old.con)) await putPack(`p${S}_cbb-nbafront`, old); log("nba front offices: kept (checked today)"); return old }
   const G = await getPack(`p${S}_cbb-nbagames`).catch(() => null); if (!G || !G.teams) { log("nba front offices: no team list yet"); return null }
   const nameToAb = {}; for (const [ab, t] of Object.entries(G.teams)) if (t.nm) nameToAb[t.nm] = ab; nameToAb["LA Clippers"] = nameToAb["LA Clippers"] || "LAC"; nameToAb["Los Angeles Clippers"] = "LAC";
   let gms = (old && old.gms) || {}, gmsAt = (old && old.gmsAt) || 0;
@@ -43,6 +46,7 @@ export async function buildNbaFront({ getPack, putPack, log, S, curNba }) {
     const tid = ((c.team && c.team.$ref) || "").match(/teams\/(\d+)/); con[id] = [c.salary, py ? c.yearsRemaining - 1 : c.yearsRemaining ?? null, c.optionType ?? 0, c.birdStatus ?? null, c.minimumSalaryException ? 1 : 0, py ? tm : (tid && abOfId[tid[1]]) || tm, ...(py ? ["py"] : [])]; ok++; if (py) carried++ });
   log(`nba contracts: ${carried} carried over from last season's records`);
   log(`nba contracts: ${ok} of ${ids.length} players (ESPN, ${curNba - 1}–${String(curNba).slice(2)})`);
+  moveCon(con);
   const out = { v: 3, at: Date.now(), season: curNba, gms, gmsAt, con: ok >= 200 ? con : (old && old.con) || con };
   try { out.gmsc = await nbaGmScoresJob({ getPack, S, G, gms }); log(`nba GMScore: ${Object.keys(out.gmsc).length} GMs`) } catch (e) { log("nba GMScore: " + e.message) }
   try { const [KS, TH] = await Promise.all([getPack("p2000_cbb-nbastats").catch(() => null), getPack("p2000_cbb-nbateamhist").catch(() => null)]);

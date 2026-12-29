@@ -8,6 +8,19 @@
    (CBBD) id and his draft slot. */
 import { withMissing, withMissingTeams, MISS_YEARS, FIX_YEARS, fixMen } from "./nbamissing.mjs";
 import { nameKey, sharedNames } from "./nbacollege.mjs";
+import { readFileSync } from "node:fs";
+/* a trade that is official but not yet in the daily roster file (Dec 29, the Davis trade: the file is written about 7:30 am Eastern, so a deal
+   done at midday would leave four men on their old clubs until the next morning). job/nba-moves.json, by hand: moves a man only while the
+   file still has him on the club he left, for 10 days; then the file rules. */
+/* a rotation man who hasn't played for this club yet this season (hurt since the start, or just traded for while hurt): the club's results
+   already come without him, so the pick doesn't take his minutes off when he's out. From the club's 11th game on (Dec 29, tested on 6,635
+   games, 2021–22 on: 48 minutes of a man who has played there cost 2.5 points, of one who hasn't 0.6; docs/research/nba-out-dec29). c: his line this season, [name, last club, games …] */
+export const notHereYet = (c, ab, games) => games >= 10 && !(c && c[2] >= 1 && c[1] === ab) ? 1 : 0;
+export const nbaMoves = () => { try { return JSON.parse(readFileSync(new URL("./nba-moves.json", import.meta.url), "utf8")).rows || [] } catch (e) { return [] } };
+export const liveMoves = (M, now = Date.now()) => (M || []).filter(m => { const t = Date.parse(m.d + "T00:00:00-05:00"); return m.id && m.from && m.to && now >= t && now - t < 10 * 864e5 });
+export function moveRoster(rows, M, log = () => {}) { const by = Object.fromEntries((M || []).map(m => [String(m.id), m])), T = {}; for (const r of rows) if (!T[r.team_abbreviation]) T[r.team_abbreviation] = r;
+  return rows.map(r => { const m = by[String(r.athlete_id)]; if (!m || r.team_abbreviation !== m.from || !T[m.to]) return r; log(`nba moves: ${r.display_name} ${m.from} → ${m.to}, by hand (the roster file isn't there yet)`);
+    const o = { ...r }; for (const k of Object.keys(r)) if (k.startsWith("team_")) o[k] = T[m.to][k]; if (m.no !== undefined) o.jersey = m.no; return o }) }
 const URL_OF = y => `https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_player_boxscores/player_box_${y}.csv`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* a CSV line → fields (quotes and commas inside quotes handled) */
@@ -310,7 +323,7 @@ export const rosExtra = r => [parseInt(r.weight) || null, r.jersey != null && r.
 export async function buildNbaGames({ getPack, putPack, log, S, curNba, players, colOfEspn = () => null }) {
   /* last season is finished, so its team ratings are worked out once and kept (Oct 17 — the owner: "calling the information only once and keeping
      the stagnant information on site"); only this season's files are read each run */
-  const sched = await getCsv(REL("espn_nba_schedules", `nba_schedule_${curNba}.csv`)), ros = await getCsv(REL("espn_nba_rosters", `rosters_${curNba}.csv`));
+  const sched = await getCsv(REL("espn_nba_schedules", `nba_schedule_${curNba}.csv`)), ros = await getCsv(REL("espn_nba_rosters", `rosters_${curNba}.csv`)), ROS = ros ? moveRoster(rowsOf(ros), liveMoves(nbaMoves()), log) : [];
   const LT = await getPack("p2000_cbb-nbalastteams").catch(() => null); let T;
   if (LT && LT.season === curNba - 1 && LT.v === 2 /* Dec 23: worked out again once, the old copy counted the Cup final */ && LT.T && Object.keys(LT.T).length >= 30 && Object.values(LT.T)[0].al) { T = LT.T; log(`nba: ${curNba - 1} team ratings kept`) }
   else { const box = await getCsv(REL("espn_nba_team_boxscores", `team_box_${curNba - 1}.csv`)); if (!box) { log("nba games: files not out yet"); return null }
@@ -332,13 +345,13 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   /* each team's rotation for the "who's out" adjustment: players on the current roster with 12+ minutes a game (this season once he
      has 3 games, otherwise last season's with 10+) — [espnId, name, minutes a game] */
   const curS = (NH && NH.seasons && NH.seasons[curNba]) || {};
-  if (ros) for (const r of rowsOf(ros)) { const X = T[r.team_abbreviation]; if (!X) continue; const c = curS[r.athlete_id], l = lastS[r.athlete_id];
+  if (ros) for (const r of ROS) { const X = T[r.team_abbreviation]; if (!X) continue; const c = curS[r.athlete_id], l = lastS[r.athlete_id];
     /* (Oct 25 — the owner: "rotation data is also starting to come in for NBA, we at least know what it looks like starting rotation wise so we
        need to make sure it is switching over"): this season counts from his first game, a third more each game until it's all of it at 3
        games; a player with no real line last season (hurt, a rookie, overseas) goes straight to this season's minutes */
     const cm = c && c[2] >= 1 ? c[4] / c[2] : null, lm = l && l[2] >= 10 ? l[4] / l[2] : null, w = cm == null ? 0 : lm == null ? 1 : Math.min(1, c[2] / 3);
-    const mpg = cm == null && lm == null ? 0 : w * (cm || 0) + (1 - w) * (lm || 0); if (mpg >= 12) (X.rot = X.rot || []).push([String(r.athlete_id), r.display_name, Math.round(10 * mpg) / 10]) }
-  if (ros) for (const r of rowsOf(ros)) { const X = T[r.team_abbreviation]; if (!X) continue; const P = byE[r.athlete_id], ls = lastS[r.athlete_id];
+    const mpg = cm == null && lm == null ? 0 : w * (cm || 0) + (1 - w) * (lm || 0); if (mpg >= 12) (X.rot = X.rot || []).push([String(r.athlete_id), r.display_name, Math.round(10 * mpg) / 10, ...(notHereYet(c, r.team_abbreviation, (X.cw || 0) + (X.cl || 0)) ? [1] : [])]) }   /* [3] 1: not played here yet */
+  if (ros) for (const r of ROS) { const X = T[r.team_abbreviation]; if (!X) continue; const P = byE[r.athlete_id], ls = lastS[r.athlete_id];
     (X.ros = X.ros || []).push([r.athlete_id, r.display_name, r.position_abbreviation, r.height, +r.experience_years || 0, P ? P.cid : null, ls && ls[2] ? Math.round(10 * ls[5] / ls[2]) / 10 : null, P ? P.tag.t : null, ls ? ls[2] : 0, colOfEspn(String(r.athlete_id)), String(r.date_of_birth || "").slice(0, 10) || null, ...rosExtra(r)]) }   /* [9] college team id, [10] birth date (Oct 12); [11] weight, [12] jersey, [13] from, [14] position name (Oct 12, the profile header) */
   /* a pick is locked once the game tips off (Oct 25 — the owner: "just make us airtight"): every run used to work out every game's pick again
      with the latest ratings, so a finished game's pick already knew how it went. Now a game that has started keeps the pick the last run
@@ -402,8 +415,8 @@ export async function buildNbaGames({ getPack, putPack, log, S, curNba, players,
   /* Oct 12 (the owner: career tags for NBA players who skipped college "seems like a yes"): every NBA player gets the same tag, against the league */
   const RKS = seasonRanks((NH && NH.seasons) || {}), latestY = Object.keys(RKS).length ? Math.max(...Object.keys(RKS).map(Number)) : null;
   const tagOf = (id, S0) => { const o = {}; for (const [y, M] of Object.entries(RKS)) if (M[id]) o[y] = M[id]; return nbaTag(S0, curNba, Object.keys(RKS).length ? o : null, latestY).t };
-  const allp = {}; { const want = new Set([...Object.keys(lastS), ...Object.keys(curS)]); if (ros) for (const r of rowsOf(ros)) want.add(String(r.athlete_id));
-    const nmR = {}; if (ros) for (const r of rowsOf(ros)) nmR[String(r.athlete_id)] = [r.display_name, r.team_abbreviation, r.position_abbreviation, r.height, +r.experience_years || 0];
+  const allp = {}; { const want = new Set([...Object.keys(lastS), ...Object.keys(curS)]); if (ros) for (const r of ROS) want.add(String(r.athlete_id));
+    const nmR = {}; if (ros) for (const r of ROS) nmR[String(r.athlete_id)] = [r.display_name, r.team_abbreviation, r.position_abbreviation, r.height, +r.experience_years || 0];
     for (const id of want) { const S0 = []; for (const [y, P] of Object.entries((NH && NH.seasons) || {})) { const r = P[id]; if (r) S0.push([+y, r[1], ...r.slice(2, 17), r[17] ? r[17].slice(0, 3).concat([r[17][3]]) : null]) }
       S0.sort((a, b) => a[0] - b[0]); const rr = nmR[id]; if (!S0.length && !rr) continue; allp[id] = { tag: S0.length ? tagOf(id, S0) : "Rookie", nm: rr ? rr[0] : (S0.length ? (NH.seasons[S0[S0.length - 1][0]][id] || [])[0] : ""), tm: rr ? rr[1] : (S0.length ? S0[S0.length - 1][1] : null), pos: rr ? rr[2] : null, ht: rr ? rr[3] : null, exp: rr ? rr[4] : null, s: S0 } } }
   /* every NBA team's seasons (Oct 12 — the owner: "the NBA team profiles look very thin compared to every other profile"): from the team box

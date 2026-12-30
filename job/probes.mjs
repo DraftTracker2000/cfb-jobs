@@ -1632,4 +1632,13 @@ const back=JSON.parse(JSON.stringify(P));for(const [id,i,v] of was)back.dlog.g[i
 const s=await fetch(SITE+"/api/pack/"+n,{method:"PUT",body:gzipSync(Buffer.from(JSON.stringify(P))),headers:{Authorization:"Bearer "+J,"x-encoding":"gzip","Content-Type":"application/json"}});if(!s.ok){o.saved="no: "+s.status;continue}
 const j=await s.json();IX[n]={sha:j.sha,bytes:j.bytes,at:Date.now()};o.saved="yes"}
 if(Object.keys(IX).length){const r=await fetch(SITE+"/api/pack-index",{method:"PUT",body:JSON.stringify(IX),headers:{Authorization:"Bearer "+J,"Content-Type":"application/json"}});out.index=r.status}return out` },
+  /* Dec 30: read-only. Does ESPN keep baseball salaries where it keeps the NBA's (job/cbbfront.mjs)? Two clubs first; every club only if those have them. Saves nothing. */
+  { name: "mlbsalary", node: `const B="https://sports.core.api.espn.com/v2/sports/baseball/leagues/mlb",S0="https://site.api.espn.com/apis/site/v2/sports/baseball/mlb",J=async u=>{try{const r=await fetch(u);return r.ok?await r.json():{bad:r.status}}catch(e){return{bad:String(e.message)}}};
+const T=((await J(S0+"/teams?limit=40")).sports||[{}])[0],teams=((T.leagues||[{}])[0].teams||[]).map(x=>[x.team.id,x.team.abbreviation]),out={teams:teams.length,shape:null,sample:[],by:{},status:{}};
+const club=async([id,ab])=>{const R=await J(S0+"/teams/"+id+"/roster"),men=[];for(const g of R.athletes||[])for(const a of g.items||[g])if(a&&a.id)men.push(a);const o={men:men.length,got:0,tot:0,mil:0,min:0,yrs:0,rosterHas:men.filter(a=>a.contract||a.contracts).length};let i=0;
+await Promise.all(Array.from({length:5},async()=>{while(i<men.length){const a=men[i++];let c=await J(B+"/athletes/"+a.id+"/contracts/2026"),y=2026;if(c.bad){out.status["2026 "+c.bad]=(out.status["2026 "+c.bad]||0)+1;c=await J(B+"/athletes/"+a.id+"/contracts");if(!c.bad&&!out.listShape)out.listShape=JSON.stringify(c).slice(0,500);if(c.bad)out.status["list "+c.bad]=(out.status["list "+c.bad]||0)+1;continue}
+if(!out.shape)out.shape=JSON.stringify(c).slice(0,900);if(c.salary!=null&&c.salary>0){o.got++;o.tot+=c.salary;if(c.salary>=1e6)o.mil++;else o.min++;if(c.yearsRemaining!=null)o.yrs++;if(out.sample.length<24)out.sample.push([ab,a.fullName||a.displayName,c.salary,c.yearsRemaining])}}}));o.tot=+(o.tot/1e6).toFixed(1);out.by[ab]=o;return o};
+const first=teams.filter(t=>["NYM","CLE"].includes(t[1]));let g=0,m=0;for(const t of first){const o=await club(t);g+=o.got;m+=o.men}
+out.ok=true;out.firstTwo=g+" of "+m;if(m&&g/m>.4)for(const t of teams)if(!out.by[t[1]])await club(t);
+const V=Object.values(out.by);out.all={men:V.reduce((a,o)=>a+o.men,0),got:V.reduce((a,o)=>a+o.got,0),mil:V.reduce((a,o)=>a+o.mil,0)};return out` },
 ];

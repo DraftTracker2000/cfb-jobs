@@ -1,0 +1,4 @@
+live check nba: Washington Wizards at Toronto Raptors (401910221), 25 minutes from 8:43:32 PM ET
+  computer · score: 8:43:45 PM to 8:44:18 PM (33 s) card [50,59], ESPN [54,63]
+  phone · score: 8:43:45 PM to 8:44:24 PM (39 s) card [50,59], ESPN [54,63]
+live check nba · Washington Wizards at Toronto Raptors · 97 ESPN reads, 269 plays · 2 to look at · a play is on the card 40 s after it happens (middle of 45; 18 to 55)

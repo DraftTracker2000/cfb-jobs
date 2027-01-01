@@ -45,3 +45,25 @@ jobs:
           name: bc-shots
           path: bcshots/
           retention-days: 7
+  # (Jan 1) a trial of the feature pictures (script=capshots, tag=dry) goes on the cap-shots branch too: the artifact host isn't reachable from the chats'
+  # workspace, as with match-shots. One commit, written over each time, so old trials don't pile up. Its own job, so the one that signs in to the site can only read here.
+  look:
+    needs: shots
+    if: github.event.inputs.script == 'capshots' && github.event.inputs.tag == 'dry'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: bc-shots
+          path: trial
+      - name: Save the trial's pictures on the cap-shots branch
+        run: |
+          git config user.name "cap-shots"; git config user.email "actions@users.noreply.github.com"
+          mkdir "$RUNNER_TEMP/t" && cp trial/*.jpg trial/run.txt "$RUNNER_TEMP/t"/
+          git checkout --orphan cap-shots-new; git rm -rqf .; git clean -fdq
+          cp "$RUNNER_TEMP/t"/* . && git add . && git commit -qm "the feature pictures' trial, run $GITHUB_RUN_ID"
+          git push --force origin cap-shots-new:cap-shots

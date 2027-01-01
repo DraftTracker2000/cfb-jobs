@@ -11,9 +11,12 @@ import { join } from "node:path";
 /* places the schedule names in a way GeoNames doesn't */
 const ALIAS = { "Cancun": ["Cancún", "MX"], "Nassau": ["Nassau", "BS"], "George Town": ["George Town", "KY"], "Maui, HI": ["Kahului", "US", "HI"], "Lahaina, HI": ["Kahului", "US", "HI"],
   "Saint Thomas, Virgin Islands": ["Charlotte Amalie", "VI"], "Charlotte Amalie, Virgin Islands": ["Charlotte Amalie", "VI"], "Moon Township, PA": ["Coraopolis", "US", "PA"],
-  "New York, NY": ["New York City", "US", "NY"], "Bronx, NY": ["New York City", "US", "NY"], "Villanova, PA": ["Bryn Mawr", "US", "PA"], "University Park, PA": ["State College", "US", "PA"],
+  "New York, NY": ["New York City", "US", "NY"], "Bronx, NY": ["New York City", "US", "NY"], "University Park, PA": ["State College", "US", "PA"],
   "South Easton, MA": ["Brockton", "US", "MA"], "Lorman, MS": ["Port Gibson", "US", "MS"], "Stateline, NV": ["South Lake Tahoe", "US", "CA"],
   "Paradise Island": ["Nassau", "BS"], "Montego Bay": ["Montego Bay", "JM"], "Riviera Maya": ["Playa del Carmen", "MX"] };
+/* two towns GeoNames' list gives the wrong one of (Dec 31: checked all 341 US towns on file against the site's own town list, /data/us-towns.json; the
+   rest are within 15 miles). Villanova had been put by Pittsburgh, 251 miles out, and Morehead State in western Kentucky, 214 miles and a time zone out */
+const FIX = { "Villanova, PA": [40.037, -75.349, "America/New_York"], "Morehead, KY": [38.184, -83.433, "America/New_York"] };
 const COUNTRY = { "italy": "IT", "virgin islands": "VI", "bahamas": "BS", "mexico": "MX", "jamaica": "JM", "cayman islands": "KY", "puerto rico": "PR", "canada": "CA", "ireland": "IE", "germany": "DE", "france": "FR", "spain": "ES", "japan": "JP", "australia": "AU", "england": "GB", "united kingdom": "GB" };
 const CA_PROV = { PQ: "10", QC: "10", ON: "08", BC: "02", AB: "01", MB: "03", NS: "07", NB: "04" };
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/^st\.? /, "saint ").replace(/^ft\.? /, "fort ").replace(/[^a-z0-9 ]/g, "").trim();
@@ -47,9 +50,10 @@ function place(by, city) {
 export async function buildGeo({ getPack, putPack, log = console.log, cities }) {
   let P = await getPack("p2000_cbb-geo").catch(() => null); if (!P || P.v !== 1) P = { v: 1, c: {}, miss: {} };
   const want = [...new Set(cities.filter(Boolean))], wk = Date.now() - 7 * 864e5;
+  let fixed = 0; for (const c in FIX) if (want.includes(c) && JSON.stringify(P.c[c]) !== JSON.stringify(FIX[c])) { P.c[c] = FIX[c]; delete P.miss[c]; fixed++ }
   const todo = want.filter(c => !P.c[c] && (ALIAS[c] || !(P.miss[c] > wk)));   /* a city we couldn't place is tried again after a week */
-  if (!todo.length) { log(`geo: ${Object.keys(P.c).length} places, nothing new`); return P }
-  let by; try { by = loadGeoNames(log) } catch (e) { log("geo: GeoNames download failed — " + e.message); return P }
+  if (!todo.length) { if (fixed) { P.at = Date.now(); await putPack("p2000_cbb-geo", P) } log(`geo: ${Object.keys(P.c).length} places, nothing new${fixed ? `, ${fixed} put right` : ""}`); return P }
+  let by; try { by = loadGeoNames(log) } catch (e) { log("geo: GeoNames download failed — " + e.message); if (fixed) { P.at = Date.now(); await putPack("p2000_cbb-geo", P) } return P }
   let got = 0; for (const c of todo) { const x = place(by, c); if (x) { P.c[c] = x; delete P.miss[c]; got++ } else P.miss[c] = Date.now() }
   P.at = Date.now(); await putPack("p2000_cbb-geo", P);
   log(`geo: placed ${got} of ${todo.length} new · ${Object.keys(P.c).length} in all${Object.keys(P.miss).length ? ` · not found: ${Object.keys(P.miss).slice(0, 12).join("; ")}` : ""}`);

@@ -2,7 +2,9 @@
    school, all schools, by hometown — from CollegeFootballData's recruiting lists (/recruiting/players?year=Y&classification=HighSchool), one call
    per class year through the proxy (past classes are kept by the proxy, so a re-run costs only the newest years).
 
-   Only recruits with a school (committedTo) and a hometown with coordinates. Nothing else is read or changed.
+   Only recruits with a school (committedTo) and a hometown we can place. Nothing else is read or changed.
+   Where a town is (Dec 31): the site's own list first (/data/us-towns.json, as on the map), the feed's spot only when we don't list it. The feed has 94 towns in the wrong place
+   (Winter Park, Fla., by Naples; Kearney, Mo., in Nebraska), 463 signees; a: the few that need his high school: three it has wrong outright, and two with a twin in the same state.
    Output: p2000_cfb-recmap = { v: 2, from, to, at, sch: [school…], pos: [position…], town: ["City|ST|Country"…],
      r: [[lon×100, lat×100, stars, class year, school index, position index, town index, name]] } — the map's own row shape is built from it
      on the page (name, class · stars, town, state, country, position), so towns, heat, states and the finder work as they do for one school. */
@@ -11,6 +13,10 @@ import { gzipSync } from "node:zlib";
 
 /* an apostrophe the feed garbled ("Jesâ€™Ius Ragland") back to one */
 export const recName = s => String(s || "").replace(/Ã¢â‚¬[˜™œËœ]*|â€[™˜]/g, "'");
+/* the way the town list writes a name (nz in public/from.html, nzTown in src/api/birth.js) */
+export const nzTown = s => String(s || "").toLowerCase().replace(/\bsaint\b/g, "st").replace(/\bst\./g, "st").replace(/\bfort\b/g, "ft").replace(/\bft\./g, "ft").replace(/\bmount\b/g, "mt").replace(/\bmt\./g, "mt").replace(/[^a-z]/g, "");
+export function spotOf(T, x) { const h = x.hometownInfo || {}, st = x.stateProvince || "", us = !x.country || /^(usa|us|united states)$/i.test(x.country), city = (us && T.a && T.a[[st, nzTown(x.city), x.school || ""].join("|")]) || x.city || "", t = us && T.c[st + "|" + nzTown(city)], lat = t ? t[0] / 100 : +h.latitude, lon = t ? t[1] / 100 : +h.longitude;
+  return { city, lat, lon, ours: !!t, ok: isFinite(lat) && isFinite(lon) && !!(lat || lon) } }
 export async function buildColRecMap({ site, token, from = 2002, to, log = console.log }) {
   const H = { headers: { Authorization: "Bearer " + token } };
   let calls = 0;
@@ -18,14 +24,15 @@ export async function buildColRecMap({ site, token, from = 2002, to, log = conso
     if (r.status === 429) await new Promise(r => setTimeout(r, 5000)) } catch (e) { } await new Promise(r => setTimeout(r, 1500)) } throw new Error("CFBD failed: " + path) };
   const sch = [], si = new Map(), pos = [], pi = new Map(), town = [], ti = new Map(), r = [], per = {};
   const ix = (L, M, v) => { if (!M.has(v)) { M.set(v, L.length); L.push(v) } return M.get(v) };
-  let noLoc = 0, noSch = 0;
+  let T = null; for (let k = 0; k < 4 && !T; k++) { T = await fetch(site + "/data/us-towns.json?at=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null); if (!T) await new Promise(r => setTimeout(r, 2000)) } if (!T || !T.c || Object.keys(T.c).length < 30000) throw new Error("the town list didn't load");
+  let noLoc = 0, noSch = 0, ours = 0;
   for (let y = from; y <= to; y++) {
     const L = await cf(`/recruiting/players?year=${y}&classification=HighSchool`); let n = 0;
-    for (const x of L || []) { const t = x.committedTo, h = x.hometownInfo || {}, lon = +h.longitude, lat = +h.latitude;
-      if (!t) { noSch++; continue } if (!isFinite(lon) || !isFinite(lat) || (!lon && !lat)) { noLoc++; continue }
-      r.push([Math.round(lon * 100), Math.round(lat * 100), +x.stars || 0, y, ix(sch, si, t), ix(pos, pi, x.position || ""), ix(town, ti, [x.city || "", x.stateProvince || "", x.country || "USA"].join("|")), recName(x.name)]); n++ }
+    for (const x of L || []) { const t = x.committedTo, { city, lat, lon, ours: own, ok } = spotOf(T, x);
+      if (!t) { noSch++; continue } if (!ok) { noLoc++; continue } if (own) ours++;
+      r.push([Math.round(lon * 100), Math.round(lat * 100), +x.stars || 0, y, ix(sch, si, t), ix(pos, pi, x.position || ""), ix(town, ti, [city, x.stateProvince || "", x.country || "USA"].join("|")), recName(x.name)]); n++ }
     per[y] = n; log(`recmap: ${y} · ${n} signees`) }
-  log(`recmap: ${r.length} signees, ${sch.length} schools, ${from}–${to} · left out: ${noSch} with no school, ${noLoc} with no hometown coordinates · ${calls} CFBD calls`);
+  log(`recmap: ${r.length} signees, ${sch.length} schools, ${from}–${to} · left out: ${noSch} with no school, ${noLoc} with no hometown coordinates · ${ours} placed by our own town list · ${calls} CFBD calls`);
   return { d: { v: 2, from, to, at: Date.now(), sch, pos, town, r }, per, noSch, noLoc, calls };
 }
 

@@ -1,0 +1,18 @@
+/* Every meeting of the NBA's rivals (Dec 31, 2026; the owner: "Yes, both" to rivalries on the pro team pages), 2001–02 to last season, from the team box scores job/cbbnba.mjs already reads
+   (sportsdataverse's espn_nba_team_boxscores). This season's games are in the season's own file, which the page adds on. Who counts: job/nba-rivals.json, the same pairs as public/data/pro-rivals.json.
+   Pack p2000_cbb-nbariv: { v: 1, k: the pairs it was read for, s: { season: [[day, home, away, home points, away points, playoffs 1/0, neutral 1/0]] } }. A finished season is read once; a change to the pairs reads them all again. */
+import { readFileSync } from "node:fs";
+export const PAIRS = JSON.parse(readFileSync(new URL("./nba-rivals.json", import.meta.url), "utf8"));
+/* (Data Checker, Dec 31) three things the box files don't say. NEU: the rivals' games on a neutral floor, from the league schedules (sportsdataverse's espn_nba_schedules, neutral_site), with the 2020 restart in Orlando, which
+   the schedules don't mark; a new one is added here when its season ends. LEFT: a game the files leave out, the Lakers and Warriors' play-in of May 19, 2021. And the first Hornets: ESPN's number 3 is New Orleans, but
+   2001–02 was played in Charlotte, and the league gave those years back to Charlotte's team in 2014 */
+const NEU = new Set(["2017-01-12 PHX DAL", "2017-01-14 PHX SA", "2018-01-11 PHI BOS", "2019-12-14 PHX SA", "2023-01-19 DET CHI", "2023-11-09 ORL ATL", "2025-12-13 OKC SA"]);
+const LEFT = { 2021: [["2021-05-19", "LAL", "GS", 103, 100, 0, 0]] };
+const neutral = (d, h, a) => (d >= "2020-07-30" && d <= "2020-10-11") || NEU.has(d + " " + h + " " + a) ? 1 : 0;
+/* teams by ESPN's own number, which a move doesn't change: 25 is Seattle and then Oklahoma City, 17 New Jersey and then Brooklyn */
+export function meetings(rows, abOf, pairs = PAIRS) { const want = new Set(pairs.flatMap(([a, b]) => [a + "|" + b, b + "|" + a])), by = {}; for (const r of rows) (by[r.game_id] = by[r.game_id] || {})[r.team_home_away] = r; const out = [];
+  for (const g of Object.values(by)) { const h = g.home, a = g.away; if (!h || !a) continue; const ab = r => +r.team_id === 3 && +r.season === 2002 ? "CHA" : abOf[+r.team_id], H = ab(h), A = ab(a), d = String(h.game_date).slice(0, 10), hs = +h.team_score, as = +a.team_score; if (!H || !A || !want.has(H + "|" + A) || !(hs > 0) || !(as > 0) || hs === as) continue; out.push([d, H, A, hs, as, +h.season_type === 3 ? 1 : 0, neutral(d, H, A)]) }
+  return out.sort((x, y) => x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0) }
+export async function buildNbaRiv({ getPack, putPack, curNba, abOf, season, log = console.log, pairs = PAIRS }) { const k = pairs.map(p => p.join("-")).sort().join(); let P = await getPack("p2000_cbb-nbariv").catch(() => null); if (!P || P.v !== 1 || P.k !== k) P = { v: 1, k, s: {} }; let got = 0;
+  for (let y = 2002; y < curNba; y++) { if (P.s[y]) continue; const R = await season(y).catch(() => null); if (!R || !R.length) { log(`nba rivals ${y}: no file`); continue } const M = meetings(R, abOf, pairs); for (const g of LEFT[y] || []) if (pairs.some(p => p.includes(g[1]) && p.includes(g[2])) && !M.some(m => m[0] === g[0] && m[1] === g[1] && m[2] === g[2])) M.push(g); M.sort((p, q) => p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0); if (M.length < pairs.length) { log(`nba rivals ${y}: only ${M.length} meetings, left for next time`); continue } P.s[y] = M; got++ }
+  if (got) await putPack("p2000_cbb-nbariv", P); log(`nba rivals: ${Object.values(P.s).reduce((n, x) => n + x.length, 0)} meetings of ${pairs.length} pairs in ${Object.keys(P.s).length} seasons (${got} read)`); return P }

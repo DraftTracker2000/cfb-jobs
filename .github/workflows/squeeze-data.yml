@@ -1,8 +1,9 @@
 # The big data files squeezed tight (job/squeezedata.mjs, Dec 23): a second, smaller copy of each file over 100 KB that members' pages read, stored beside the original.
-# No calls to any data feed, and no original is changed. Four times a day (the owner, Dec 23: "Yes, then 4 times a day"), after the builds; by hand, "dry" counts and stores nothing.
+# No calls to any data feed, and no original is changed. Five times a day (the owner, Dec 23: "Yes, then 4 times a day"; the fifth Jan 1), after the builds; by hand, "dry" counts and stores nothing.
 name: Squeeze data files
 on:
   schedule:
+    - cron: "43 11 * * *"   # 6:43 am (7:43 in summer time), after college football's 6:07 am build (the owner, Jan 1: "Yes, add 6:43 am"): the coaches' and teams' files went out full size till 9:23
     - cron: "23 14 * * *"   # 9:23 am Eastern (10:23 in summer time), after the morning builds
     - cron: "43 21 * * *"   # 4:43 pm (5:43 in summer time), after basketball's 4:07 pm build. It was 3:23, before that build: every afternoon in season basketball's big files went out full size till 8:23 (Dec 29)
     - cron: "23 1 * * *"    # 8:23 pm

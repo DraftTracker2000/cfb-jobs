@@ -112,11 +112,11 @@ async function main() {
   /* MODE=mlb (Dec 22, docs/boards/baseball.md): baseball's tables, parks and hands from Retrosheet's yearly release (job/mlb.mjs). By hand, once a
      year; "dry" builds and checks and writes nothing. No page, no paid API; its packs are the admin's and the job's only. */
   if (MODE === "mlb") { const dry = process.env.PREFETCH_DRY === "1", { runMlb } = await import("./mlb.mjs");
-    try { await runMlb({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlb failed::" + m.replace(/[\r\n]+/g, " ")); await report(false, "baseball tables: " + m); throw e }
+    try { await runMlb({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlb failed::" + m.replace(/[\r\n]+/g, " ")); throw new Error("baseball tables: " + m) }   /* thrown, not reported here: main()'s catch reports it, and both was two alerts (Jan 1) */
     await report(true, "baseball tables" + (dry ? " · dry run, nothing written" : "")); return }
   /* MODE=mlbnow (Dec 26, docs/plans/baseball-moves): which club every man is on today, from ESPN's list of moves and the ones typed by hand (job/mlbnow.mjs). One small file, under a minute; "dry" says what it would write */
   if (MODE === "mlbnow") { const dry = process.env.PREFETCH_DRY === "1", { runNow } = await import("./mlbnow.mjs"); let o;
-    try { o = await runNow({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlbnow failed::" + m.replace(/[\r\n]+/g, " ")); await report(false, "where they are now: " + m); throw e }
+    try { o = await runNow({ site: SITE, jobToken: JOB, dry }) } catch (e) { const m = String(e && e.message || e).slice(0, 600); console.log("::warning title=mlbnow failed::" + m.replace(/[\r\n]+/g, " ")); throw new Error(/^where they are now/.test(m) ? m : "where they are now: " + m) }
     await report(true, `where they are now: ${Object.keys(o.c).length} men` + (dry ? " · dry run, nothing written" : "")); return }
   /* MODE=boardsum (Nov 10): the board's summary on its own, from the version that's live now (job/boardsum.mjs) */
   if (MODE === "boardsum") { const { chromium } = await import("playwright"), { boardSum } = await import("./boardsum.mjs");

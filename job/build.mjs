@@ -407,7 +407,7 @@ async function main() {
     const now = new Date(), to = now.getUTCMonth() >= 7 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
     const b = await buildColRecMap({ site: SITE, token: sess.token, from: 2002, to, log: x => console.log(x) });
     const up = (process.env.PROBE || "").trim() === "dry" ? { bytes: 0 } : await uploadColRecMap({ api, d: b.d });
-    const msg = `college recruit map · ${b.d.r.length} signees · ${b.d.sch.length} schools · ${b.d.from}–${b.d.to} · left out ${b.noSch} with no school, ${b.noLoc} with no coordinates · ${b.calls} CFBD calls · ${(up.bytes / 1024).toFixed(0)} KB · by year ${JSON.stringify(b.per)}`;
+    const msg = `college recruit map · ${b.d.r.length} signees · ${b.d.sch.length} schools · ${b.d.from}–${b.d.to} · left out ${b.noSch} with no school, ${b.noLoc} with no coordinates · ${b.abroad} from abroad · ${b.calls} CFBD calls · ${(up.bytes / 1024).toFixed(0)} KB · by year ${JSON.stringify(b.per)}`;
     console.log(`::notice title=recmap::${msg}`); await report(true, msg); return }
   if (MODE === "cfbholes") { const { buildCfbHoles, uploadCfbHoles } = await import("./cfbholes.mjs");
     const now = new Date(), last = (now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1) - 1, spec = (process.env.PROBE || "").trim(), years = [];

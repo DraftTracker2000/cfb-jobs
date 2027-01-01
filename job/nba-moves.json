@@ -1,4 +1,9 @@
 {
  "note": "NBA trades by hand, for the hours between a deal becoming official and the daily roster file showing it (the file is written about 7:30 am Eastern). Only trades the clubs or the league have announced: a report isn't enough. A row counts for 10 days from d, and only while the file still has him on his old club; after that the file rules. Teams are ESPN's abbreviations (GS, WSH, NO, NY, SA, UTAH).",
- "rows": []
+ "rows": [
+  {"id": "6583", "who": "Anthony Davis", "from": "WSH", "to": "GS", "d": "2026-12-31", "src": "The Warriors and the Wizards, Dec 31, 2026 (press releases); NBA.com, AP: approved by the league"},
+  {"id": "6589", "who": "Draymond Green", "from": "GS", "to": "WSH", "d": "2026-12-31", "src": "The Warriors and the Wizards, Dec 31, 2026 (press releases); NBA.com, AP: approved by the league"},
+  {"id": "4432171", "who": "Moses Moody", "from": "GS", "to": "WSH", "d": "2026-12-31", "src": "The Warriors and the Wizards, Dec 31, 2026 (press releases); NBA.com, AP: approved by the league"},
+  {"id": "3102531", "who": "Kristaps Porzingis", "from": "GS", "to": "WSH", "d": "2026-12-31", "src": "The Warriors and the Wizards, Dec 31, 2026 (press releases); NBA.com, AP: approved by the league"}
+ ]
 }

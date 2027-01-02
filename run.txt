@@ -1,0 +1,29 @@
+cap college-pros: 3 pictures, 3 ringed, 0 moving, 331 KB, trial, not saved
+cap bigboard: 2 pictures, 1 ringed, 0 moving, 185 KB, trial, not saved
+cap watching: 3 pictures, 1 ringed, 0 moving, 335 KB, trial, not saved
+cap digest: 2 pictures, 0 ringed, 0 moving, 247 KB, trial, not saved
+cap scout: 2 pictures, 1 ringed, 0 moving, 253 KB, trial, not saved
+cap field: 3 pictures, 0 ringed, 2 moving, 3885 KB, trial, not saved
+cap court: 3 pictures, 1 ringed, 2 moving, 3400 KB, trial, not saved
+cap rooting: 1 pictures, 0 ringed, 0 moving, 115 KB, trial, not saved
+cap card: 2 pictures, 2 ringed, 0 moving, 239 KB, trial, not saved
+cap angles: 2 pictures, 1 ringed, 0 moving, 221 KB, trial, not saved
+cap dynasty: 2 pictures, 2 ringed, 0 moving, 240 KB, trial, not saved
+cap startsit: 2 pictures, 2 ringed, 0 moving, 253 KB, trial, not saved
+cap planner: 2 pictures, 0 ringed, 0 moving, 234 KB, trial, not saved
+cap map: 2 pictures, 2 ringed, 0 moving, 251 KB, trial, not saved
+cap legacy: 2 pictures, 1 ringed, 0 moving, 223 KB, trial, not saved
+cap office: 2 pictures, 0 ringed, 0 moving, 274 KB, trial, not saved
+cap coaches: 2 pictures, 1 ringed, 0 moving, 224 KB, trial, not saved
+cap boardsays: 2 pictures, 0 ringed, 0 moving, 185 KB, trial, not saved
+cap lockin: 2 pictures, 0 ringed, 1 moving, 975 KB, trial, not saved
+cap defense: 3 pictures, 0 ringed, 1 moving, 1411 KB, trial, not saved
+cap mock: 2 pictures, 0 ringed, 0 moving, 262 KB, trial, not saved
+cap busters: 1 pictures, 1 ringed, 0 moving, 131 KB, trial, not saved
+cap hoops: 2 pictures, 0 ringed, 0 moving, 235 KB, trial, not saved
+cap playbook: 3 pictures, 0 ringed, 1 moving, 1276 KB, trial, not saved
+cap atlas: 3 pictures, 1 ringed, 0 moving, 479 KB, trial, not saved
+cap baseball: 3 pictures, 0 ringed, 1 moving, 1830 KB, trial, not saved
+the list: 26 of 26, trial, not saved
+saves the browser tried, all stopped: none
+errors: []

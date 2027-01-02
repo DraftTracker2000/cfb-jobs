@@ -31,14 +31,15 @@ const STOPPED = []; await ctx.route(/\/api\//, r => { const q = r.request(), u =
 const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
 const ready = async (fn) => { for (let i = 0; i < 90; i++) { await p.waitForTimeout(500); if (await p.evaluate(fn).catch(() => false)) return true } return false };
 /* the ring and the caption, drawn over the page for the picture */
-const RING = `(sel, cap) => { document.querySelectorAll(".__cap").forEach(x => x.remove()); let el = null;
+const RING = `(sel, cap) => { document.querySelectorAll(".__cap").forEach(x => x.remove()); let el = null; const up = e => (document.fullscreenElement || [...document.querySelectorAll(":popover-open, dialog[open]")].pop() || document.body).appendChild(e);
   try { el = typeof sel === "string" ? [...document.querySelectorAll(sel)].find(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.bottom > 60 && r.top < innerHeight - 40 }) : null } catch (e) { }
-  if (el && el.getBoundingClientRect().height < innerHeight * .7) { const r = el.getBoundingClientRect(), d = document.createElement("div"); d.className = "__cap"; Object.assign(d.style, { position: "fixed", left: (r.left - 6) + "px", top: (r.top - 6) + "px", width: (r.width + 12) + "px", height: (r.height + 12) + "px", border: "3px solid #ffcc33", borderRadius: "12px", boxShadow: "0 0 0 4000px rgba(0,0,0,.28), 0 0 18px #ffcc33", zIndex: 99999, pointerEvents: "none" }); document.body.appendChild(d) }
-  if (cap) { const c = document.createElement("div"); c.className = "__cap"; c.textContent = cap; Object.assign(c.style, { position: "fixed", left: "14px", right: "14px", bottom: ((m => m ? m.offsetHeight + 12 : 22)([...document.querySelectorAll("nav,div")].find(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.position === "fixed" && r.width > innerWidth * .9 && r.height > 36 && r.height < 110 && Math.abs(r.bottom - innerHeight) < 4 && /Home[\\s\\S]*Scores/.test(e.textContent) }))) + "px", padding: "12px 14px", borderRadius: "14px", background: "rgba(10,14,20,.92)", color: "#fff", font: "700 16px/1.35 system-ui,sans-serif", textAlign: "center", zIndex: 100000, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }); document.body.appendChild(c) }
+  if (el && el.getBoundingClientRect().height < innerHeight * .7) { const r = el.getBoundingClientRect(), d = document.createElement("div"); d.className = "__cap"; Object.assign(d.style, { position: "fixed", left: (r.left - 6) + "px", top: (r.top - 6) + "px", width: (r.width + 12) + "px", height: (r.height + 12) + "px", border: "3px solid #ffcc33", borderRadius: "12px", boxShadow: "0 0 0 4000px rgba(0,0,0,.28), 0 0 18px #ffcc33", zIndex: 2147483646, pointerEvents: "none" }); up(d) }
+  if (cap) { const c = document.createElement("div"); c.className = "__cap"; c.textContent = cap; Object.assign(c.style, { position: "fixed", left: "14px", right: "14px", bottom: ((m => m ? m.offsetHeight + 12 : 22)([...document.querySelectorAll("nav,div")].find(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.position === "fixed" && r.width > innerWidth * .9 && r.height > 36 && r.height < 110 && Math.abs(r.bottom - innerHeight) < 4 && /Home[\\s\\S]*Scores/.test(e.textContent) }))) + "px", padding: "12px 14px", borderRadius: "14px", background: "rgba(10,14,20,.92)", color: "#fff", font: "700 16px/1.35 system-ui,sans-serif", textAlign: "center", zIndex: 2147483647, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }); up(c) }
   return !!el }`;
 /* a screen that didn't load is never kept: the feature's old pictures stay instead */
 const BAD = /came back short|didn.t load|couldn.t load|isn.t available right now|try again in a minute|no projections yet|nobody fits right now|loading (the|your)|hit ↻|building your questions|the schedules didn.t load|coming soon|aren.t on the site yet|couldn.t open|^not found$/im;
-async function frame(cap, sel) { await p.waitForTimeout(500); { const see = () => p.evaluate(() => { const v = e => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight }; return [...document.querySelectorAll("p,div,span,td,section,b")].filter(e => e.children.length < 3 && e.offsetParent && v(e)).map(e => e.textContent.trim()).filter(t => t.length < 200).join("\n") }).catch(() => ""); let m = null; for (let i = 0; i < 20 && (m = BAD.exec(await see())); i++) await p.waitForTimeout(1000); if (m) throw new Error(`"${m[0]}" was on the screen for "${cap}"`);
+async function frame(cap, sel) { await p.evaluate(() => { const b = document.getElementById("bk"); if (b) b.textContent = "MY" }).catch(() => { });   /* basketball's header carries the account's name, and the job's is "__probejob" (Jan 1) */
+  await p.waitForTimeout(500); { const see = () => p.evaluate(() => { const v = e => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight }; return [...document.querySelectorAll("p,div,span,td,section,b")].filter(e => e.children.length < 3 && e.offsetParent && v(e)).map(e => e.textContent.trim()).filter(t => t.length < 200).join("\n") }).catch(() => ""); let m = null; for (let i = 0; i < 20 && (m = BAD.exec(await see())); i++) await p.waitForTimeout(1000); if (m) throw new Error(`"${m[0]}" was on the screen for "${cap}"`);
     /* a white page, an error page or the sign-in page is no picture either (Jan 1) */
     const w = await p.evaluate(() => ({ n: document.querySelectorAll("body *").length, pw: [...document.querySelectorAll("input[type=password]")].some(e => e.offsetParent) })).catch(() => ({ n: 0 })); if (w.n < 30 || w.pw) throw new Error(`${w.pw ? "the sign-in page" : "an empty page"} was on the screen for "${cap}"`) } const bare = crypto.createHash("md5").update(await p.screenshot({ type: "jpeg", quality: 30, scale: "css" })).digest("hex"), ok = await p.evaluate(`(${RING})(${JSON.stringify(sel || null)}, ${JSON.stringify(cap)})`).catch(() => false);
   const b = await p.screenshot({ type: "jpeg", quality: 62 }); await p.evaluate(() => document.querySelectorAll(".__cap").forEach(x => x.remove())).catch(() => { });
@@ -84,20 +85,25 @@ const go = async (url) => { await p.goto(F + url, { waitUntil: "domcontentloaded
 const fbReady = () => ready(() => typeof NAV !== "undefined" && typeof navGo === "function" && !!document.getElementById("n2nav"));
 const run = async (js, ms = 3500) => { try { await p.evaluate(js) } catch (e) { errs.push(String(e.message).slice(0, 120)) } await p.waitForTimeout(ms) };
 const STARS = `(()=>{const ids=Object.keys(D.pool).filter(k=>D.pool[k].elig).slice(0,8);for(const id of ids){STAR.add(id);if(!ORDER.includes(id))ORDER.push(id)}})()`;
+/* a game's scout report, the way a member gets there: open the game's matchup, then tap Scout report. A game still to be played if there is one, ranked teams first */
+const report = async () => { const see = () => p.evaluate(() => { const b = [...document.querySelectorAll(".srcta")].find(b => b.offsetParent); if (b) b.click(); return !!b }).catch(() => false);
+  let on = await see(); for (let i = 0; i < 4 && !on; i++) { await p.evaluate(i => { const card = b => b.closest(".h2hg") || b.parentElement, B = [...document.querySelectorAll("button")].filter(b => b.offsetParent && /^Full matchup/.test(b.textContent.trim())), rk = b => (card(b).innerText.match(/(^|\n)\s*#?\d{1,2}\s*(\n|(?=[A-Z][a-z]))/g) || []).length, N = B.filter(b => !/Live game|\bFinal\b/.test(card(b).textContent)).sort((a, b) => rk(b) - rk(a)); const b = N[i] || B[i]; if (b) b.click() }, i).catch(() => { }); await p.waitForTimeout(3500); on = await see() }
+  if (!on) throw new Error("no scout report button on the page"); await p.waitForTimeout(9000); if (!(await p.evaluate(() => { const m = document.getElementById("md"); return !!m && m.offsetHeight > 300 && m.innerText.length > 300 }).catch(() => false))) throw new Error("the scout report didn't open") };
 const CAPS = [
   { id: "college-pros", sec: "YOUR BOARD", name: "Star a player, follow him to the pros", title: "Follow your school's players all the way to the pros", line: "Star a college player once — he stays on your board through the draft and into his NFL career.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = [];
     await run(`navGo("col","PLAYERS","board")`, 3000); await ready(() => typeof D !== "undefined" && !!D.pool && !!document.querySelector("#tb tr[data-id]")); F0.push(await frame("Tap ☆ beside any college player", "#tb tr[data-id] td.st"));
-    await run(`(()=>{const k=Object.keys(D.pool).find(k=>D.pool[k].pos==="WR"&&D.pool[k].elig)||Object.keys(D.pool)[0];profile(k)})()`, 6000); F0.push(await frame("His grade, his comps and his whole college career", "#md .phero, #md h2"));
-    await run(`(async()=>{try{closeP()}catch(e){}const P=await nflPlayers();const k=Object.keys(P).find(k=>P[k].name==="Jaxon Smith-Njigba")||Object.keys(P).find(k=>P[k].pos==="WR"&&P[k].team);nflProfile(k)})()`, 7000); F0.push(await frame("…then the same player in the NFL, college line and all", "#md .phero, #md h2"));
+    /* one man both times (Jan 1: the second picture was an Arkansas receiver and the third Smith-Njigba, under "the same player in the NFL") */
+    const PRO = `const P=await nflPlayers();const k=Object.keys(P).find(k=>P[k].name==="Jaxon Smith-Njigba")||Object.keys(P).find(k=>P[k].pos==="WR"&&P[k].team&&P[k].espn);nflProfile(k)`;
+    await run(`(async()=>{${PRO}})()`, 7000); if (!(await p.evaluate(() => { const b = document.getElementById("toCol"); if (b) b.click(); return !!b }).catch(() => false))) throw new Error("his NFL page has no way to his college one"); await p.waitForTimeout(9000); F0.push(await frame("His whole college career on one page", "#md .phero, #md h2"));
+    await run(`(async()=>{try{closeP()}catch(e){}${PRO}})()`, 7000); F0.push(await frame("…then the same player in the NFL", "#md .phero, #md h2"));
     return F0 } },
   { id: "bigboard", sec: "YOUR BOARD", name: "Your own draft board", title: "Build your own draft-day big board", line: "Drag your players into your order, draw tier lines, and play This or That to settle the close ones.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = [];
     /* the board's players load with the board: open it first, then star a few in memory */
     await run(`navGo("col","PLAYERS","board")`, 3000); await ready(() => typeof D !== "undefined" && !!D.pool && Object.keys(D.pool).length > 100); await run(STARS, 500);
-    await run(`navGo("col","REPORT","my")`); F0.push(await frame("★ My Board: your players, your order", "#tb tr[data-id]"));
-    F0.push(await frame("Press and drag to move a player", "#tb tr[data-id] td.hd, #tb tr[data-id] [data-drag]"));
-    F0.push(await frame("Tier lines and This or That for the tough calls", "#addTier, #totBtn"));
+    await run(`navGo("col","REPORT","my")`); F0.push(await frame("★ My Board: drag your players into your order", "#tb tr[data-id]"));
+    await click("#totBtn", 3000); F0.push(await frame("This or That settles the close ones"));
     return F0 } },
   { id: "dynasty", sec: "FANTASY", name: "Dynasty targets", title: "Track your dynasty targets for draft day", line: "Rookies and college stars side by side with what they're worth in dynasty leagues.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = [];
@@ -107,12 +113,12 @@ const CAPS = [
   { id: "startsit", sec: "FANTASY", name: "Who to start", title: "Know who to start every Sunday", line: "Every player ranked for the week — injuries, matchups and the betting line already counted.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = [];
     await run(`navGo("pro","FANTASY","ss")`, 6000); F0.push(await frame("Start / sit: the week's ranks at every spot", ".ssg, .ssbar"));
-    F0.push(await frame("Q, out and bye are flagged for you", ".ssr .injs, .ssr"));
+    await click('[data-sspos="WR"]', 1500); F0.push(await frame("Tap a position for its ranks, Q marked", ".ssbar"));
     return F0 } },
   { id: "scout", sec: "GAME DAY", name: "Scout any game in one tap", title: "Scout any game in one tap", line: "Keys to the game, how each side scores, and the matchups that decide it.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = [];
     await run(`navGo("col","H2H","games")`, 6000); F0.push(await frame("Every game this week", ".srcta, #empty"));
-    await run(`(()=>{const b=[...document.querySelectorAll(".srcta")].find(b=>b.offsetParent);if(b)b.click()})()`, 8000); F0.push(await frame("The scout report: keys, matchups and the pick", "#md .sect, #md h2"));
+    await report(); F0.push(await frame("The scout report: keys, matchups and the pick"));
     return F0 } },
   { id: "map", sec: "PLAYERS AND TEAMS", name: "Hometown maps", title: "See where every player comes from", line: "Hometowns on a map for the NFL, the NBA and every college roster — hotbeds and all.", async shots() {
     await go("/from.html"); await p.waitForTimeout(7000); const F0 = [];
@@ -125,9 +131,7 @@ const CAPS = [
     return F0 } },
   { id: "hoops", site: "mycbbbigboard.com", sec: "MORE", name: "Basketball too", title: "Basketball too — NBA and college", line: "Scout reports, rotations and the March picture, the same way as football.", async shots() {
     await go("/cbb/?asmember=1&ro=1"); await p.waitForTimeout(9000); const F0 = [];
-    F0.push(await frame("BBall: tonight's games and what to watch", ".srcta, #panel"));
-    await p.evaluate(() => { const b = [...document.querySelectorAll(".srcta")].find(b => b.offsetParent); if (b) b.click() }).catch(() => { }); await p.waitForTimeout(8000);
-    F0.push(await frame("A basketball scout report", "#md .sect, #md h2, .sect"));
+    F0.push(await frame("Tonight's games and what to watch")); await run(`go("H2H")`, 6000); await report(); F0.push(await frame("A basketball scout report"));
     return F0 } },
   /* ---------- Jan 1, 2027: the eighteen new ones ---------- */
   { id: "watching", sec: "YOUR BOARD", name: "Watching: your players, one page", title: "Every player you follow, on one page", line: "Their last game, their next one, who's hurt and who's playing right now.", async shots() {
@@ -151,9 +155,9 @@ const CAPS = [
     const i0 = await on(); if (i0 < 0) throw new Error("the replay didn't start"); await p.waitForTimeout(12000); F0.push(await move("Every shot, from the spot he took it", null, 4400)); await p.waitForTimeout(8000); const i1 = await on(); if (i1 <= i0) throw new Error("the replay stood still");
     F0.push(await move("The chart fills in as they play", null, 4400)); await p.waitForTimeout(600); F0.push(await frame("Play any finished game back", ".cv .cvrp:not([hidden])")); return F0 } },
   { id: "rooting", sec: "GAME DAY", name: "Rooting guide", title: "Who to root for this week", line: "Pick your team and see which other games help them, and how much.", async shots() {
-    await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","REPORT","root")`, 5000); 
+    await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","REPORT","root")`, 5000);
     await run(`(async()=>{const s0=document.getElementById("rootSel");if(!s0)return;const V=["Bills","Chiefs","Cowboys","Packers","Lions","Ravens","Texans","Steelers"].map(n=>[...s0.options].find(o=>o.textContent.includes(n))).filter(Boolean).map(o=>o.value);let best=["",-1];const pick=async v=>{const s=document.getElementById("rootSel");s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}));let t="";for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,500));const x=document.getElementById("rootOut").innerText;if(x&&x===t&&!/Loading|Working/.test(x))break;t=x}return document.getElementById("rootOut").innerText.length};
-      for(const v of V){const n=await pick(v);if(n>best[1])best=[v,n]}const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return k==="cfbFav"?JSON.stringify({p:best[0]}):g.call(this,k)};renderRepRoot()})()`, 9000); F0.push(await frame("Pick your team and see its chances", ".wp-hero")); await run(`window.scrollBy(0,150)`, 600); F0.push(await frame("Who you need to win, game by game"));
+      for(const v of V){const n=await pick(v);if(n>best[1])best=[v,n]}const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return k==="cfbFav"?JSON.stringify({p:best[0]}):g.call(this,k)};renderRepRoot()})()`, 9000); F0.push(await frame("Your team's chances, and who to root for"));
     return F0 } },
   { id: "card", sec: "LINES", name: "Your card, graded", title: "Keep your picks. We'll keep score.", line: "Tap a line to save it. It's graded when the game ends, and your record adds up.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","LINES","week")`, 8000); let lg = "pro"; if (!(await p.evaluate(() => [...document.querySelectorAll("[data-ln]")].some(b => b.offsetParent)).catch(() => false))) { lg = "col"; await run(`navGo("col","LINES","week")`, 8000) }
@@ -170,7 +174,7 @@ const CAPS = [
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","PLAYERS","legacy")`, 7000); F0.push(await frame("Every career since 1999, one score", "#tb tr, #tbl tbody tr"));
     await run(`legProfile(document.querySelector("#tb .lgnm").closest("tr").dataset.id)`, 9000); F0.push(await frame("Tap a man for his whole career")); return F0 } },
   { id: "office", sec: "PLAYERS AND TEAMS", name: "Front office", title: "Every coach and GM, graded", line: "Who's winning more than he should, who's drafting well, and who's on the clock.", async shots() {
-    await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","TEAMS","fo")`, 7000); F0.push(await frame("All 32 head coaches, ranked", "#tb tr, #tbl tbody tr"));
+    await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("pro","TEAMS","fo")`, 7000); await run(`(()=>{const r=document.querySelector("#tb tr");if(r)window.scrollBy(0,r.getBoundingClientRect().top-190)})()`, 900); F0.push(await frame("All 32 head coaches, ranked", "#tb tr"));
     await run(`(()=>{const b=[...document.querySelectorAll("button,a,[role=tab]")].find(b=>b.textContent.trim()==="GMs"&&b.offsetParent);if(b)b.click()})()`, 6000); F0.push(await frame("And the men who built the rosters", "#tb tr, #tbl tbody tr")); return F0 } },
   { id: "coaches", sec: "PLAYERS AND TEAMS", name: "Coaches", title: "Know the coach before the game", line: "Every college head coach: his record, his recruiting and who he sends to the pros.", async shots() {
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`navGo("col","TEAMS","coaches")`, 3000); if (!(await ready(() => document.querySelectorAll("#tb tr").length > 20 && /Coach/i.test(document.querySelector("#tbl thead,#tbl").textContent)))) throw new Error("the coaches didn't load"); await p.waitForTimeout(2500); F0.push(await frame("Every head coach, ranked", "#tb tr, #tbl tbody tr"));
@@ -186,7 +190,7 @@ const CAPS = [
     await go("/?asmember=1&ro=1"); await fbReady(); const F0 = []; await run(`scoutTools("mock",1);0`, 3000); await ready(() => [...document.querySelectorAll("#md button")].some(b => /Raiders|Giants/.test(b.textContent))); F0.push(await frame("Pick your team"));
     await run(`(()=>{const B=[...document.querySelectorAll("#md button")];const t=B.find(b=>/Giants/.test(b.textContent))||B.find(b=>/Raiders/.test(b.textContent));if(t)t.click()})()`, 1200); await run(`(()=>{const b=[...document.querySelectorAll("#md button")].find(b=>/^(▶ )?(Start|Draft|Begin|Go)/i.test(b.textContent.trim())&&b.offsetParent);if(b)b.click()})()`, 9000); F0.push(await frame("Every team drafts for its needs")); return F0 } },
   { id: "playbook", sec: "MORE", name: "The playbook", title: "Every play, drawn step by step", line: "Football and basketball: what it is, when to call it and what beats it.", async shots() {
-    await go("/playbook/?asmember=1"); await p.waitForTimeout(5000); const F0 = [await frame("Open the book")]; await run(`location.hash="#/f"`, 5000); F0.push(await frame("Football and basketball, every play"));
+    await go("/playbook/?asmember=1"); await p.waitForTimeout(5000); await run(`document.querySelector('.cv-pick a[href="/baseball/playbook"]')?.remove()`, 300);   /* the door to baseball's book is only for whoever baseball is open to */ const F0 = [await frame("Open the book")]; await run(`location.hash="#/f"`, 5000); F0.push(await frame("What it is, and how it's drawn"));
     await run(`location.hash="#/f/mesh"`, 6000); F0.push((await click("[data-du]", 1500), await move("Watch it drawn up, a line at a time", null, 4300))); return F0 } },
   { id: "atlas", sec: "MORE", name: "Tailgate Atlas", title: "Plan the road trip around the games", line: "Tell it where you start and it finds the games, the food and the stops on the way.", async shots() {
     await go("/atlas/?asmember=1"); await p.waitForTimeout(6000); const F0 = [await frame("Where you start, and when", "#ends")]; for (const [b, t] of [["#a", "Nashville, TN"], ["#b", "Chicago, IL"]]) { await p.fill(b, t); await p.waitForTimeout(1800); await p.press(b, "Enter"); await p.waitForTimeout(900) }
